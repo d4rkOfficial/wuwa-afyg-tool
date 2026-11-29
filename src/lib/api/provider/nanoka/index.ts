@@ -37,7 +37,8 @@ import {
     ueToCdn,
     iconKey,
     ECHO_PLACEHOLDER_NAMES,
-    extractEchoNameFromSkill
+    extractEchoNameFromSkill,
+    dedupePlaceholderNames
 } from './utils'
 import {
     localizeCharacterInfo,
@@ -129,33 +130,44 @@ async function buildIconMap<T extends { zh: string; icon: string }>(
 }
 
 /**
- * @desc 解析占位名声骸（如「敬请期待」）：拉取详情，从技能文案「召唤XXX」提取真实名称写回 zh。
- * 上游多个新声骸共用占位名，若不去重前解析会被 transformEchoList 按名称合并成一条。
- * 提取不到时回退为「占位名·id」以保证唯一。占位名与文案解析规则只适用于中文，
- * 其它语言直接返回原始数据（不做该修复）。
+ * @desc 解析占位名声骸（「敬请期待」/「Stay tuned」）：拉取详情，从技能文案「召唤XXX」提取真实名称写回 zh。
+ * 上游多个未实装声骸共用占位名，若不处理会被 transformEchoList 按名称合并成一条（UI 只显示一个）。
+ * 提取不到时回退为「占位名·id」；解析后仍撞名（同名怪物变体）由 dedupePlaceholderNames 追加 ·id 保证唯一。
+ * 名称解析依赖中文详情；其它语言无解析来源，各语言字段追加 ·id 保证唯一。
  */
 async function withResolvedEchoNames(
     data: Record<string, NanokaEcho>,
     lang = 'zh'
 ): Promise<Record<string, NanokaEcho>> {
-    if (lang !== 'zh') return data
     const placeholders = Object.entries(data).filter(([, e]) => e.zh && ECHO_PLACEHOLDER_NAMES.has(e.zh))
     if (placeholders.length === 0) return data
-    await ensureVersion()
     const patched = { ...data }
-    await Promise.all(
-        placeholders.map(async ([id]) => {
-            let name: string | null = null
-            try {
-                const detail = await fetchZhData<ZhEchoDetail>(`/echo/${id}.json`, getWWVersion())
-                name = extractEchoNameFromSkill(detail.skill?.desc)
-            } catch {
-                /* 拉取失败 → 回退为 id 区分 */
-            }
-            patched[id] = { ...patched[id], zh: name ?? `${patched[id].zh}·${id}` }
-        })
+    for (const [id, e] of placeholders) {
+        patched[id] = { ...e, en: `${e.en}·${id}`, ko: `${e.ko}·${id}`, ja: `${e.ja}·${id}` }
+    }
+    if (lang === 'zh') {
+        await ensureVersion()
+        await Promise.all(
+            placeholders.map(async ([id]) => {
+                let name: string | null = null
+                try {
+                    const detail = await fetchZhData<ZhEchoDetail>(`/echo/${id}.json`, getWWVersion())
+                    name = extractEchoNameFromSkill(detail.skill?.desc)
+                } catch {
+                    /* 拉取失败 → 回退为 id 区分 */
+                }
+                patched[id] = { ...patched[id], zh: name ?? `${patched[id].zh}·${id}` }
+            })
+        )
+    } else {
+        for (const [id, e] of placeholders) {
+            patched[id] = { ...patched[id], zh: `${e.zh}·${id}` }
+        }
+    }
+    return dedupePlaceholderNames(
+        patched,
+        placeholders.map(([id]) => id)
     )
-    return patched
 }
 
 export const nanokaProvider: DataProvider = {

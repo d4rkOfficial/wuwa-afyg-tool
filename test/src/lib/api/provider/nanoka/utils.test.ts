@@ -17,8 +17,24 @@ import {
     transformEchoInfo,
     transformEchoSetInfo,
     iconKey,
-    ueToCdn
+    ueToCdn,
+    ECHO_PLACEHOLDER_NAMES,
+    extractEchoNameFromSkill,
+    dedupePlaceholderNames
 } from '$lib/api/provider/nanoka/utils'
+import type { NanokaEcho } from '$lib/api/provider/nanoka/types'
+
+/** @desc 构造占位声骸测试样本（与上游 4.0 数据同构：各语言字段同名占位） */
+const mkEcho = (zh: string, icon: string): NanokaEcho => ({
+    zh,
+    en: 'Stay tuned',
+    ko: 'Stay tuned',
+    ja: 'Stay tuned',
+    icon,
+    rank: [2, 3, 4, 5],
+    group: [1],
+    intensity: 0
+})
 import {
     characterList,
     weaponList,
@@ -90,6 +106,65 @@ describe('transformEchoList', () => {
             { name: '燎照之骑', sets: ['沉日劫明'], cost: 3 },
             { name: '阿嗄', sets: ['隐世回光'], cost: 1 }
         ])
+    })
+
+    it('上游占位声骸重名时只保留一条（需 withResolvedEchoNames 解析后才能全部显示）', () => {
+        const data = {
+            a: mkEcho('敬请期待', 'i1'),
+            b: mkEcho('敬请期待', 'i2')
+        }
+        assert.equal(transformEchoList(data, sonata).length, 1)
+        assert.equal(transformEchoList(data, sonata, 'en').length, 1)
+    })
+})
+
+describe('ECHO_PLACEHOLDER_NAMES', () => {
+    it('覆盖上游两种占位名（3.x 敬请期待、4.0 起 Stay tuned）', () => {
+        assert.ok(ECHO_PLACEHOLDER_NAMES.has('敬请期待'))
+        assert.ok(ECHO_PLACEHOLDER_NAMES.has('Stay tuned'))
+    })
+})
+
+describe('extractEchoNameFromSkill', () => {
+    it('从「召唤XXX」提取名称', () => {
+        assert.equal(extractEchoNameFromSkill('使用声骸技能，召唤奇绽傀，威慑敌人'), '奇绽傀')
+    })
+    it('从「幻形为XXX」提取名称', () => {
+        assert.equal(extractEchoNameFromSkill('使用声骸技能，幻形为无常凶鹭，撕咬敌人'), '无常凶鹭')
+    })
+    it('无匹配或空文案返回 null', () => {
+        assert.equal(extractEchoNameFromSkill('没有技能描述'), null)
+        assert.equal(extractEchoNameFromSkill(null), null)
+        assert.equal(extractEchoNameFromSkill(undefined), null)
+    })
+})
+
+describe('dedupePlaceholderNames', () => {
+    it('占位条目解析后仍撞名时追加 ·id，真实条目不动', () => {
+        const out = dedupePlaceholderNames(
+            {
+                a: { ...mkEcho('爆爆飞弹犬', 'i1') },
+                b: { ...mkEcho('爆爆飞弹犬', 'i2') },
+                c: { ...mkEcho('深掘者', 'i3') },
+                d: { ...mkEcho('铁吼', 'i4') }
+            },
+            ['a', 'b', 'c']
+        )
+        assert.equal(out.a.zh, '爆爆飞弹犬·a')
+        assert.equal(out.b.zh, '爆爆飞弹犬·b')
+        assert.equal(out.c.zh, '深掘者')
+        assert.equal(out.d.zh, '铁吼')
+    })
+    it('占位条目互不撞名时不改名', () => {
+        const out = dedupePlaceholderNames(
+            {
+                a: { ...mkEcho('深掘者', 'i1') },
+                b: { ...mkEcho('铁吼', 'i2') }
+            },
+            ['a', 'b']
+        )
+        assert.equal(out.a.zh, '深掘者')
+        assert.equal(out.b.zh, '铁吼')
     })
 })
 

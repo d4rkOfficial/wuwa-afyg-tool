@@ -304,8 +304,8 @@ export const transformEchoList = (data: Record<string, NanokaEcho>, sonata: Nano
         }))
 }
 
-/** @desc 上游占位名：多个新声骸共用此名，需从技能文案解析真实名称，否则会被去重成一条 */
-export const ECHO_PLACEHOLDER_NAMES = new Set(['敬请期待'])
+/** @desc 上游占位名：多个未实装声骸共用此名，需解析真实名称，否则会被 transformEchoList 按名称去重成一条 */
+export const ECHO_PLACEHOLDER_NAMES = new Set(['敬请期待', 'Stay tuned'])
 
 /**
  * @desc 从声骸技能文案提取真实名称：取「召唤XXX」/「幻形为XXX」中的 XXX（到标点/空白为止）。
@@ -315,6 +315,27 @@ export const extractEchoNameFromSkill = (desc: string | null | undefined): strin
     if (!desc) return null
     const m = desc.match(/(?:召唤|幻形为)([^，。；、,;.！？\s]{1,12})/)
     return m ? m[1] : null
+}
+
+/**
+ * @desc 占位声骸解析后仍可能撞名（同名怪物变体、提取失败回退同串），给撞名条目追加 ·id 保证唯一。
+ * 只作用于占位条目，不动真实声骸。
+ */
+export function dedupePlaceholderNames(
+    data: Record<string, NanokaEcho>,
+    placeholderIds: readonly string[]
+): Record<string, NanokaEcho> {
+    const count = new Map<string, number>()
+    for (const id of placeholderIds) {
+        const name = data[id]?.zh
+        if (name) count.set(name, (count.get(name) ?? 0) + 1)
+    }
+    const patched = { ...data }
+    for (const id of placeholderIds) {
+        const name = patched[id]?.zh
+        if (name && (count.get(name) ?? 0) > 1) patched[id] = { ...patched[id], zh: `${name}·${id}` }
+    }
+    return patched
 }
 
 export const transformEchoSetList = (sonata: NanokaSonata, lang = 'zh'): EchoSetItem[] =>
