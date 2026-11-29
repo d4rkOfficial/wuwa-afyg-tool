@@ -12,6 +12,7 @@
  * 只读展示。所有 getter 直接读 `$state`，在组件模板里调用即可获得响应式追踪。
  */
 import type { TurnSegment, TurnSegmentId } from './turn-context'
+import { createOpenCodeSessionId } from './provider-headers'
 import {
     emptySessionUsageTotals,
     emptyUsageTotals,
@@ -20,6 +21,11 @@ import {
     type TurnSummary,
     type UsageTotals
 } from './token-usage'
+
+let _sessionId = createOpenCodeSessionId()
+
+/** @desc 当前对话用于 OpenCode 请求的会话编号。 */
+export const getAiSessionId = (): string => _sessionId
 
 // ── 上下文分段（快照 + 临时禁用）────────────────────────────────────
 
@@ -374,6 +380,7 @@ export const finishTurn = (): void => {
 /** @desc 清空对话时调用：清掉用量累计、分段快照与回合汇总（保留分段禁用选择） */
 export const resetAiSessionState = (): void => {
     stopClock()
+    _sessionId = createOpenCodeSessionId()
     _runtime = { ...IDLE_RUNTIME, toolCalls: [] }
     _turnUsage = emptyUsageTotals()
     _sessionUsage = emptySessionUsageTotals()

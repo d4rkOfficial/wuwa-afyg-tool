@@ -92,7 +92,7 @@ export type SummarizeOutcome = { ok: true; summary: string } | { ok: false; erro
  * 不传 `tools`，也不传思考强度（用提供商默认），避免把压缩变成一次昂贵的长思考。
  */
 export const summarizeMessages = async (
-    cfg: { apiKey: string; baseUrl: string; model: string; directRequest?: boolean },
+    cfg: { apiKey: string; baseUrl: string; model: string; directRequest?: boolean; sessionId?: string },
     older: readonly ChatMessage[],
     signal?: AbortSignal
 ): Promise<SummarizeOutcome> => {
@@ -102,6 +102,7 @@ export const summarizeMessages = async (
             [...older, { role: 'user', content: COMPACTION_INSTRUCTION }],
             {
                 baseUrl: cfg.baseUrl,
+                sessionId: cfg.sessionId,
                 model: cfg.model,
                 signal,
                 direct: cfg.directRequest,
