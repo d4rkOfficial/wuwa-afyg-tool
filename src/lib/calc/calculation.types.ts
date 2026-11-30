@@ -14,7 +14,7 @@ export interface DamageRatioPart {
 }
 
 /** @desc 条目走哪条公式（基值来源 + 乘子链）：见 `registry/formulas.ts` 的 `FORMULAS` */
-export type CalculationFormulaId = 'direct' | 'tune' | 'effect' | 'fixed'
+export type CalculationFormulaId = 'direct' | 'tune' | 'effect' | 'effectHit' | 'fixed'
 
 /** @desc 拉表页的伤害条目：由排轴时间线中的伤害块/非直伤条目派生而来，是「给谁配 Buff」的最小粒度 */
 export interface DamageEntry {

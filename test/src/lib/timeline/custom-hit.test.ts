@@ -21,6 +21,7 @@ test('customHitRatio：百分比单位与段数后缀', () => {
     assert.equal(customHitRatio(hit({ pctValue: 10, pctUnit: '生命%' })), '10%生命')
     assert.equal(customHitRatio(hit({ pctValue: 10, pctUnit: '防御%' })), '10%防御')
     assert.equal(customHitRatio(hit({ pctValue: 10, pctUnit: '偏谐系数' })), '10%偏谐系数')
+    assert.equal(customHitRatio(hit({ pctValue: 120, pctUnit: '效应系数' })), '120%效应系数')
     assert.equal(customHitRatio(hit({ flatValue: 50, hits: 3 })), '50*3')
     assert.equal(customHitRatio(hit({ pctValue: 10, hits: 2 })), '10%*2')
 })

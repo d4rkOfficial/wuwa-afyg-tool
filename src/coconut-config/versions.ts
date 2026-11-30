@@ -34,7 +34,8 @@ import {
     ORDER_3_7,
     PANEL_STAT,
     TARGET_COEFF,
-    ZONE_EFFECT
+    ZONE_EFFECT,
+    ZONE_EFFECT_COEFF
 } from './formulas'
 
 const ACTIONS_2_0 = [...ACTIONS_1_0, EFFECT_COEFF]
@@ -76,7 +77,7 @@ export const v3_0 = {
     ]
 } satisfies CoconutCoreConfig
 
-/** @desc 鸣潮 3.7：加入同奏区 */
+/** @desc 鸣潮 3.7：加入同奏区，并让「效应系数」可作为直伤倍率的基值 */
 export const v3_7 = {
     ...v3_0,
     actions: ACTIONS_3_7,
@@ -86,6 +87,7 @@ export const v3_7 = {
         formula('direct', PANEL_STAT, directChain(ORDER_3_7), 'panel'),
         formula('tune', TARGET_COEFF, coeffChain(ORDER_3_7), 'coefficient'),
         formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_7), 'coefficient'),
+        formula('effectHit', ZONE_EFFECT_COEFF, coeffChain(ORDER_3_7), 'coefficient'),
         formula('fixed', FIXED, [], 'panel')
     ]
 } satisfies CoconutCoreConfig

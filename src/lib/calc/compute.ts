@@ -27,6 +27,7 @@ import {
 import { STAT_WRITES } from '$lib/calc/stat-writes'
 import {
     isEffectEntry,
+    hasEffectCoeffBase,
     FORMULAS,
     formulaOf,
     formulaAcceptsRef,
@@ -950,23 +951,25 @@ export const TUNE_COEFF_MAP: Record<string, number> = {
 
 export const TUNE_COEFF_FALLBACK = SMALL_ENEMY_COEFF
 
-/** @desc 是否「系数来自面板属性」的效应条目（内核 `panelStat / effectCoeff` 配方） */
-export const isEffectBase = (def: FormulaDef): boolean =>
-    def.base.kind === 'zone' && def.base.id === EFFECT_COEFF_ACTION
+/** @desc 是否「效应结算」公式（倍率来自效应层数表，`formula='effect'`） */
+const isEffectSettlement = (def: FormulaDef): boolean => def.id === 'effect'
 
 /**
- * @desc 效应条目的「效应系数」是它自己的面板属性（基准值 = 效应基础值），与 buff 写入相加。
+ * @desc 系数基类条目的「系数」是它自己的面板属性（效应结算的基准值 = 效应基础值），与 buff 写入相加。
  *
  * 内核口径一致（`系数是面板属性`）：效应条目没有源角色，系数由虚角色带进来；引擎这边同样写进面板落值。
+ * 效应系数直伤（`effectHit`）有源角色，同样把基准值写进面板。
  */
-const withEffectBaseCoeff = (entry: DamageEntry, panel: AppPanel): void => {
-    if (!isEffectEntry(entry)) return
+const withEffectCoeffBase = (entry: DamageEntry, panel: AppPanel): void => {
+    if (!hasEffectCoeffBase(entry)) return
     panel.zones[EFFECT_COEFF_ACTION] = (panel.zones[EFFECT_COEFF_ACTION] ?? 0) + EFFECT_BASE_VALUE
 }
 
-/** @desc 条目实际生效的伤害属性：效应条目用效应自身的属性映射，其余用条目属性 */
+/** @desc 条目实际生效的伤害属性：效应结算用效应自身的属性映射，其余用条目属性 */
 const elementOfFormula = (def: FormulaDef, entry: DamageEntry): string =>
-    isEffectBase(def) ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '') : entry.damageElement
+    isEffectSettlement(def)
+        ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '')
+        : entry.damageElement
 
 /** @desc 增伤区按条目匹配到的加成（元素 + 类型，%）；内核的增伤区只读 `bonusDmg`，这里由工具箱折进去 */
 interface EntryBonus {
@@ -1027,7 +1030,7 @@ export const resolveBase = (
         }
     }
 
-    if (isEffectBase(def)) {
+    if (isEffectSettlement(def)) {
         const layers = Math.round(entry.ratioValue)
         const burstLayers = entry.burstLayers ?? 0
         const effectMult = getEffectMultiplier(entry.hitName, layers)
@@ -1047,6 +1050,18 @@ export const resolveBase = (
 
     const ratio = entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue
     const effectiveRatio = ratio + (extraRatio / 100) * hits
+
+    if (def.base.kind === 'zone') {
+        /** @desc 基值 = 效应系数面板落值（`effectHit`：效应系数直伤，倍率来自命中行） */
+        const coeff = panel.zones[EFFECT_COEFF_ACTION] ?? EFFECT_BASE_VALUE
+        return {
+            baseUnit: '效应系数',
+            baseAtkField: coeff,
+            effectiveRatio,
+            reportedRatio: effectiveRatio,
+            baseValue: coeff * effectiveRatio
+        }
+    }
 
     if (def.base.kind === 'targetStat') {
         /**
@@ -1586,7 +1601,7 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
         }
         recomputeTotals(partialStats)
     }
-    withEffectBaseCoeff(entry, partialStats)
+    withEffectCoeffBase(entry, partialStats)
 
     const target = buildTargetPanel(candidates, ctx.conditionProfile, zoneCtx, ctx.configState.enemy, ruleDeps)
 
@@ -1748,7 +1763,7 @@ export function computeOneEntry(
     const partialStats = charInfo
         ? computeCharacterStats(charInfo, weaponName, wInfo, echoes, bound, zoneCtx, critBase)
         : emptyPanel(critBase)
-    withEffectBaseCoeff(entry, partialStats)
+    withEffectCoeffBase(entry, partialStats)
 
     // 被引用角色面板：按需现算（同一槽位只算一次）
     const panelCache = new Map<number, AppPanel>()

@@ -7,11 +7,14 @@ export interface RatioHit {
     kind: '%' | 'fixed'
 }
 
-const TOKEN_RE = /^\s*(\d+(?:\.\d+)?)\s*(%?)\s*(生命|防御|攻击|偏谐系数)?\s*(?:\*\s*(\d+))?\s*$/
+/** @desc 系数类单位（命中行倍率以系数为基值）：偏谐系数 → 处决，效应系数 → 效应系数直伤 */
+const COEFF_UNITS = new Set(['偏谐系数', '效应系数'])
+
+const TOKEN_RE = /^\s*(\d+(?:\.\d+)?)\s*(%?)\s*(生命|防御|攻击|偏谐系数|效应系数)?\s*(?:\*\s*(\d+))?\s*$/
 
 /**
  * @desc 解析技能倍率串为逐段命中列表（每段一行，`*N` 按 N 次展开）：
- * - 支持 `60.00%*2+40.00%*3`、`809.48%`、`100`（固定值）、`8%生命`、`12%防御`、`60%偏谐系数` 等写法；
+ * - 支持 `60.00%*2+40.00%*3`、`809.48%`、`100`（固定值）、`8%生命`、`12%防御`、`60%偏谐系数`、`120%效应系数` 等写法；
  * - 无法识别的片段直接跳过（忽略而不是整串失败）。
  */
 export function parseRatioHits(ratio: string): RatioHit[] {
@@ -24,7 +27,7 @@ export function parseRatioHits(ratio: string): RatioHit[] {
         const count = m[4] ? Math.max(1, parseInt(m[4], 10)) : 1
         const kind: RatioHit['kind'] = m[2] === '%' ? '%' : 'fixed'
         const suffix = m[3] ?? '攻击'
-        const unit = kind === '%' ? (suffix === '偏谐系数' ? '偏谐系数' : `${suffix}%`) : ''
+        const unit = kind === '%' ? (COEFF_UNITS.has(suffix) ? suffix : `${suffix}%`) : ''
         for (let i = 0; i < count; i++) hits.push({ value, unit, kind })
     }
     return hits

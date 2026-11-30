@@ -451,7 +451,7 @@ defineTool('list_custom_hits', {
 
 defineTool('add_custom_hit', {
     description:
-        '为当前队伍中的角色创建一条**自定义倍率**（自定义直伤）。固定值与百分比至少填一个（>0）；pctUnit 为 攻击% / 生命% / 防御% / 偏谐系数；element 为 物理/冷凝/热熔/导电/气动/衍射/湮灭。创建后可用 get_char_skills 看到它，再用 bind_damage_to_block 绑定到操作块。',
+        '为当前队伍中的角色创建一条**自定义倍率**（自定义直伤）。固定值与百分比至少填一个（>0）；pctUnit 为 攻击% / 生命% / 防御% / 偏谐系数 / 效应系数；element 为 物理/冷凝/热熔/导电/气动/衍射/湮灭。创建后可用 get_char_skills 看到它，再用 bind_damage_to_block 绑定到操作块。',
     parameters: {
         type: 'object',
         properties: {
@@ -461,7 +461,7 @@ defineTool('add_custom_hit', {
             pctValue: { type: 'number', description: '百分比数值（默认 0；与 flatValue 至少一个 >0）' },
             pctUnit: {
                 type: 'string',
-                enum: ['攻击%', '生命%', '防御%', '偏谐系数'],
+                enum: [...PCT_UNITS],
                 description: '百分比单位（默认 攻击%）'
             },
             element: {
@@ -516,7 +516,7 @@ defineTool('update_custom_hit', {
             pctValue: { type: 'number', description: '新的百分比数值' },
             pctUnit: {
                 type: 'string',
-                enum: ['攻击%', '生命%', '防御%', '偏谐系数'],
+                enum: [...PCT_UNITS],
                 description: '新的百分比单位'
             },
             element: {

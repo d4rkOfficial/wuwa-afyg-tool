@@ -25,7 +25,13 @@ import { ELEMENT_BONUS_MAP, ELEMENTS, NON_DIRECT_ELEMENT, TYPE_BONUS_MAP } from 
 import { EFFECT_BASE_VALUE, getEffectBurstMultiplier, getEffectMultiplier } from '$lib/consts/effect-data'
 import { BONUS_DMG_ACTION, DEFAULT_PANEL_DIM, statActionOf } from '$lib/calc/stat-writes'
 import type { PanelDim } from '$lib/calc/core-config'
-import { CHAR_LEVEL_ACTION, CRIT_ACTION_IDS, PANEL_BASE_TYPES, TUNE_BREAK_BOOST_ACTION } from '$lib/calc/core-config'
+import {
+    CHAR_LEVEL_ACTION,
+    CRIT_ACTION_IDS,
+    hasEffectCoeffBase,
+    PANEL_BASE_TYPES,
+    TUNE_BREAK_BOOST_ACTION
+} from '$lib/calc/core-config'
 import type { ActionId, Buff, BuffEffect, Damage, DamageEntry, GeneralTable, Stat } from '$coconut-core'
 
 /** @desc 只读列表 Record → 可变列表 Record（引擎入参是可变形态） */
@@ -57,7 +63,8 @@ const effectFactorOf = (entry: EngineDamageEntry): number =>
 const valueOf = (entry: EngineDamageEntry): string => {
     if (entry.formula === 'fixed') return String(entry.ratioValue)
     if (entry.formula === 'effect') return String(effectFactorOf(entry))
-    if (entry.formula === 'tune') return String(entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue)
+    if (entry.formula === 'tune' || entry.formula === 'effectHit')
+        return String(entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue)
     if (entry.ratioUnit === '%') return `${entry.ratioValue}%`
     return String(entry.ratioValue)
 }
@@ -307,12 +314,12 @@ export const compileProject = (request: ComputeRequest): { table: GeneralTable; 
         for (const bonus of typeBuffs) pushEffect(bonus.id, bonus.effect)
         for (const bonus of elementBuffs) pushEffect(bonus.id, bonus.effect)
 
-        // 顺序：敌人配置 → 本角色装备 → 本段生效 buff → 效应系数（效应条目无装备，系数最后写）
+        // 顺序：敌人配置 → 本角色装备 → 本段生效 buff → 效应系数（系数基类条目最后写自己的基准系数）
         const activated_buffs = [
             enemyBuffId,
             ...(charIndex >= 0 ? [equipIds[charIndex]!] : []),
             ...[...effectsByBuff.entries()].map(([buffId, effects]) => registerBuff(buffId, effects)),
-            ...(isEffect
+            ...(hasEffectCoeffBase(entry)
                 ? [
                       registerBuff(`effect:${entry.hitName}`, [
                           { applyTo: 'effectCoeff', value: String(EFFECT_BASE_VALUE) }

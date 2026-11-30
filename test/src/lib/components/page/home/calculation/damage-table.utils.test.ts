@@ -54,6 +54,17 @@ const directEntry: DamageEntry = {
     damageElement: '冷凝'
 }
 
+/** @desc 效应系数直伤：倍率带 `效应系数` 单位的命中行（有源角色，基值仍是系数） */
+const effectHitEntry: DamageEntry = {
+    ...effectEntry,
+    id: 'effectHit',
+    formula: 'effectHit',
+    character: '测试角色',
+    skillType: '共鸣技能',
+    hitName: '效应系数伤害',
+    damageElement: '衍射'
+}
+
 const zone = (zoneId: BuffZoneValue['zoneId'], value: number, override = false): BuffZoneValue => ({
     zoneId,
     value,
@@ -128,8 +139,15 @@ describe('非直伤条目的可用性门槛：只排除增伤区', () => {
         assert.equal(buffUsableByEntry(buff([zone('bonusDmg', 20)]), directEntry), true)
     })
 
+    it('效应系数直伤按系数基类口径：不吃增伤 / 面板攻击，吃效应系数与其余乘区', () => {
+        assert.equal(buffUsableByEntry(buff([zone('bonusDmg', 20)]), effectHitEntry), false, '不吃增伤区')
+        assert.equal(buffUsableByEntry(buff([zone('atkPct', 30)]), effectHitEntry), false, '不吃面板攻击')
+        assert.equal(buffUsableByEntry(buff([zone('effectCoeff', 100)]), effectHitEntry), true, '效应系数写进基值')
+        assert.equal(buffUsableByEntry(buff([zone('deepenDmg', 15)]), effectHitEntry), true)
+    })
+
     it('`buffRelevantForNonDirect` 与 `buffUsableByEntry` 在非直伤上同口径', () => {
-        for (const entry of [effectEntry, tuneEntry]) {
+        for (const entry of [effectEntry, tuneEntry, effectHitEntry]) {
             for (const zones of [
                 [zone('critRate', 20)],
                 [zone('critRate', 20, true)],

@@ -82,8 +82,11 @@ const PANEL_STAT = { kind: 'panelStat' } as const
 /** @desc 基值 = 目标侧偏谐系数（处决 / 偏谐响应） */
 const TARGET_COEFF = { kind: 'targetStat', field: 'coefficient' } as const
 
-/** @desc 基值 = 效应系数落值（先取整） */
+/** @desc 基值 = 效应系数落值（先取整；效应结算公式的层数倍率用它） */
 const ZONE_EFFECT = { kind: 'zone', id: 'effectCoeff', round: true } as const
+
+/** @desc 基值 = 效应系数落值（不取整；效应系数直伤用它，倍率来自命中行） */
+const ZONE_EFFECT_COEFF = { kind: 'zone', id: 'effectCoeff' } as const
 
 /** @desc 基值 = 条目自带的固定伤害值 */
 const FIXED = { kind: 'fixed' } as const
@@ -96,7 +99,7 @@ export const formula = (
     critBase: CritBase
 ): FormulaDef => ({ id, base, chain, critBase })
 
-export { FIXED, PANEL_STAT, TARGET_COEFF, ZONE_EFFECT }
+export { FIXED, PANEL_STAT, TARGET_COEFF, ZONE_EFFECT, ZONE_EFFECT_COEFF }
 
 /** @desc 工具箱展示层用的公式名联合（`display-meta.ts` 的 `FORMULA_META` 按它做完备性检查） */
-export type FormulaKey = 'direct' | 'tune' | 'effect' | 'fixed'
+export type FormulaKey = 'direct' | 'tune' | 'effect' | 'effectHit' | 'fixed'

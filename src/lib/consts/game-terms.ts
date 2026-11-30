@@ -100,10 +100,12 @@ export const BASE_STATS = ['攻击', '生命', '防御'] as const
 export type BaseStat = (typeof BASE_STATS)[number]
 
 const TUNE_UNIT = '偏谐系数'
-export const PCT_UNITS = ['攻击%', '生命%', '防御%', TUNE_UNIT] as const
+const EFFECT_UNIT = '效应系数'
+/** @desc 自定义倍率可选的百分比单位（系数类单位作为直伤基值，见 `formulaOfBaseType`） */
+export const PCT_UNITS = ['攻击%', '生命%', '防御%', TUNE_UNIT, EFFECT_UNIT] as const
 
 export const BASE_STAT_TUNE = TUNE_UNIT
-export const BASE_STAT_EFFECT = '效应系数'
+export const BASE_STAT_EFFECT = EFFECT_UNIT
 export const BASE_STAT_FIXED = '固定'
 
 // ── Enemy ──

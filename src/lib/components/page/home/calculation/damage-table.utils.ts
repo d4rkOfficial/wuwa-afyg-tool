@@ -28,13 +28,14 @@ import type { CharSlot } from '$lib/types/project'
 type DamageKind = Pick<DamageEntry, 'formula'>
 
 /**
- * @desc 非直伤条目（效应 / 处决 / 响应）的判定。
+ * @desc 非直伤条目（效应 / 处决 / 响应 / 效应系数直伤）的判定。
  *
  * 注：它们**不是**「没有伤害类型上下文」—— 引擎给它们判乘区条件时用的是解析后的伤害类型
  * （效应 → `效应伤害`；处决/响应 → 推断类型），拉表的条件过滤也必须照传（见 `buffMatchesEntry`）。
- * 这里只表示「走系数基类公式」这一归属，供分组、可用性与双暴口径使用。
+ * 这里只表示「走系数基类公式」（基值不是角色面板、不吃增伤区）这一归属，供分组、可用性与双暴口径使用。
  */
-export const isNonDirectDamage = (e: DamageKind): boolean => e.formula === 'effect' || e.formula === 'tune'
+export const isNonDirectDamage = (e: DamageKind): boolean =>
+    e.formula === 'effect' || e.formula === 'tune' || e.formula === 'effectHit'
 
 /** @desc 是否为直伤条目（非效应/非处决/非响应） */
 export const isDirectDamage = (e: DamageKind): boolean => !isNonDirectDamage(e)
@@ -128,11 +129,20 @@ export const buffScopeOk = (bs: BuffConf, isEffect: boolean | undefined, charIdx
  */
 export const EFFECT_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('effect')
 
+export const EFFECT_HIT_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('effectHit')
+
 export const TUNE_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('tune')
+
+/** @desc 系数基类公式 → 它真正读取的作用（按公式名查，新增公式只需登记在这里） */
+const COEFF_ZONES_OF_FORMULA: Record<string, ReadonlySet<string>> = {
+    tune: TUNE_RELEVANT_ZONES,
+    effect: EFFECT_RELEVANT_ZONES,
+    effectHit: EFFECT_HIT_RELEVANT_ZONES
+}
 
 /** @desc 单条乘区是否被当前非直伤条目真正读取（白名单 + 双暴「只有覆盖生效」） */
 export const zoneUsableByNonDirect = (zone: BuffZoneValue, entry: DamageEntry): boolean => {
-    const zones = entry.formula === 'tune' ? TUNE_RELEVANT_ZONES : EFFECT_RELEVANT_ZONES
+    const zones = COEFF_ZONES_OF_FORMULA[entry.formula] ?? EFFECT_RELEVANT_ZONES
     if (!zones.has(zone.zoneId)) return false
     const critBase: CritBase = FORMULAS[formulaOf(entry)].critBase
     return !zone.ref || formulaAcceptsRef(critBase, zone.zoneId)
