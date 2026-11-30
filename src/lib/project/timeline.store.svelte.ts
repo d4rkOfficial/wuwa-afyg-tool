@@ -36,6 +36,7 @@ import { getEffectMultiplier, getEffectBurstMultiplier } from '$lib/consts/tune-
 import { SKILL_TYPE_TUNE_BREAK } from '$lib/consts/game-terms'
 import { parseValueString } from '$lib/utils/parse-value-string'
 import { customHitRatioBase as customHitRatio } from '$lib/timeline/custom-hit'
+import { isResponseHit } from '$lib/timeline/response'
 import { addToast } from '$lib/data/toast.svelte'
 import { getCharElementMap as getSharedCharElementMap, setCharElements } from '$lib/data/char-elements.svelte'
 import { getKeyMapEntries, getDefaultBlockKey } from '$lib/data/keymap.svelte'
@@ -926,7 +927,7 @@ export function charHasTuneSkills(charName: string): boolean {
 export function charHasResponseSkill(charName: string, responseName: string): boolean {
     const groups = _skillCache[charName]
     if (!groups) return false
-    return groups.some((g) => g.hits.some((h) => h.name.includes(responseName)))
+    return groups.some((g) => g.hits.some((h) => isResponseHit(h.name, responseName)))
 }
 
 /** @desc 这些角色的技能表是否都已就绪。未就绪时「谁会响应」判断不出来（`charHasResponseSkill` 只会返回 false），调用方不应据此隐藏 UI */
@@ -2347,7 +2348,7 @@ const _skillLoads = new Map<string, Promise<SkillPickerGroup[]>>()
  * @desc 确保这些角色的技能表已进 `_skillCache`，返回时已尽力加载（失败静默）。
  *
  * 排轴页的 `loadCharElements()` 是异步预热，而拉表页建设伤害条目时**同步**读技能缓存取偏谐响应倍率
- * （震谐/骇破响应就在技能表里）—— 首帧进工程时缓存往往还没回来，故由调用方在条目建成后调这里补一次。
+ * （震谐 / 骇破 / 恒谐响应就在技能表里）—— 首帧进工程时缓存往往还没回来，故由调用方在条目建成后调这里补一次。
  */
 export async function ensureSkillCache(names: string[]): Promise<void> {
     const missing = [...new Set(names.filter((n) => n && !_skillCache[n]))]
@@ -2779,11 +2780,7 @@ export function buildDamageListFrom(source: DamageListSource) {
                             const respGroups = r !== '无' ? skillCache[r] : null
                             if (respGroups) {
                                 for (const group of respGroups) {
-                                    const match = group.hits.find(
-                                        (h) =>
-                                            (h.name.includes('震谐') || h.name.includes('骇破')) &&
-                                            h.name.includes('响应')
-                                    )
+                                    const match = group.hits.find((h) => isResponseHit(h.name, nd.name))
                                     if (match) {
                                         const comps = parseValueString(match.ratio)
                                         const cleanParts = comps.map((c) => {

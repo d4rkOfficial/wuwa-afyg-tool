@@ -144,6 +144,7 @@ export const NON_DIRECT_CONFIGS = [
     { name: SKILL_TYPE_TUNE_BREAK, category: '处决' as const, max: 0 },
     { name: '震谐响应', category: '响应' as const, max: 0 },
     { name: '骇破响应', category: '响应' as const, max: 0 },
+    { name: '恒谐响应', category: '响应' as const, max: 0 },
     { name: '光噪效应', category: '效应' as const, max: 19, element: '衍射' },
     { name: '风蚀效应', category: '效应' as const, max: 12, element: '气动' },
     { name: '霜渐效应', category: '效应' as const, max: 19, element: '冷凝' },

@@ -1062,7 +1062,7 @@ defineTool('remove_ref_line', {
 
 defineTool('get_non_direct_options', {
     description:
-        '获取可绑定到操作块的非直伤选项：谐度破坏（处决，可带触发角色）、震谐响应/骇破响应（偏谐响应，必须带触发角色）、各类效应（层数 1-上限、元素），以及电磁爆发（须先绑电磁效应）。',
+        '获取可绑定到操作块的非直伤选项：谐度破坏（处决，可带触发角色）、震谐响应/骇破响应/恒谐响应（偏谐响应，必须带触发角色）、各类效应（层数 1-上限、元素），以及电磁爆发（须先绑电磁效应）。',
     parameters: { type: 'object', properties: {} },
     handler: () => {
         const options = NON_DIRECT_CONFIGS.map((c) => ({
@@ -1079,7 +1079,7 @@ defineTool('get_non_direct_options', {
 
 defineTool('bind_non_direct_to_block', {
     description:
-        '把非直伤绑定到指定**操作块或参考线**（可覆盖原有绑定）：entries 为 [{name, layers?, responders?}]，名称用 get_non_direct_options 获取。谐度破坏/震谐响应/骇破响应 可带 responders（触发角色名数组，响应必须有）；效应必须带 layers（1-上限）。',
+        '把非直伤绑定到指定**操作块或参考线**（可覆盖原有绑定）：entries 为 [{name, layers?, responders?}]，名称用 get_non_direct_options 获取。谐度破坏/震谐响应/骇破响应/恒谐响应 可带 responders（触发角色名数组，响应必须有）；效应必须带 layers（1-上限）。',
     parameters: {
         type: 'object',
         properties: {

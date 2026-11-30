@@ -196,6 +196,14 @@ describe('transformCharacterInfo', () => {
         )
     })
 
+    it('tuneBreakBoost: 仅有 4.0 恒谐响应标签（id 40）也算谐度类响应角色', () => {
+        const out = transformCharacterInfo({
+            ...characterDetail,
+            tag: { '40': { name: '', desc: '', icon: '', color: 'ff7777' } }
+        })
+        assert.equal(out.lv90BaseStats.tuneBreakBoost, 10)
+    })
+
     it('strips rich-text tags and builds skill values incl. energy', () => {
         const out = transformCharacterInfo(characterDetail)
         const normal = out.skills.find((s) => s.name === '轻云起')

@@ -15,6 +15,7 @@ import type { TimelineData } from '$lib/calc/timeline.types'
 import type { CharSlot } from '$lib/types/project'
 import { parseValueString } from '$lib/utils/parse-value-string'
 import { NON_DIRECT_ELEMENT } from '$lib/timeline/consts'
+import { isResponseHit } from '$lib/timeline/response'
 import { getSkillCache, ensureSkillCache } from './timeline.store.svelte'
 import { getCharElementMap, ensureCharElements } from '$lib/data/char-elements.svelte'
 import { addToast } from '$lib/data/toast.svelte'
@@ -293,7 +294,7 @@ export function init(
     /**
      * @desc 条目里「倍率还没拿到」的偏谐响应触发角色。
      *
-     * 震谐/骇破响应的倍率来自**技能表**（`getSkillCache()`），而技能表由排轴页的
+     * 偏谐响应（震谐 / 骇破 / 恒谐）的倍率来自**技能表**（`getSkillCache()`），而技能表由排轴页的
      * `loadCharElements()` 异步预热 —— 进工程的首帧建设条目时缓存往往还是空的，
      * 于是倍率恒为 0。这里把这类角色挑出来，缓存补齐后重建一次条目；
      * 否则整场会话都停在 0（条目只在 init 时建一次，不会自动刷新）。
@@ -525,7 +526,7 @@ export function buildDamageEntriesFromTimeline(
                     const groups = getSkillCache()[responder]
                     if (groups) {
                         for (const group of groups) {
-                            const match = group.hits.find((h) => h.name.includes('震谐') || h.name.includes('骇破'))
+                            const match = group.hits.find((h) => isResponseHit(h.name, nd.name))
                             if (match) {
                                 const comps = parseValueString(match.ratio)
                                 const total = comps.reduce((sum, c) => {

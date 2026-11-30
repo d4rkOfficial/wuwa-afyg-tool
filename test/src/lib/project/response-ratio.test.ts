@@ -1,5 +1,5 @@
-// 偏谐响应（震谐/骇破）倍率回归：进工程首帧建设伤害条目时，技能缓存（排轴页异步预热）往往还是空的，
-// 倍率会算成 0 —— 而且条目只在 init 时建一次，不补一次重建就会整场会话停在 0。
+// 偏谐响应（震谐 / 骇破 / 恒谐）倍率回归：进工程首帧建设伤害条目时，技能缓存（排轴页异步预热）
+// 往往还是空的，倍率会算成 0 —— 而且条目只在 init 时建一次，不补一次重建就会整场会话停在 0。
 //
 // 这里用「冷缓存 init → 等缓存补齐 → 再读条目」复现原路径：修复前第二条断言拿到的是 0。
 import { describe, it } from 'node:test'
@@ -13,80 +13,110 @@ import type { CharacterInfo } from '$lib/api/types'
 import { getCharElementMap } from '$lib/data/char-elements.svelte'
 
 /**
- * @desc 用一个**静态元素表里就有**的真实角色：元素齐全时 `init` 不会走「元素图补齐后重建条目」
- * 那条路，才能真正复现「技能缓存冷 → 倍率 0 且永不重建」的原始路径。
+ * @desc 每个响应类型用一个**静态元素表里就有**的真实角色：元素齐全时 `init` 不会走
+ * 「元素图补齐后重建条目」那条路，才能真正复现「技能缓存冷 → 倍率 0 且永不重建」的原始路径。
+ *
+ * 上游角色详情里响应落在「共鸣回路」技能组，行名形如 `震谐响应·粒子射流伤害`。
+ * 恒谐响应的真实样本是 4.0 安娜的 `恒谐响应·裁妄作蕊伤害`（362.81%），这里用静态表里已有的
+ * 琳奈承载同一行名，避免用例依赖 4.0 角色名录。
  */
-const RESPONDER = '莫宁'
+const CASES = [
+    {
+        response: '震谐响应',
+        responder: '莫宁',
+        element: '热熔',
+        hitName: '震谐响应·粒子射流伤害',
+        ratio: '298.22%',
+        value: 298.22
+    },
+    {
+        response: '骇破响应',
+        responder: '爱弥斯',
+        element: '热熔',
+        hitName: '骇破响应·终结伤害',
+        ratio: '320.50%',
+        value: 320.5
+    },
+    {
+        response: '恒谐响应',
+        responder: '琳奈',
+        element: '衍射',
+        hitName: '恒谐响应·裁妄作蕊伤害',
+        ratio: '362.81%',
+        value: 362.81
+    }
+] as const
 
-const TEAM = [{ character: RESPONDER }, {}, {}] as unknown as [CharSlot, CharSlot, CharSlot]
-
-const TIMELINE: TimelineData = {
+const timelineOf = (tag: string, response: string, responder: string): TimelineData => ({
     refLines: [],
-    opBlocks: [{ id: 'resp-op', trackIndex: 0, pos: 120, key: '共鸣解放', desc: '', intro: false, switchback: false }],
+    opBlocks: [
+        { id: `${tag}-op`, trackIndex: 0, pos: 120, key: '共鸣解放', desc: '', intro: false, switchback: false }
+    ],
     damageBlocks: [
         {
-            id: 'resp-db',
+            id: `${tag}-db`,
             trackIndex: 3,
             sourceType: 'op',
-            sourceId: 'resp-op',
+            sourceId: `${tag}-op`,
             skillHits: [],
-            nonDirectEntries: [{ name: '震谐响应', category: '响应', layers: 0, responders: [RESPONDER] }]
+            nonDirectEntries: [{ name: response, category: '响应', layers: 0, responders: [responder] }]
         }
     ]
-}
+})
 
-/**
- * @desc 上游角色详情：震谐响应落在「共鸣回路」技能组里，行名是 `震谐响应·粒子射流伤害`、
- * 倍率形如 `298.22%偏谐系数`（真值取自 nanoka `ww/3.7` 莫宁，此处写死以免用例联网）。
- */
-const CHARACTER_INFO: CharacterInfo = {
-    rarity: 5,
-    element: '热熔',
-    weaponType: '音感仪',
-    tags: [],
-    lv90BaseStats: { hp: 1, atk: 1, def: 1, tuneBreakBoost: 10 },
-    skills: [
-        {
-            name: '质能等价',
-            type: '共鸣回路',
-            desc: '',
-            values: [['震谐响应·粒子射流伤害', '298.22%偏谐系数', '热熔']]
-        }
-    ],
-    statNodes: [],
-    chains: []
-} as unknown as CharacterInfo
-
-const responseEntryOf = () => getAllDamageEntries().find((e) => e.formula === 'tune')
+const characterInfoOf = (hitName: string, ratio: string, element: string): CharacterInfo =>
+    ({
+        rarity: 5,
+        element,
+        weaponType: '音感仪',
+        tags: [],
+        lv90BaseStats: { hp: 1, atk: 1, def: 1, tuneBreakBoost: 10 },
+        skills: [
+            {
+                name: '质能等价',
+                type: '共鸣回路',
+                desc: '',
+                values: [[hitName, ratio, element]]
+            }
+        ],
+        statNodes: [],
+        chains: []
+    }) as unknown as CharacterInfo
 
 describe('偏谐响应倍率：技能缓存补齐后要重建条目', () => {
-    it('进工程首帧建设条目（缓存冷）后，缓存补齐时倍率恢复为正确值', async () => {
-        assert.ok(getCharElementMap()[RESPONDER], `静态元素表应含 ${RESPONDER}（否则本用例走的是元素补齐路径）`)
-        const originalFetch = globalThis.fetch
-        globalThis.fetch = (async (input: RequestInfo | URL) => {
-            const url = String(input)
-            return {
-                ok: true,
-                status: 200,
-                json: async () => (url.includes('/info/character/') ? CHARACTER_INFO : {})
+    for (const [index, c] of CASES.entries()) {
+        it(`${c.response}：进工程首帧建设条目（缓存冷）后，缓存补齐时倍率恢复为正确值`, async () => {
+            const team = [{ character: c.responder }, {}, {}] as unknown as [CharSlot, CharSlot, CharSlot]
+            const timeline = timelineOf(`resp-${index}`, c.response, c.responder)
+            assert.ok(getCharElementMap()[c.responder], `静态元素表应含 ${c.responder}（否则本用例走的是元素补齐路径）`)
+
+            const originalFetch = globalThis.fetch
+            globalThis.fetch = (async (input: RequestInfo | URL) => {
+                const url = String(input)
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () =>
+                        url.includes('/info/character/') ? characterInfoOf(c.hitName, c.ratio, c.element) : {}
+                }
+            }) as typeof globalThis.fetch
+
+            try {
+                // 与真实启动序列同序：先排轴（异步预热角色/技能），再拉表建条目
+                initTimeline(timeline, () => {}, team, false)
+                initCalculation(team, timeline, null, false, () => {})
+
+                // 等首帧建设 + 缓存补齐后的那次重建
+                for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 5))
+
+                const entry = getAllDamageEntries().find((e) => e.formula === 'tune')
+                assert.ok(entry, '应建设出偏谐响应条目')
+                assert.equal(entry!.character, c.responder)
+                assert.equal(entry!.ratioValue, c.value, '倍率取自技能表（修复前恒为 0）')
+                assert.equal(entry!.damageElement, c.element, '元素取自技能表该行')
+            } finally {
+                globalThis.fetch = originalFetch
             }
-        }) as typeof globalThis.fetch
-
-        try {
-            // 与真实启动序列同序：先排轴（异步预热角色/技能），再拉表建条目
-            initTimeline(TIMELINE, () => {}, TEAM, false)
-            initCalculation(TEAM, TIMELINE, null, false, () => {})
-
-            // 等首帧建设 + 缓存补齐后的那次重建
-            for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 5))
-
-            const entry = responseEntryOf()
-            assert.ok(entry, '应建设出偏谐响应条目')
-            assert.equal(entry!.character, RESPONDER)
-            assert.equal(entry!.ratioValue, 298.22, '倍率取自技能表（修复前恒为 0）')
-            assert.equal(entry!.damageElement, '热熔', '元素取自技能表该行')
-        } finally {
-            globalThis.fetch = originalFetch
-        }
-    })
+        })
+    }
 })

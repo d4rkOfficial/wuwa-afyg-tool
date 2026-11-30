@@ -89,6 +89,16 @@ describe('非直伤弹窗：触发者即开关', () => {
         ])
     })
 
+    it('恒谐响应与震谐/骇破同形：可单独启用，顺序按配置表排在骇破之后', () => {
+        openPicker('f')
+        setNonDirectPickerResponders({ 震谐响应: ['甲'], 恒谐响应: ['丙'] })
+        applyNonDirectEntries()
+        assert.deepEqual(entriesOf('f'), [
+            { name: '震谐响应', category: '响应', layers: 0, responders: ['甲'] },
+            { name: '恒谐响应', category: '响应', layers: 0, responders: ['丙'] }
+        ])
+    })
+
     it('效应层数归 0 时段数一并复位，且该条目不写入', () => {
         openPicker('d')
         updateNonDirectPickerEffect('风蚀效应', { layers: 4, hits: 3 })

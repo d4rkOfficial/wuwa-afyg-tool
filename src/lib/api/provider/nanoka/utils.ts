@@ -471,8 +471,8 @@ function transformCharacterInfoCommon(data: ZhCharacterDetail, rich: boolean): C
     }
 }
 
-/** @desc 谐度类响应标签 id：33 震谐响应 / 36 集谐响应 / 38 骇破响应 */
-const TUNE_RESPONSE_TAG_IDS = new Set(['33', '36', '38'])
+/** @desc 谐度类响应标签 id：33 震谐响应 / 36 集谐响应 / 38 骇破响应 / 40 恒谐响应（4.0，上游名称为空，按 id 判定） */
+const TUNE_RESPONSE_TAG_IDS = new Set(['33', '36', '38', '40'])
 
 /**
  * @desc 角色定位标签归一化：按 id 升序（JS 对整数型 key 本就按升序枚举，这里显式排序以防手写 JSON 乱序）、
