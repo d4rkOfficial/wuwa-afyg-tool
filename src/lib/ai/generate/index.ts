@@ -6,7 +6,7 @@
 // 2. **实时上报生成情况**：每一轮请求、每一次工具调用、每一段流式正文/思考都经 `onEvent` 抛出，
 //    界面据此把「正在做什么」画在生成任务那一行上（不是等结束才一次性给结果）。
 import { AiClientError, chatCompletionStream, type ChatMessage } from '$lib/ai/client'
-import { createOpenCodeSessionId, normalizeOpenCodeSessionId } from '$lib/ai/provider-headers'
+import { createOpenCodeSessionId } from '$lib/ai/provider-headers'
 import {
     executeGenerateTool,
     ENTITY_TYPES,
@@ -58,7 +58,6 @@ export interface GenerateBuffOptions {
     entityType: string
     entityName: string
     baseUrl?: string
-    sessionId?: string
     model?: string
     reasoningEffort?: 'low' | 'medium' | 'high'
     // 用户自定义命名规则（可能为空：用默认兜底）
@@ -112,7 +111,7 @@ export const generateBuffs = async (options: GenerateBuffOptions): Promise<Gener
     if (!ENTITY_TYPES.includes(entityType as GenerateEntityType)) throw new Error('无效的实体类型')
     if (!entityName) throw new Error('实体名不能为空')
 
-    const sessionId = normalizeOpenCodeSessionId(options.sessionId) ?? createOpenCodeSessionId()
+    const sessionId = createOpenCodeSessionId()
     const toolContext = { entityType: entityType as GenerateEntityType, entityName, namingRule, slangDict, data }
 
     /** @desc 统一出口：事件回调 + 老的一行文本通道（status 文本同时喂给 `onProgress`） */

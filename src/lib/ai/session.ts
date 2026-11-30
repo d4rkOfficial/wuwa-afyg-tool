@@ -1,7 +1,6 @@
 // AI 对话会话：工具轮询循环 + 事件分发（ai/reasoning/tool/confirm/error/done）
 // 双协议：DeepSeek 官方 profile（Responses API + 原生服务端 web_search）与其他提供商（Chat Completions）
 import { chatCompletionStream, isOutputTruncated, type ChatMessage } from './client'
-import { normalizeOpenCodeSessionId } from './provider-headers'
 import {
     responsesStream,
     supportsResponsesWebSearch,
@@ -85,7 +84,6 @@ const nextToolSeq = (): number => {
 }
 
 export interface RunTurnOptions {
-    sessionId?: string
     history?: ChatMessage[]
     newUserMessage?: string
     /**
@@ -306,7 +304,7 @@ async function runResponsesRound(
 
 export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult> {
     const cfg = resolveAiConfig()
-    const sessionId = normalizeOpenCodeSessionId(options.sessionId) ?? getAiSessionId()
+    const sessionId = getAiSessionId()
     const emit = options.onEvent ?? (() => {})
     const confirmHandler = options.onConfirm
     const askHandler = options.onAskUser

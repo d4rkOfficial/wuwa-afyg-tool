@@ -481,7 +481,7 @@
         compacting = true
         try {
             const sessionId = getAiSessionId()
-            const outcome = await summarizeMessages({ ...resolveAiConfig(), sessionId }, plan.older)
+            const outcome = await summarizeMessages(resolveAiConfig(), plan.older)
             if (sessionId !== getAiSessionId()) return
             if (!outcome.ok) {
                 addToast(`压缩失败：${outcome.error}`, 'error')
