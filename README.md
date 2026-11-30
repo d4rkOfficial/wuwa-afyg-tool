@@ -23,18 +23,20 @@
 ---
 
 ### 网页版
+
 在线访问椰果工具箱。
 [前往主站(vercel)](https://wuwa-afyg-tool.200503.xyz/) | [前往副站(cfpages)](https://wuwa-hpyg-tool.200503.xyz/)
 
 ### 启动器
+
 椰果工具箱的桌面启动器，支持插件拓展功能。
- [启动器仓库](https://github.com/d4rkOfficial/coconut-app) | [插件 SDK仓库](https://github.com/d4rkOfficial/coconut-app-plugin-sdk)
+[启动器仓库](https://github.com/d4rkOfficial/coconut-app) | [插件 SDK仓库](https://github.com/d4rkOfficial/coconut-app-plugin-sdk)
 
 ### 椰果工坊
+
 工程分享平台，也维护着一套Buff集、拉表词条集。
 [前往椰果工坊](https://github.com/d4rkOfficial/wuwa-afyg-share)
 </div>
-
 
 ## 功能
 
@@ -80,6 +82,7 @@ npm i https://github.com/d4rkOfficial/wuwa-afyg-tool/releases/download/core-v0.1
 | [docs/damage-type-inference.md](docs/damage-type-inference.md)                           | 伤害类型推导算法与 TDD 用例流程                                          |
 | [docs/tools.md](docs/tools.md)                                                           | AI 助手与 WS 远程接管共用的工具清单（按源码自动生成）                    |
 | [docs/fast-calc.md](docs/fast-calc.md)                                                   | 简表 fast-calc：导入工程、编辑词条/敌怪、乘区溯源与 postMessage 协议     |
+| [docs/workshop-frame.md](docs/workshop-frame.md)                                         | 工坊 iframe：上传页从工具箱取工程的 postMessage 协议                     |
 | [docs/ws-remote.md](docs/ws-remote.md)                                                   | WS 远程接管：工具分类表与接入方式                                        |
 | [工坊 API 文档](https://github.com/d4rkOfficial/wuwa-afyg-share/blob/master/docs/api.md) | 工坊对外接口（含「接入工具箱必须实现的最小集」）                         |
 
