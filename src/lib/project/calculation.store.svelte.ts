@@ -57,7 +57,7 @@ import {
 import { ownerIdxOfItem, rewriteOwnerInRules } from '$lib/buff/owner'
 import { resolveImportTarget } from '$lib/buff/import-target'
 import { libraryRefCharacterIdx } from '$lib/buff/library-condition'
-import { isEffectEntry } from '$lib/calc/core-config'
+import { formulaOfBaseType, isEffectEntry } from '$lib/calc/core-config'
 
 let _entries = $state<DamageEntry[]>([])
 let _buffSets = $state<BuffConf[]>([])
@@ -480,7 +480,8 @@ export function buildDamageEntriesFromTimeline(
                         skillType: hit.skillType,
                         hitName: hit.hitName,
                         displayName,
-                        formula: 'direct',
+                        // 偏谐系数段的基值是目标侧系数（处决 / 偏谐系数直伤），其余段是角色面板
+                        formula: formulaOfBaseType(baseType),
                         ratioValue: ratioSum * (hit.hits ?? 1),
                         ratioUnit: '%',
                         damageBaseType: baseType,

@@ -29,6 +29,7 @@ import {
     recomputeTotals as recomputeTotalsOf,
     zoneOf as zoneOfOf
 } from '$coconut-core/panel'
+import { BASE_STAT_TUNE } from '$lib/consts/game-terms'
 import { formulaMetaOf } from './display-meta'
 import { appPanelOf, clonePanel, type AppPanel } from './panel-ops'
 
@@ -73,6 +74,15 @@ export type { CalcActionId, FormulaKey, MultiplierId } from '$coconut-config'
 
 /** @desc 缺省基值类型（表里没填「伤害基准」时用） */
 export const PANEL_BASE_DEFAULT = '攻击'
+
+/**
+ * @desc 命中行倍率的基础类型 → 公式。
+ *
+ * 偏谐系数走**系数基类**（处决 / 偏谐系数直伤）：基值取目标侧偏谐系数、不吃增伤区、双暴基准为 0%/100%；
+ * 其余基础类型（攻击 / 生命 / 防御）走面板基类直伤。
+ */
+export const formulaOfBaseType = (baseType: string): 'direct' | 'tune' =>
+    baseType === BASE_STAT_TUNE ? 'tune' : 'direct'
 
 /** @desc 中文基值类型 → 面板维度与展示单位（表里的「伤害基准」就是这几个词） */
 export const PANEL_BASE_TYPES: Record<string, { dim: PanelDim; unit: string }> = {

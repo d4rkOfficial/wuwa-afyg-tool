@@ -1049,7 +1049,15 @@ export const resolveBase = (
     const effectiveRatio = ratio + (extraRatio / 100) * hits
 
     if (def.base.kind === 'targetStat') {
-        const coeff = TUNE_COEFF_MAP[ctx.target.text.type ?? ''] ?? TUNE_COEFF_FALLBACK
+        /**
+         * @desc 基值 = 目标侧偏谐系数（处决 / 偏谐系数直伤 / 偏谐响应）。
+         *
+         * 敌人配置的初值与 Buff 的写入是同一个标量：
+         * - 内核路径把两者都写进 `target.scalars.coefficient`；
+         * - 引擎路径（`buildTargetPanel`）把 Buff 增量留在 `target.zones.enemyCoeff`。
+         * 两处相加即同一口径，且任一路径下另一项为 0。
+         */
+        const coeff = (ctx.target.scalars.coefficient ?? 0) + (ctx.target.zones.enemyCoeff ?? 0)
         return {
             baseUnit: '偏谐系数',
             baseAtkField: coeff,
