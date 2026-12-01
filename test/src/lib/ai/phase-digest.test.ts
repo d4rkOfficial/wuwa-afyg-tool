@@ -311,7 +311,7 @@ describe('拉表渲染', () => {
 
     it('非直伤条目带类型标记，未设伤害类型给出提示', () => {
         const out = renderCalculationDigest({
-            entries: [entry('e9', '无', '电磁效应', { formula: 'effect' })],
+            entries: [entry('e9', '无', '电磁效应', { formula: 'effect', skillType: '效应结算' })],
             buffNamesOf: () => [],
             damageTypesOf: () => [],
             posOf: () => undefined

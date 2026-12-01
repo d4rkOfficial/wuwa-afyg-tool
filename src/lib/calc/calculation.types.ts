@@ -14,7 +14,7 @@ export interface DamageRatioPart {
 }
 
 /** @desc 条目走哪条公式（基值来源 + 乘子链）：见 `registry/formulas.ts` 的 `FORMULAS` */
-export type CalculationFormulaId = 'direct' | 'tune' | 'effect' | 'effectHit' | 'fixed'
+export type CalculationFormulaId = 'direct' | 'tune' | 'effect' | 'fixed'
 
 /** @desc 拉表页的伤害条目：由排轴时间线中的伤害块/非直伤条目派生而来，是「给谁配 Buff」的最小粒度 */
 export interface DamageEntry {
@@ -25,12 +25,12 @@ export interface DamageEntry {
     displayName: string
     /** @desc 该条目走哪条公式（唯一的重叠判据，取代原先的三个布尔 + 基值类型组合） */
     formula: CalculationFormulaId
+    /** @desc 倍率数值：`%` 为单位（已含段数）。效应结算的层数倍率在条目生成时折算进来 */
     ratioValue: number
     ratioUnit: '%' | 'fixed'
     damageBaseType: string
     damageElement: string
     sourceTimelineBlockId: string
-    burstLayers?: number
     hits: number
     /** @desc 该条目的倍率成分（复合倍率拆解；单成分条目也保留 1 项，缺省表示无法拆解） */
     ratioParts?: DamageRatioPart[]

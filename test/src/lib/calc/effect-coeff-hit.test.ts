@@ -1,6 +1,7 @@
-// 效应系数直伤（`effectHit`）回归：
+// 效应系数直伤回归：
 // 命中行倍率带 `效应系数` 单位时，基值是**效应系数面板落值**（效应基础值 + Buff 写入），
-// 与效应结算同为系数基类（不吃增伤区、双暴基准 0%/100%），但倍率来自命中行而不是效应层数表。
+// 走与效应结算同一条 `effect` 公式（不吃增伤区、双暴基准 0%/100%），差别只在倍率来源：
+// 结算条目由层数表在生成时折算，命中行直接用倍率串。
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -112,15 +113,16 @@ const coeffBuff: BuffInstance = {
 
 const facadeOf = (buffs: BuffInstance[]) => computeAllViaCore(requestOf(buffs))[0]!
 
-describe('命中行的效应系数段走效应系数直伤公式', () => {
-    it('倍率串带 `效应系数` 时公式为 effectHit，基值类型为效应系数', () => {
+describe('命中行的效应系数段走效应公式（与效应结算同一公式）', () => {
+    it('倍率串带 `效应系数` 时公式为 effect，基值类型为效应系数', () => {
         assert.equal(entries.length, 1)
-        assert.equal(entries[0]!.formula, 'effectHit')
+        assert.equal(entries[0]!.formula, 'effect')
         assert.equal(entries[0]!.damageBaseType, '效应系数')
         assert.equal(entries[0]!.ratioValue, 120)
+        assert.equal(entries[0]!.character, CHAR, '命中行有源角色，不是效应结算的虚角色')
     })
 
-    it('基值 = 效应系数（效应基础值）× 倍率，不是角色面板攻击', () => {
+    it('基值 = 效应系数（效应基础值）× 倍率（按公式取整），不是角色面板攻击', () => {
         const result = facadeOf([])
         assert.equal(result.baseValue, Math.round(EFFECT_BASE_VALUE * 1.2))
         assert.equal(result.baseAtk, EFFECT_BASE_VALUE)
@@ -153,14 +155,17 @@ describe('命中行的效应系数段走效应系数直伤公式', () => {
         assert.equal(core!.totalDamage, engine!.totalDamage)
     })
 
-    it('效应结算公式不受影响（层数倍率仍来自效应表）', () => {
+    it('效应结算仍是同一条公式：层数倍率在条目生成时折算进倍率', () => {
         const settled = buildDamageEntriesFromTimeline(
             timelineOf([], [{ name: '光噪效应', category: '效应', layers: 10, hits: 1 }]),
             team
         )
         assert.equal(settled[0]!.formula, 'effect')
+        assert.equal(settled[0]!.skillType, '效应结算')
         assert.equal(settled[0]!.damageBaseType, '效应系数')
+        // 光噪效应 10 层 = 2.4951 倍 → 249.51%
+        assert.ok(Math.abs(settled[0]!.ratioValue - 249.51) < 1e-9)
         const [result] = computeAllViaCore({ ...requestOf([]), entries: settled })
-        assert.ok(result!.totalDamage > 0)
+        assert.equal(result!.baseValue, Math.round(EFFECT_BASE_VALUE * 2.4951))
     })
 })

@@ -15,7 +15,6 @@ import { compileProject, type CompiledEntryMeta } from '$lib/calc/compile'
 import { CRIT_MULTIPLIER_ID, FORMULAS, createCoconutCore, effectiveCritRate, formulaOf } from '$lib/calc/core-config'
 import { formulaCanCrit, multiplierZoneViewOf } from '$lib/calc/display-meta'
 import {
-    effectRatioFactors,
     entryResultKeyOf,
     makeStubEntry,
     resolveBase,
@@ -91,10 +90,7 @@ const materialize = (entry: DamageEntry, damage: DamageResult, meta: CompiledEnt
     const tuneStrainZone = values.get('tuneStrain')
     const tuneBreakZone = values.get('tuneBreak')
     const customMult = values.get('special') ?? 1
-    const ratioFactors =
-        base.effect !== undefined
-            ? withExtraRatioFactor(effectRatioFactors(base.effect, hits), z('extraRatio'), hits)
-            : withExtraRatioFactor(skillRatioFactors(entry), z('extraRatio'), hits)
+    const ratioFactors = withExtraRatioFactor(skillRatioFactors(entry), z('extraRatio'), hits)
 
     return {
         id: entry.id,

@@ -304,7 +304,7 @@ const entries: DamageEntry[] = [
         damageBaseType: '偏谐系数',
         damageElement: '冷凝'
     }),
-    // e6：效应伤害（查表倍率 + 独立基础值）
+    // e6：效应伤害（层数倍率在条目生成时折算 + 独立基础值）
     entry({
         id: 'e6',
         character: undefined,
@@ -312,7 +312,7 @@ const entries: DamageEntry[] = [
         hitName: '光噪效应',
         displayName: '光噪效应10层',
         formula: 'effect',
-        ratioValue: 10,
+        ratioValue: 249.51,
         damageBaseType: '效应系数',
         damageElement: '衍射'
     }),

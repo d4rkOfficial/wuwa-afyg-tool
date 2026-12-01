@@ -228,13 +228,6 @@ export const FORMULA_META: Record<FormulaKey, FormulaMeta> = {
         reportsDamageTypes: true,
         ratioBoosts: ['extraRatio']
     },
-    effectHit: {
-        label: '效应系数直伤',
-        canCrit: coeffCanCrit,
-        critFallback: 'expected',
-        reportsDamageTypes: true,
-        ratioBoosts: ['extraRatio']
-    },
     fixed: {
         label: '固定值',
         canCrit: () => false,

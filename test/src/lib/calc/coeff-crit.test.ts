@@ -62,8 +62,10 @@ const effectEntry: DamageEntry = {
     id: 'eff',
     hitName: '光噪效应',
     displayName: '光噪效应3层',
+    skillType: '效应结算',
     formula: 'effect',
-    ratioValue: 3,
+    // 光噪效应 3 层 = 0.7878 倍 → 78.78%
+    ratioValue: 78.78,
     ratioUnit: '%',
     damageBaseType: '效应系数',
     damageElement: '衍射',

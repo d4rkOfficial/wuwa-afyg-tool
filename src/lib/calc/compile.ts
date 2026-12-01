@@ -22,13 +22,14 @@ import {
     weaponStatsOf
 } from '$lib/calc/compute'
 import { ELEMENT_BONUS_MAP, ELEMENTS, NON_DIRECT_ELEMENT, TYPE_BONUS_MAP } from '$lib/consts/game-terms'
-import { EFFECT_BASE_VALUE, getEffectBurstMultiplier, getEffectMultiplier } from '$lib/consts/effect-data'
+import { EFFECT_BASE_VALUE } from '$lib/consts/effect-data'
 import { BONUS_DMG_ACTION, DEFAULT_PANEL_DIM, statActionOf } from '$lib/calc/stat-writes'
 import type { PanelDim } from '$lib/calc/core-config'
 import {
     CHAR_LEVEL_ACTION,
     CRIT_ACTION_IDS,
     hasEffectCoeffBase,
+    isEffectEntry,
     PANEL_BASE_TYPES,
     TUNE_BREAK_BOOST_ACTION
 } from '$lib/calc/core-config'
@@ -53,17 +54,10 @@ const toActionStat = (stat: Stat): Stat | null => {
 /** @desc 效应虚角色的 id 前缀：效应没有源角色，内核里用虚角色承载「效应系数」面板属性 */
 export const VIRTUAL_EFFECT_PREFIX = '效应·'
 
-/** @desc 效应的层数倍率（普通 + 爆发）× 段数，即该段送进内核的倍率 */
-const effectFactorOf = (entry: EngineDamageEntry): number =>
-    (getEffectMultiplier(entry.hitName, Math.round(entry.ratioValue)) +
-        getEffectBurstMultiplier(entry.hitName, Math.round(entry.burstLayers ?? 0))) *
-    Math.max(1, entry.hits || 1)
-
 /** @desc 条目 → 内核的倍率串（纯倍数/百分比；基准维度另给，内核里没有语料） */
 const valueOf = (entry: EngineDamageEntry): string => {
     if (entry.formula === 'fixed') return String(entry.ratioValue)
-    if (entry.formula === 'effect') return String(effectFactorOf(entry))
-    if (entry.formula === 'tune' || entry.formula === 'effectHit')
+    if (entry.formula === 'tune' || entry.formula === 'effect')
         return String(entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue)
     if (entry.ratioUnit === '%') return `${entry.ratioValue}%`
     return String(entry.ratioValue)
@@ -76,11 +70,9 @@ const baseDimOf = (entry: EngineDamageEntry): PanelDim =>
 /** @desc 条目 → 内核的公式（固定值由倍率单位标记） */
 const formulaOf = (entry: EngineDamageEntry) => (entry.ratioUnit === 'fixed' ? 'fixed' : entry.formula)
 
-/** @desc 条目实际生效的伤害属性（效应条目用效应自身的属性映射） */
+/** @desc 条目实际生效的伤害属性（效应结算用效应自身的属性映射，其余用条目属性） */
 const elementOf = (entry: EngineDamageEntry): string =>
-    entry.formula === 'effect'
-        ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '')
-        : entry.damageElement
+    isEffectEntry(entry) ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '') : entry.damageElement
 
 /**
  * @desc 词条数组 → 内核可表达的形态：
@@ -287,8 +279,8 @@ export const compileProject = (request: ComputeRequest): { table: GeneralTable; 
         const resolved = resolver.resolve(entry)
         const charIndex = request.team.findIndex((slot) => (slot.character ?? '') === (entry.character ?? ''))
         const element = elementOf(entry)
-        const isEffect = entry.formula === 'effect'
-        const source = isEffect ? `${VIRTUAL_EFFECT_PREFIX}${entry.hitName}` : (entry.character ?? '')
+        // 效应结算没有源角色：内核里由虚角色承载「效应系数」；效应系数直伤是普通命中，仍归出伤角色
+        const source = isEffectEntry(entry) ? `${VIRTUAL_EFFECT_PREFIX}${entry.hitName}` : (entry.character ?? '')
         const parts = charIndex >= 0 ? equipParts[charIndex]! : { plain: [], typeBonus: [], elementBonus: [] }
 
         const typeBuffs = typeBonusBuffsOf(parts.typeBonus, resolved.damageTypes)

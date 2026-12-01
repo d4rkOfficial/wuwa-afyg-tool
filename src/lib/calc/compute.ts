@@ -50,7 +50,7 @@ import { formulaCanCrit, formulaMetaOf, multiplierZoneViewOf } from '$lib/calc/d
 export { usesCoefficientFormula }
 import { evaluateCondition } from './condition'
 import { evaluateRules, resolveActiveBuffIds, ruleMet, type RuleContext, type RuleStats } from './rules'
-import { getEffectMultiplier, getEffectBurstMultiplier, EFFECT_BASE_VALUE } from '$lib/consts/effect-data'
+import { EFFECT_BASE_VALUE } from '$lib/consts/effect-data'
 import {
     NON_DIRECT_ELEMENT,
     SKILL_TYPE_ECHO,
@@ -951,14 +951,11 @@ export const TUNE_COEFF_MAP: Record<string, number> = {
 
 export const TUNE_COEFF_FALLBACK = SMALL_ENEMY_COEFF
 
-/** @desc 是否「效应结算」公式（倍率来自效应层数表，`formula='effect'`） */
-const isEffectSettlement = (def: FormulaDef): boolean => def.id === 'effect'
-
 /**
  * @desc 系数基类条目的「系数」是它自己的面板属性（效应结算的基准值 = 效应基础值），与 buff 写入相加。
  *
  * 内核口径一致（`系数是面板属性`）：效应条目没有源角色，系数由虚角色带进来；引擎这边同样写进面板落值。
- * 效应系数直伤（`effectHit`）有源角色，同样把基准值写进面板。
+ * 效应系数直伤（`effect` + 普通命中）有源角色，同样把基准值写进面板。
  */
 const withEffectCoeffBase = (entry: DamageEntry, panel: AppPanel): void => {
     if (!hasEffectCoeffBase(entry)) return
@@ -966,10 +963,8 @@ const withEffectCoeffBase = (entry: DamageEntry, panel: AppPanel): void => {
 }
 
 /** @desc 条目实际生效的伤害属性：效应结算用效应自身的属性映射，其余用条目属性 */
-const elementOfFormula = (def: FormulaDef, entry: DamageEntry): string =>
-    isEffectSettlement(def)
-        ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '')
-        : entry.damageElement
+const elementOfFormula = (entry: DamageEntry): string =>
+    isEffectEntry(entry) ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '') : entry.damageElement
 
 /** @desc 增伤区按条目匹配到的加成（元素 + 类型，%）；内核的增伤区只读 `bonusDmg`，这里由工具箱折进去 */
 interface EntryBonus {
@@ -1006,8 +1001,6 @@ export interface ResolvedBase {
     /** @desc `ResultEntry.ratioNum` 的取值（直伤为原始倍率，其余为有效倍率） */
     reportedRatio: number
     baseValue: number
-    /** @desc 效应条目的层数倍率成分（用于 `ratioFactors`） */
-    effect?: { name: string; layers: number; effectMult: number; burstLayers: number; burstMult: number }
 }
 
 /** @desc 解析基值（`base` 配方是数据，这里只是四个分支的执行体） */
@@ -1030,36 +1023,19 @@ export const resolveBase = (
         }
     }
 
-    if (isEffectSettlement(def)) {
-        const layers = Math.round(entry.ratioValue)
-        const burstLayers = entry.burstLayers ?? 0
-        const effectMult = getEffectMultiplier(entry.hitName, layers)
-        const burstMult = getEffectBurstMultiplier(entry.hitName, burstLayers)
-        const effectiveRatio = (effectMult + burstMult) * hits + (extraRatio / 100) * hits
-        // 系数是面板属性（内核口径一致）：效应条目的「效应系数」取面板落值
-        const coeff = panel.zones[EFFECT_COEFF_ACTION] ?? EFFECT_BASE_VALUE
-        return {
-            baseUnit: '效应系数',
-            baseAtkField: coeff,
-            effectiveRatio,
-            reportedRatio: effectiveRatio,
-            baseValue: Math.round(coeff * effectiveRatio),
-            effect: { name: entry.hitName, layers, effectMult, burstLayers, burstMult }
-        }
-    }
-
     const ratio = entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue
     const effectiveRatio = ratio + (extraRatio / 100) * hits
 
     if (def.base.kind === 'zone') {
-        /** @desc 基值 = 效应系数面板落值（`effectHit`：效应系数直伤，倍率来自命中行） */
+        /** @desc 基值 = 效应系数面板落值（效应结算与效应系数直伤共用，倍率都由条目自带） */
         const coeff = panel.zones[EFFECT_COEFF_ACTION] ?? EFFECT_BASE_VALUE
+        const baseValue = coeff * effectiveRatio
         return {
             baseUnit: '效应系数',
             baseAtkField: coeff,
             effectiveRatio,
             reportedRatio: effectiveRatio,
-            baseValue: coeff * effectiveRatio
+            baseValue: def.base.round ? Math.round(baseValue) : baseValue
         }
     }
 
@@ -1122,27 +1098,6 @@ const runChain = (
     }
 }
 
-/** @desc 效应条目的倍率因子（层数倍率 + 爆发倍率，两者相加构成总倍率） */
-export const effectRatioFactors = (effect: NonNullable<ResolvedBase['effect']>, hits: number): RatioFactor[] => {
-    const factors: RatioFactor[] = [
-        {
-            label: `${effect.name} ${effect.layers} 层`,
-            weight: effect.effectMult * hits * 100,
-            segmentRatio: effect.effectMult * 100,
-            kind: 'effect'
-        }
-    ]
-    if (effect.burstMult > 0) {
-        factors.push({
-            label: `${effect.name}爆发 ${effect.burstLayers} 层`,
-            weight: effect.burstMult * hits * 100,
-            segmentRatio: effect.burstMult * 100,
-            kind: 'effect'
-        })
-    }
-    return factors
-}
-
 /**
  * @desc 单条目结算（直伤 / 处决 / 偏谐响应 / 效应 / 固定值共用）。
  *
@@ -1156,7 +1111,7 @@ export const computeFormulaEntry = (
     damageTypes: string[]
 ): ResultEntry => {
     const def = FORMULAS[formulaOf(entry)]
-    const element = elementOfFormula(def, entry)
+    const element = elementOfFormula(entry)
     const { ctx, bonus } = formulaCtxOf(panel, entry, damageTypes, element, target)
     const hits = entry.hits || 1
     const z = (id: string): number => panel.zones[id] ?? 0
@@ -1193,10 +1148,7 @@ export const computeFormulaEntry = (
     const tuneBreakZone = values.get(MULTIPLIERS.tuneBreak.id)
     const customMult = values.get(MULTIPLIERS.special.id) ?? 1
 
-    const ratioFactors =
-        base.effect !== undefined
-            ? withExtraRatioFactor(effectRatioFactors(base.effect, hits), z('extraRatio'), hits)
-            : withExtraRatioFactor(skillRatioFactors(entry), z('extraRatio'), hits)
+    const ratioFactors = withExtraRatioFactor(skillRatioFactors(entry), z('extraRatio'), hits)
 
     return {
         id: entry.id,
@@ -1474,7 +1426,6 @@ export const entryResultKeyOf = (
         entry.ratioUnit,
         String(entry.ratioValue),
         String(entry.hits),
-        String(entry.burstLayers ?? ''),
         entry.damageBaseType,
         entry.damageElement,
         JSON.stringify(entry.ratioParts ?? []),

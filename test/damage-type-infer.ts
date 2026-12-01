@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict'
 import { getProvider } from '$lib/api/provider'
-import { DAMAGE_TYPES as CANONICAL_DAMAGE_TYPES } from '$lib/consts/game-terms'
+import { DAMAGE_TYPES as CANONICAL_DAMAGE_TYPES, SKILL_TYPE_EFFECT } from '$lib/consts/game-terms'
 import { inferDamageTypes } from '$lib/calc/utils'
 import type { CharacterInfo, SkillEntry } from '$lib/api/types'
 import type { DamageEntry } from '$lib/calc/calculation.types'
@@ -132,7 +132,8 @@ const buildEntry = (
 ): DamageEntry => ({
     id: `${characterName}|${skillType}|${ratioName}`,
     character: characterName,
-    skillType,
+    // 效应结算条目按技能类型判定（`isEffectEntry`），与真实条目的 skillType 一致
+    skillType: isEffect ? SKILL_TYPE_EFFECT : skillType,
     hitName: ratioName,
     displayName: ratioName,
     formula: isEffect ? 'effect' : 'direct',

@@ -176,7 +176,7 @@ const entries: DamageEntry[] = [
         sourceTimelineBlockId: 'op1'
     } as unknown as DamageEntry,
     {
-        // 效应：无源角色，编译成「虚角色·效应系数」，倍率 = 层数倍率
+        // 效应：无源角色，编译成「虚角色·效应系数」，倍率 = 层数倍率（条目生成时折算：10 层 = 249.51%）
         id: 'e4',
         character: '',
         displayName: '光噪效应10层',
@@ -184,7 +184,7 @@ const entries: DamageEntry[] = [
         hitName: '光噪效应',
         skillType: '效应结算',
         formula: 'effect',
-        ratioValue: 10,
+        ratioValue: 249.51,
         ratioUnit: '%',
         ratioParts: [],
         damageBaseType: '效应系数',

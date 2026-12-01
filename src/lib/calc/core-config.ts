@@ -29,7 +29,7 @@ import {
     recomputeTotals as recomputeTotalsOf,
     zoneOf as zoneOfOf
 } from '$coconut-core/panel'
-import { BASE_STAT_EFFECT, BASE_STAT_TUNE } from '$lib/consts/game-terms'
+import { BASE_STAT_EFFECT, BASE_STAT_TUNE, SKILL_TYPE_EFFECT } from '$lib/consts/game-terms'
 import { formulaMetaOf } from './display-meta'
 import { appPanelOf, clonePanel, type AppPanel } from './panel-ops'
 
@@ -80,12 +80,12 @@ export const PANEL_BASE_DEFAULT = '攻击'
  *
  * 两类「系数」走系数基类（基值不是角色面板、不吃增伤区、双暴基准 0%/100%）：
  * - `偏谐系数` → `tune`（处决 / 偏谐系数直伤），基值取目标侧偏谐系数；
- * - `效应系数` → `effectHit`（效应系数直伤），基值取效应系数面板落值。
+ * - `效应系数` → `effect`，基值取效应系数面板落值（与效应结算同一公式，倍率都由条目自带）。
  *
  * 其余基础类型（攻击 / 生命 / 防御）走面板基类直伤。
  */
-export const formulaOfBaseType = (baseType: string): 'direct' | 'tune' | 'effectHit' =>
-    baseType === BASE_STAT_TUNE ? 'tune' : baseType === BASE_STAT_EFFECT ? 'effectHit' : 'direct'
+export const formulaOfBaseType = (baseType: string): 'direct' | 'tune' | 'effect' =>
+    baseType === BASE_STAT_TUNE ? 'tune' : baseType === BASE_STAT_EFFECT ? 'effect' : 'direct'
 
 /** @desc 中文基值类型 → 面板维度与展示单位（表里的「伤害基准」就是这几个词） */
 export const PANEL_BASE_TYPES: Record<string, { dim: PanelDim; unit: string }> = {
@@ -165,11 +165,18 @@ export const formulaAcceptsRef = (critBase: CritBase, actionId: ActionId): boole
 export const formulaOf = (entry: { formula: string; ratioUnit: string }): string =>
     entry.formula === 'direct' && entry.ratioUnit === 'fixed' ? 'fixed' : entry.formula
 
-export const isEffectEntry = (entry: { formula: string }): boolean => entry.formula === 'effect'
+/**
+ * @desc 是否「效应结算」条目：`formula='effect'` 里按技能类型区分。
+ *
+ * 效应结算没有源角色、只吃「通用 / 仅效应」作用域、属性取自效应映射、伤害类型固定「效应伤害」，
+ * 倍率由效应层数表在条目生成时折算。效应系数直伤同样走 `effect` 公式（基值同为效应系数），
+ * 但它是普通命中：有源角色、按角色作用域、属性取条目属性、倍率就是命中行倍率。
+ */
+export const isEffectEntry = (entry: { formula: string; skillType?: string }): boolean =>
+    entry.formula === 'effect' && entry.skillType === SKILL_TYPE_EFFECT
 
 /** @desc 基值是「效应系数」的条目（效应结算 / 效应系数直伤）：都要把效应基础值写进面板 */
-export const hasEffectCoeffBase = (entry: { formula: string }): boolean =>
-    entry.formula === 'effect' || entry.formula === 'effectHit'
+export const hasEffectCoeffBase = (entry: { formula: string }): boolean => entry.formula === 'effect'
 
 export const usesCoefficientFormula = (entry: { formula: string; ratioUnit: string }): boolean =>
     FORMULAS[formulaOf(entry)]!.critBase === 'coefficient'

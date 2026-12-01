@@ -16,6 +16,8 @@ import type { CharSlot } from '$lib/types/project'
 import { parseValueString } from '$lib/utils/parse-value-string'
 import { NON_DIRECT_ELEMENT } from '$lib/timeline/consts'
 import { isResponseHit } from '$lib/timeline/response'
+import { getEffectMultiplier, getEffectBurstMultiplier } from '$lib/consts/effect-data'
+import { SKILL_TYPE_EFFECT } from '$lib/consts/game-terms'
 import { getSkillCache, ensureSkillCache } from './timeline.store.svelte'
 import { getCharElementMap, ensureCharElements } from '$lib/data/char-elements.svelte'
 import { addToast } from '$lib/data/toast.svelte'
@@ -587,25 +589,39 @@ export function buildDamageEntriesFromTimeline(
                 const burstLayers = isDianci
                     ? (db.nonDirectEntries.find((n) => n.name === '电磁爆发' && n.category === '效应')?.layers ?? 0)
                     : 0
+                /**
+                 * @desc 效应结算的层数倍率在**条目生成时**折算成倍率串：
+                 * 公式只认条目倍率（与直伤 / 处决同一条路径），层数表不参与结算。
+                 */
+                const layerMult = getEffectMultiplier(nd.name, nd.layers)
+                const burstMult = isDianci ? getEffectBurstMultiplier('电磁效应', burstLayers) : 0
+                const hits = nd.hits ?? 1
+                const ratioParts: DamageRatioPart[] =
+                    burstMult > 0
+                        ? [
+                              { ratioNum: layerMult * 100, baseType: '效应系数' },
+                              { ratioNum: burstMult * 100, baseType: '效应系数' }
+                          ]
+                        : [{ ratioNum: layerMult * 100, baseType: '效应系数' }]
                 const id = takeEntryId(`${db.id}-nd|${nd.name}`)
                 temp.push({
                     item: {
                         id,
                         character: undefined,
-                        skillType: '效应结算',
+                        skillType: SKILL_TYPE_EFFECT,
                         hitName: nd.name,
                         displayName:
                             isDianci && burstLayers > 0
                                 ? nd.name + nd.layers + '层+爆发' + burstLayers + '层'
                                 : nd.name + nd.layers + '层',
                         formula: 'effect',
-                        ratioValue: nd.layers,
+                        ratioValue: (layerMult + burstMult) * 100 * hits,
                         ratioUnit: '%',
                         damageBaseType: '效应系数',
                         damageElement: NON_DIRECT_ELEMENT[nd.name] ?? '',
                         sourceTimelineBlockId: db.sourceId,
-                        burstLayers: isDianci ? burstLayers : 0,
-                        hits: nd.hits ?? 1
+                        hits,
+                        ratioParts
                     },
                     pos,
                     order: order++
