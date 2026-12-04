@@ -18,6 +18,7 @@
  */
 import { chatCompletionStream, type ChatMessage } from './client'
 import { estimateMessagesTokens } from './token-usage'
+import { getAiSessionId } from './turn-state.svelte'
 
 /** @desc 压缩后原样保留的最近消息条数 */
 export const COMPACTION_KEEP_RECENT = 6
@@ -102,6 +103,7 @@ export const summarizeMessages = async (
             [...older, { role: 'user', content: COMPACTION_INSTRUCTION }],
             {
                 baseUrl: cfg.baseUrl,
+                sessionId: getAiSessionId(),
                 model: cfg.model,
                 signal,
                 direct: cfg.directRequest,

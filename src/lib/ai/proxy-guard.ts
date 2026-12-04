@@ -56,7 +56,7 @@ export function isBlockedAddress(ip: string): boolean {
 
 /** hostname 是否为 IP 字面量且命中内网/回环/保留段（无需 DNS 即可判定） */
 function isBlockedHostLiteral(host: string): boolean {
-    if (host.includes(':')) return isBlockedAddress(host)
+    if (host.includes(':')) return isBlockedAddress(host.replace(/^\[|\]$/g, ''))
     if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false
     return isBlockedAddress(host)
 }

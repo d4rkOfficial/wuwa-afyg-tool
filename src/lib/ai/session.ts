@@ -27,6 +27,7 @@ import {
     beginTurn,
     endToolCall,
     finishTurn,
+    getAiSessionId,
     getDisabledSegments,
     getLongTaskContinuations,
     getLongTaskNote,
@@ -303,6 +304,7 @@ async function runResponsesRound(
 
 export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult> {
     const cfg = resolveAiConfig()
+    const sessionId = getAiSessionId()
     const emit = options.onEvent ?? (() => {})
     const confirmHandler = options.onConfirm
     const askHandler = options.onAskUser
@@ -460,6 +462,7 @@ export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult>
 
             const promptEstimate = estimateMessagesTokens(messages)
             const result = await chatCompletionStream(cfg.apiKey, messages, {
+                sessionId,
                 tools,
                 reasoningEffort: toReasoningEffort(cfg.thinkingLevel),
                 baseUrl: cfg.baseUrl,
