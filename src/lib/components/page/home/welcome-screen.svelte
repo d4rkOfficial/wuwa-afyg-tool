@@ -14,6 +14,8 @@
         projects: Project[]
         onselect: (id: string) => void
         onCodex: () => void
+        /** @desc 打开内嵌工坊 iframe */
+        onWorkshopFrame: () => void
         onSubstatLibrary: () => void
         onsettings: () => void
         /** @desc 新建工程 */
@@ -27,6 +29,7 @@
         projects,
         onselect,
         onCodex,
+        onWorkshopFrame,
         onSubstatLibrary,
         onsettings,
         oncreate,
@@ -142,7 +145,7 @@
             <span class="flex items-center justify-end">
                 <Icon icon="mdi:apps" class="size-5 text-(--theme-accent-text)" />
             </span>
-            <div class="grid flex-1 grid-cols-1 gap-3">
+            <div class="tool-grid grid flex-1 grid-cols-1 gap-3">
                 {#each tools as tool, i (tool.label)}
                     <button
                         type="button"
@@ -150,8 +153,10 @@
                         class="tool-card bento-flat flex min-h-20 items-center gap-4 p-4 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
                         style="--i: {i + 2}"
                     >
-                        <Icon icon={tool.icon} class="size-10 shrink-0 text-(--theme-accent-text)" />
-                        <span class="one-line text-xl font-semibold text-(--theme-card-text)">{tool.label}</span>
+                        <Icon icon={tool.icon} class="tool-icon size-10 shrink-0 text-(--theme-accent-text)" />
+                        <span class="tool-label one-line text-xl font-semibold text-(--theme-card-text)"
+                            >{tool.label}</span
+                        >
                     </button>
                 {/each}
             </div>
@@ -167,7 +172,7 @@
                         <button
                             type="button"
                             onclick={() => onselect(project.id)}
-                            class="bento-flat group flex min-h-32 flex-col justify-between gap-4 p-5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+                            class="recent-project bento-flat group flex min-h-32 flex-col justify-between gap-4 p-5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
                             style="--i: {i + 6}"
                         >
                             <span class="flex min-w-0 items-center gap-3">
@@ -229,6 +234,6 @@
             {/if}
         </section>
 
-        <WorkshopSpotlight onopen={onworkshop} class="home-workshop" style="--i: 10" />
+        <WorkshopSpotlight onopen={onWorkshopFrame} class="home-workshop" style="--i: 10" />
     </div>
 </div>

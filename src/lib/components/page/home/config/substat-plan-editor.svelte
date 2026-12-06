@@ -100,12 +100,12 @@
     class="theme-scrollbar flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1 {className ?? ''}"
     style={styleProp || ''}
 >
-    <!-- 五张声骸卡片打横一排（窄屏时整排横向滚动，卡片平分可用宽度） -->
-    <div class="theme-scrollbar -mb-1 flex shrink-0 items-start gap-3 overflow-x-auto pb-1">
+    <!-- 五张声骸卡片：多行网格，与工程配置页同款卡片；窄屏自动单列 -->
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {#each draft as slot, si (si)}
             <EchoSlotCard
                 index={si}
-                class="w-[300px] shrink-0"
+                class="w-full"
                 {slot}
                 reserveSubstatRows
                 otherCost={totalCost - slot.cost}

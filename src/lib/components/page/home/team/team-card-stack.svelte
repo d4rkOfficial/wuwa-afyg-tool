@@ -40,6 +40,11 @@
             ? (portraits[characterName] ?? characterIcons[characterName] ?? '/icons/placeholder-character.svg')
             : '/icons/placeholder-character.svg'
     )
+    const avatar = $derived(
+        characterName
+            ? (characterIcons[characterName] ?? '/icons/placeholder-character.svg')
+            : '/icons/placeholder-character.svg'
+    )
     const elementColor = $derived(charData ? `var(--theme-element-${charData.element})` : 'var(--theme-accent-bg)')
     const elementIcon = $derived(charData ? (elementIcons[charData.element] ?? '') : '')
     const weaponTypeIcon = $derived(charData ? (weaponTypeIcons[charData.weaponType] ?? '') : '')
@@ -66,9 +71,17 @@
     style="--i: {index}; --team-element: {elementColor}; {styleProp || ''}"
 >
     <div class="pointer-events-none absolute inset-0 select-none overflow-hidden" aria-hidden="true">
+        {#if hasCharacter}
+            <img
+                src={portrait}
+                alt=""
+                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                class="absolute right-0 top-0 h-full w-[62%] object-cover object-top opacity-30"
+            />
+        {/if}
         <div
             class="absolute inset-0"
-            style="background: linear-gradient(180deg, color-mix(in srgb, var(--team-element) 10%, transparent) 0%, transparent 40%)"
+            style="background: linear-gradient(90deg, var(--theme-card-bg) 0%, color-mix(in srgb, var(--theme-card-bg) 72%, transparent) 42%, transparent 78%), linear-gradient(180deg, color-mix(in srgb, var(--team-element) 10%, transparent) 0%, transparent 46%)"
         ></div>
     </div>
 
@@ -79,7 +92,7 @@
             >
                 {#if characterName}
                     <img
-                        src={characterIcons[characterName] ?? '/icons/placeholder-character.svg'}
+                        src={avatar}
                         alt=""
                         use:fallbackIcon={'/icons/placeholder-character.svg'}
                         class="size-full object-cover"
@@ -142,7 +155,7 @@
             >
         </div>
 
-        <div class="mt-auto grid gap-1.5">
+        <div class="mt-auto grid grid-cols-2 gap-1.5">
             {@render gearRow(
                 weaponImage,
                 slot.weapon ?? '',
@@ -165,47 +178,48 @@
                 false,
                 () => onPickEcho(index)
             )}
-            <button
-                type="button"
-                data-press=""
-                disabled={locked || !hasCharacter}
-                onclick={() => onPickSets(index)}
-                aria-label="选择触发套装"
-                class={mergeClass([
-                    'bento-flat @container flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors',
-                    locked || !hasCharacter
-                        ? 'pointer-events-none opacity-45'
-                        : 'cursor-pointer hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)'
-                ])}
-            >
-                {#if setIcons.length > 0}
-                    <span class="flex shrink-0 items-center -space-x-1.5">
-                        {#each setIcons as setIcon, setIndex (setIndex)}
-                            <img
-                                src={setIcon}
-                                alt=""
-                                use:fallbackIcon={'/icons/placeholder-echo-set.svg'}
-                                class="size-7 rounded-md border-2 border-(--theme-card-bg) bg-(--theme-input-bg) object-contain"
-                            />
-                        {/each}
-                    </span>
-                {:else}
-                    <span
-                        class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-(--theme-input-bg) text-(--theme-card-text)/40"
-                    >
-                        <Icon icon="mdi:layers-outline" class="size-4" />
-                    </span>
-                {/if}
-                <span class="hidden min-w-0 flex-1 @[11rem]:block">
-                    {#if setSummary}
-                        <span class="one-line block text-sm font-black text-(--theme-card-text)">{setSummary}</span>
-                    {:else}
-                        <span class="block h-2.5 w-24 rounded-full bg-(--theme-card-text)/12"></span>
-                    {/if}
-                </span>
-                <Icon icon="mdi:chevron-right" class="size-4 shrink-0 text-(--theme-card-text)/25" />
-            </button>
         </div>
+
+        <button
+            type="button"
+            data-press=""
+            disabled={locked || !hasCharacter}
+            onclick={() => onPickSets(index)}
+            aria-label="选择触发套装"
+            class={mergeClass([
+                'bento-flat @container flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors',
+                locked || !hasCharacter
+                    ? 'pointer-events-none opacity-45'
+                    : 'cursor-pointer hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)'
+            ])}
+        >
+            {#if setIcons.length > 0}
+                <span class="flex shrink-0 items-center -space-x-1.5">
+                    {#each setIcons as setIcon, setIndex (setIndex)}
+                        <img
+                            src={setIcon}
+                            alt=""
+                            use:fallbackIcon={'/icons/placeholder-echo-set.svg'}
+                            class="size-7 rounded-md border-2 border-(--theme-card-bg) bg-(--theme-input-bg) object-contain"
+                        />
+                    {/each}
+                </span>
+            {:else}
+                <span
+                    class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-(--theme-input-bg) text-(--theme-card-text)/40"
+                >
+                    <Icon icon="mdi:layers-outline" class="size-4" />
+                </span>
+            {/if}
+            <span class="hidden min-w-0 flex-1 @[11rem]:block">
+                {#if setSummary}
+                    <span class="one-line block text-sm font-black text-(--theme-card-text)">{setSummary}</span>
+                {:else}
+                    <span class="block h-2.5 w-24 rounded-full bg-(--theme-card-text)/12"></span>
+                {/if}
+            </span>
+            <Icon icon="mdi:chevron-right" class="size-4 shrink-0 text-(--theme-card-text)/25" />
+        </button>
     </div>
 </article>
 

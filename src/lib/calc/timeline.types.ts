@@ -47,12 +47,21 @@ export interface DamageBlock {
     nonDirectEntries: NonDirectEntry[]
 }
 
+export interface CustomHitPart {
+    kind: 'flat' | 'pct'
+    value: number
+    /** @desc 百分比成分的单位（攻击% / 生命% / 防御% / …）；固定值忽略 */
+    unit?: string
+}
+
 export interface CustomHit {
     id: string
     name: string
     flatValue: number
     pctValue: number
     pctUnit: string
+    /** @desc 复合倍率成分；存在时优先于 flatValue/pctValue */
+    parts?: CustomHitPart[]
     element: string
     /** @desc 自定义倍率的伤害类型（至少 1 个，排轴时必选） */
     damageTypes: string[]

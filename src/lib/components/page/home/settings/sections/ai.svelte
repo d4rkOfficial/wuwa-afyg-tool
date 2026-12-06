@@ -138,70 +138,84 @@
                 </div>
             {/if}
             {#if tab === 'ai-conn'}
-                <!-- AI配置文件设置：独占整行，内部列表双列 -->
-                <div class="bento-flat px-4 py-3 xl:col-span-2">
-                    <div class="mb-2 flex items-center justify-between">
-                        <FieldLabel label="AI 配置文件" class="mb-0" />
+                <!-- AI 配置文件：大宽卡，信息层级从「名称 → 模型 → 地址」展开 -->
+                <div class="bento flex flex-col gap-3 p-4 xl:col-span-2" style="--i: 0">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="flex items-center gap-2 text-base font-black tracking-tight">
+                            <Icon icon="mdi:connection" class="size-5" style="color: var(--theme-accent-text);" />
+                            AI 配置文件
+                        </span>
                         <button
                             onclick={handleAddAiProfile}
-                            class="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all hover:brightness-110"
+                            class="flex items-center gap-1.5 rounded-(--radius-sm) px-3 py-1.5 text-sm font-medium transition-all hover:brightness-110"
                             style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                         >
-                            <Icon icon="mdi:plus" class="size-3" />
+                            <Icon icon="mdi:plus" class="size-4" />
                             新建
                         </button>
                     </div>
-                    <div class="mb-1.5 grid grid-cols-1 gap-1 xl:grid-cols-2 xl:gap-x-4">
-                        {#each aiProfiles as p (p.id)}
+                    <div class="grid grid-cols-1 gap-3">
+                        {#each aiProfiles as p, index (p.id)}
                             {@const isActive = p.id === aiActiveId}
                             <div
-                                class="flex items-center gap-2 rounded-xl bg-(--theme-input-bg) px-3 py-2 transition-colors"
-                                style="border-color: {isActive
-                                    ? 'color-mix(in srgb, var(--theme-accent-bg) 45%, transparent)'
-                                    : 'var(--theme-divider-border)'}; background: color-mix(in srgb, var(--theme-accent-bg) {isActive
-                                    ? '10%'
-                                    : '0%'}, transparent);"
+                                class="bento-flat flex flex-wrap items-center gap-4 p-4"
+                                style="--i: {index + 1}; border-color: {isActive
+                                    ? 'var(--theme-accent-bg)'
+                                    : 'var(--theme-card-border)'};"
                             >
                                 <button
                                     onclick={() => handleSelectAiProfile(p.id)}
-                                    class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left"
+                                    class="flex min-w-0 flex-1 items-center gap-3 text-left"
                                     title="切换到该配置"
                                 >
                                     <span
-                                        class="flex w-full items-center gap-1.5 text-xs font-medium text-(--theme-modal-text)"
+                                        class="flex size-10 shrink-0 items-center justify-center rounded-(--radius-sm)"
+                                        style="background: var(--theme-input-bg); color: {isActive
+                                            ? 'var(--theme-accent-text)'
+                                            : 'var(--theme-modal-text)/35'};"
                                     >
                                         <Icon
                                             icon={isActive ? 'mdi:radiobox-marked' : 'mdi:radiobox-blank'}
-                                            class={isActive
-                                                ? 'size-3.5 shrink-0 text-(--theme-accent-text)'
-                                                : 'size-3.5 shrink-0 text-(--theme-modal-text)/30'}
+                                            class="size-5"
                                         />
-                                        <span class="truncate">{p.label}</span>
-                                        {#if isActive}
-                                            <span
-                                                class="shrink-0 rounded-xl bg-(--theme-accent-bg)/20 px-1 py-px text-xs text-(--theme-accent-text)"
-                                                >当前</span
-                                            >
-                                        {/if}
                                     </span>
-                                    <span class="w-full truncate pl-5 text-xs text-(--theme-modal-text)/40">
-                                        {p.model} · {p.baseUrl}
+                                    <span class="min-w-0 flex-1">
+                                        <span class="flex flex-wrap items-center gap-2">
+                                            <span class="break-words text-base font-black tracking-tight"
+                                                >{p.label}</span
+                                            >
+                                            {#if isActive}
+                                                <span
+                                                    class="rounded-(--radius-xs) bg-(--theme-accent-bg)/20 px-2 py-0.5 text-sm text-(--theme-accent-text)"
+                                                    >当前</span
+                                                >
+                                            {/if}
+                                        </span>
+                                        <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                                            <span class="break-all text-(--theme-modal-text)/70">{p.model}</span>
+                                            <span class="text-(--theme-modal-text)/25">·</span>
+                                            <span class="break-all text-(--theme-modal-text)/40">{p.baseUrl}</span>
+                                        </span>
                                     </span>
                                 </button>
-                                <div class="flex shrink-0 items-center gap-0.5">
+                                <div class="flex shrink-0 items-center gap-1.5">
                                     <button
                                         onclick={() => setAiEditTarget(p)}
-                                        class="rounded-xl p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-accent-text)"
+                                        class="glass flex size-9 items-center justify-center rounded-(--radius-sm)"
+                                        style="color: var(--theme-modal-text)/50;"
                                         title="编辑此配置"
+                                        aria-label="编辑此配置"
                                     >
-                                        <Icon icon="mdi:pencil-outline" class="size-3.5" />
+                                        <Icon icon="mdi:pencil-outline" class="size-4" />
                                     </button>
                                     <button
                                         onclick={() => handleDeleteAiProfile(p)}
-                                        class="rounded-xl p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-danger-text)"
+                                        class="glass flex size-9 items-center justify-center rounded-(--radius-sm)"
+                                        style="color: var(--theme-danger-text);"
                                         title="删除此配置"
+                                        aria-label="删除此配置"
                                     >
-                                        <Icon icon="mdi:trash-can-outline" class="size-3.5" />
+                                        <Icon icon="mdi:trash-can-outline" class="size-4" />
                                     </button>
                                 </div>
                             </div>

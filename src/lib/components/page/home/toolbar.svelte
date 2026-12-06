@@ -19,12 +19,7 @@
         canUndoTable,
         canRedoTable
     } from '$lib/project/calculation.store.svelte'
-    import {
-        getHeaderCompact,
-        getScrollAxisDefault,
-        setScrollAxisDefault,
-        toggleHeaderCompact
-    } from '$lib/data/calc-view.svelte'
+    import { getScrollAxisDefault, setScrollAxisDefault } from '$lib/data/calc-view.svelte'
     import { openSubstatLibrary } from '$lib/data/substat-library-ui.svelte'
     import { addToast } from '$lib/data/toast.svelte'
     import { mergeClass } from '$lib/utils/component-style'
@@ -220,23 +215,6 @@
                 class="size-5"
             />
             <span class="hidden one-line @[820px]:inline">滚动方向</span>
-        </button>
-        <button
-            type="button"
-            onclick={() => {
-                const compact = toggleHeaderCompact()
-                addToast(compact ? '表头简略' : '表头详细', 'success')
-            }}
-            class="flex h-10 shrink-0 items-center gap-2 rounded-full px-3 text-sm {getHeaderCompact()
-                ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                : 'bg-(--theme-card-bg) text-(--theme-card-text)'}"
-            title="表头详细程度"
-        >
-            <Icon
-                icon={getHeaderCompact() ? 'mdi:collapse-all-outline' : 'mdi:view-dashboard-outline'}
-                class="size-5"
-            />
-            <span class="hidden one-line @[820px]:inline">表头</span>
         </button>
     {/if}
 

@@ -10,8 +10,17 @@ import type { CustomHit } from '$lib/calc/timeline.types'
 const pctUnitSuffix = (unit: string): string =>
     unit === '攻击%' ? '' : unit === '生命%' ? '生命' : unit === '防御%' ? '防御' : unit
 
-/** @desc 倍率串里的各项（固定值 / 百分比），`suffix` 用于可选的 `*N` 段数后缀 */
-const ratioTerms = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit'>, suffix: string): string[] => {
+/** @desc 倍率串里的各项（固定值 / 百分比），`suffix` 用于可选的 `*N` 段数后缀；复合 parts 优先 */
+const ratioTerms = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit' | 'parts'>, suffix: string): string[] => {
+    if (hit.parts && hit.parts.length > 0) {
+        return hit.parts
+            .filter((part) => Number.isFinite(part.value) && part.value > 0)
+            .map((part) =>
+                part.kind === 'flat'
+                    ? `${part.value}${suffix}`
+                    : `${part.value}%${pctUnitSuffix(part.unit ?? hit.pctUnit)}${suffix}`
+            )
+    }
     const terms: string[] = []
     if (hit.flatValue > 0) terms.push(`${hit.flatValue}${suffix}`)
     if (hit.pctValue > 0) terms.push(`${hit.pctValue}%${pctUnitSuffix(hit.pctUnit)}${suffix}`)
@@ -25,7 +34,9 @@ const ratioTerms = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit'>, 
 const zeroRatio = (pctUnit: string): string => `0%${pctUnitSuffix(pctUnit)}`
 
 /** @desc 自定义倍率的倍率串：固定值 / 百分比（带单位）逐项拼接，多段用 `*N` 后缀 */
-export const customHitRatio = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit' | 'hits'>): string => {
+export const customHitRatio = (
+    hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit' | 'hits' | 'parts'>
+): string => {
     const count = Math.max(1, hit.hits ?? 1)
     const suffix = count > 1 ? `*${count}` : ''
     const terms = ratioTerms(hit, suffix)
@@ -36,7 +47,7 @@ export const customHitRatio = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | '
  * @desc 不含段数后缀的倍率串：绑定到伤害块时，段数由 `SkillHit.hits` 单独携带，
  * 倍率串里再写 `*N` 会被下游重复乘一次。
  */
-export const customHitRatioBase = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit'>): string => {
+export const customHitRatioBase = (hit: Pick<CustomHit, 'flatValue' | 'pctValue' | 'pctUnit' | 'parts'>): string => {
     const terms = ratioTerms(hit, '')
     return terms.length > 0 ? terms.join('+') : zeroRatio(hit.pctUnit)
 }

@@ -20,7 +20,6 @@
     import { SKILL_MODE_LABELS } from '$lib/ai/skills'
     import { addToast } from '$lib/data/toast.svelte'
     import { mergeClass } from '$lib/utils/component-style'
-    import { ROW_TABS, TAB_ACCENT } from './utils'
 
     interface Props extends ComponentsProps {}
     let { class: className, style: styleProp }: Props = $props()
@@ -34,7 +33,7 @@
 
     /**
      * @desc 逐行启停：`ui/tabs` 的两段文字 tab（启用｜禁用），与编辑弹窗里的同类控件是**同一个概念、同一套实现**。
-     * 轨道宽度取设置内统一的 `ROW_TABS`（`./utils`），与列表行同宽。
+     * 轨道定宽，避免把技能名与主动/被动 badge 挤到不可见。
      */
     const ENABLED_TABS = [
         { value: 'on', label: '启用' },
@@ -158,7 +157,7 @@
                             if ((v === 'on') !== skill.enabled) void toggleSkillEnabled(skill.id)
                         }}
                         compact
-                        class={ROW_TABS}
+                        style="width: 9rem"
                         backgroundImage="var(--theme-accent-bg)"
                         textColor="var(--theme-accent-text-on-bg)"
                     />

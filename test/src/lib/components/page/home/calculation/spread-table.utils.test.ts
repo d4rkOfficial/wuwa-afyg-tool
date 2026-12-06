@@ -1,4 +1,4 @@
-// 平铺拉表表头列宽口径：文字按「最多 N 行」摊开后需要多宽，列就多宽（而不是固定 108px 里无限折行 + 省略号）。
+// 平铺拉表表头列宽口径：文字按「最多 N 行」摊开后需要多宽，列就多宽（14px 字号，不再用旧的 10px 估算）。
 // 这里只锁纯函数（`headTextWidthPx` / `headColumnWidthPx`），DOM 测量不参与。
 // 重点回归：字距 `tracking-[0.1em]` 必须计入宽度，否则算少一截 → 长文案正好折出第 4 行（实测踩过）。
 
@@ -30,20 +30,20 @@ import type { PaneEffectSource } from '$lib/buff/pane-effects'
 import type { CharSlot } from '$lib/types/project'
 
 describe('headTextWidthPx', () => {
-    it('CJK 按 10px/字、ASCII 按 5.5px/字符估算', () => {
+    it('CJK 按 14px/字、ASCII 按 7.5px/字符估算', () => {
         assert.equal(headTextWidthPx(''), 0)
-        assert.equal(headTextWidthPx('仇远'), 20)
-        assert.equal(headTextWidthPx('abcd'), 22)
-        assert.equal(headTextWidthPx('仇远ab'), 31)
+        assert.equal(headTextWidthPx('仇远'), 28)
+        assert.equal(headTextWidthPx('abcd'), 30)
+        assert.equal(headTextWidthPx('仇远ab'), 43)
     })
 
     it('全角标点（，。％）算作 CJK 宽度', () => {
-        assert.equal(headTextWidthPx('，。'), 20)
+        assert.equal(headTextWidthPx('，。'), 28)
     })
 
     it('字距按每字叠加（文件夹横条的 tracking-[0.1em]）', () => {
-        assert.equal(headTextWidthPx('仇远', 1), 22)
-        assert.equal(headTextWidthPx('abcd', 1), 26)
+        assert.equal(headTextWidthPx('仇远', 1), 30)
+        assert.equal(headTextWidthPx('abcd', 1), 34)
     })
 })
 
@@ -51,27 +51,27 @@ describe('headColumnWidthPx', () => {
     /** @desc 与实现同口径：单行文字宽 → 2% 折行损失补偿 → 内边距 + 余量 */
     const expected = (perLine: number) => Math.ceil(perLine * 1.02) + HEAD_CELL_PAD_PX + HEAD_WIDTH_SLACK_PX
 
-    it('短标签落到下限：不比 108px 更窄', () => {
+    it('短标签落到下限：不比 150px 更窄', () => {
         assert.equal(headColumnWidthPx('攻击', HEAD_NAME_LINES), HEAD_COL_MIN_PX)
         assert.equal(headColumnWidthPx('', HEAD_BAND_LINES), HEAD_COL_MIN_PX)
     })
 
     it('字多就变宽：单行文字宽 ÷ 行数（再补折行损失与内边距）', () => {
-        // 30 个 CJK = 300px；2 行 → 150 → 153 + 22
+        // 30 个 CJK = 420px；2 行 → 210 → 215 + 30
         const label = '敌'.repeat(30)
-        assert.equal(headColumnWidthPx(label, 2), expected(150))
+        assert.equal(headColumnWidthPx(label, 2), expected(210))
     })
 
     it('算上字距后更宽（横条口径），否则会多折一行', () => {
         const label = '敌'.repeat(30)
-        // 带 1px 字距：330 / 3 行 = 110；不算字距只有 300/3 = 100
-        assert.equal(headColumnWidthPx(label, HEAD_BAND_LINES, 1, 1), expected(110))
+        // 带 1px 字距：450 / 3 行 = 150；不算字距只有 420/3 = 140
+        assert.equal(headColumnWidthPx(label, HEAD_BAND_LINES, 1, 1), expected(150))
         assert.ok(headColumnWidthPx(label, HEAD_BAND_LINES, 1, 1) > headColumnWidthPx(label, HEAD_BAND_LINES))
     })
 
     it('行数上限越多，列越窄（同一段文字）', () => {
         const label = '敌'.repeat(30)
-        assert.ok(headColumnWidthPx(label, HEAD_BAND_LINES) < headColumnWidthPx(label, HEAD_NAME_LINES))
+        assert.ok(headColumnWidthPx(label, 2) > headColumnWidthPx(label, 3))
     })
 
     it('超长文本封顶在 HEAD_COL_MAX_PX', () => {
@@ -81,7 +81,7 @@ describe('headColumnWidthPx', () => {
 
     it('按 colspan 分摊：跨 2 列的横条每列只要一半', () => {
         const label = '敌'.repeat(30)
-        assert.equal(headColumnWidthPx(label, 2, 2), Math.ceil(expected(150) / 2))
+        assert.equal(headColumnWidthPx(label, 2, 2), Math.ceil(expected(210) / 2))
     })
 
     it('span 非法时按 1 列处理', () => {
@@ -91,7 +91,7 @@ describe('headColumnWidthPx', () => {
 
     it('内边距与余量参与计算：宽度恒 ≥ 文字宽 ÷ 行数 + 22', () => {
         const label = '敌'.repeat(10)
-        assert.ok(headColumnWidthPx(label, 2) >= Math.ceil(100 / 2) + HEAD_CELL_PAD_PX + HEAD_WIDTH_SLACK_PX)
+        assert.ok(headColumnWidthPx(label, 2) >= Math.ceil(140 / 2) + HEAD_CELL_PAD_PX + HEAD_WIDTH_SLACK_PX)
     })
 
     it('实测回归：31~32 字的中文横条算出的宽度 ≥ 浏览器里 3 行放得下的最小宽度', () => {

@@ -86,3 +86,14 @@ export function setShowUnmetColumns(show: boolean): void {
     _showUnmetColumns = show
     if (browser) localStorage.setItem(SHOW_UNMET_COLUMNS_KEY, show ? '1' : '0')
 }
+
+/** @desc 拉表页临时隐藏顶部/底部工具栏（不持久化：离开拉表阶段自动恢复显示） */
+let _spreadChromeHidden: boolean = $state(false)
+
+export function getSpreadChromeHidden(): boolean {
+    return _spreadChromeHidden
+}
+
+export function toggleSpreadChromeHidden(): void {
+    _spreadChromeHidden = !_spreadChromeHidden
+}

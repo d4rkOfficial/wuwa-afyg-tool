@@ -58,10 +58,11 @@
     import { storedColumnLayout } from '$lib/buff/tree-state'
     import { elementColor, getCharIconMap } from '$lib/project/timeline.store.svelte'
     import {
-        getHeaderCompact,
         getScrollAxisDefault,
         getShowUnmetColumns,
+        getSpreadChromeHidden,
         setScrollAxisDefault,
+        toggleSpreadChromeHidden,
         type CalcViewMode
     } from '$lib/data/calc-view.svelte'
     import { ensureCharInfo, ensureEchoSkillText, getCharInfoMap, getEchoSkillText } from '$lib/data/char-info.svelte'
@@ -140,7 +141,8 @@
     /** @desc 表头层数 = 最深路径长度（根 Buff=1、一级文件夹=2、二级文件夹=3） */
     const headerDepth = $derived(Math.max(1, ...columns.map((column) => columnPaths.get(column.id)?.length ?? 1)))
     /** @desc 表头是否简略（全局偏好）：简略 = 隐藏首行/次行（文件夹横条），只保留列名行 */
-    const headerCompact = $derived(getHeaderCompact())
+    const headerCompact = false
+    const chromeHidden = $derived(getSpreadChromeHidden())
     /** @desc 当前有效表头层数：简略时恒为 1（角格 rowspan / 吸顶偏移都按它算） */
     const effectiveDepth = $derived(headerCompact ? 1 : headerDepth)
 
@@ -235,6 +237,9 @@
     const headNameMaxWidth = (width: number, paneIcon: boolean): number =>
         Math.max(0, width - HEAD_CELL_PAD_PX - (paneIcon ? HEAD_PANE_ICON_PX : 0))
 
+    /** @desc 所有表头统一按详细态扩宽，不再依赖点击展开 */
+    const widenedHeaderWidths = (widths: number[]): number[] => widths.map((width) => Math.ceil(width * 1.35))
+
     /** @desc 一列的分隔线类（列位索引）：一次算好，单元格渲染只查数组 */
     const columnSepsOf = (table: CalcTable): string[] =>
         table.visibleColIdx.map((_, colPos) => sepClassAt(table, colPos))
@@ -253,8 +258,8 @@
      */
     const headerTopClass = (rowIndex: number, depth: number): string => {
         if (rowIndex === 0) return 'top-0'
-        if (depth === 2) return 'top-12'
-        return rowIndex === 1 ? 'top-12' : 'top-24'
+        if (depth === 2) return 'top-14'
+        return rowIndex === 1 ? 'top-14' : 'top-28'
     }
 
     /** @desc 角色/声骸技能文案缓存（伤害类型规则2需要）：补齐后映射变化会让推导与可用性缓存自动重算 */
@@ -505,9 +510,10 @@
      * 这里只依赖表结构 → 行揭示/高亮不触发这些计算。
      */
     const tableLayouts = $derived<TableLayout[]>(
-        tables.map((table) => {
+        tables.map((table, ti) => {
             const bands = headerBandsOf(table)
-            return { bands, widths: columnWidthsOf(table, bands), seps: columnSepsOf(table) }
+            const widths = widenedHeaderWidths(columnWidthsOf(table, bands))
+            return { bands, widths, seps: columnSepsOf(table) }
         })
     )
 
@@ -547,13 +553,6 @@
     /** @desc ── 行/列高亮（左键单击首列/表头触发，行列互斥；再点同目标取消，表格外点击清除）──
      *  行高亮=行级 opacity 压暗其他行；列高亮=单层遮罩压暗非高亮列（仅 1~2 个矩形，不用逐单元格 opacity） */
     let highlight = $state<{ gi: number; kind: 'row' | 'col'; index: number } | null>(null)
-    let expandedBands = $state<Set<string>>(new Set())
-    const toggleBand = (key: string) => {
-        const next = new Set(expandedBands)
-        if (next.has(key)) next.delete(key)
-        else next.add(key)
-        expandedBands = next
-    }
 
     function clickRowHeader(gi: number, ri: number) {
         highlight =
@@ -930,48 +929,59 @@
 <div class="bento-flat flex h-full flex-col {className}" style={styleProp}>
     <!-- @desc 伤害源切换：页签 = 每个角色的「直伤」「非直伤」各一个 + 「其它」，空表页签不显示；
          一次只选一个来源（分类平铺只渲染那张子表，分段平铺只有该来源的行可勾 Buff） -->
-    {#if sourceTabs.length > 1}
-        <div
-            class="glass mx-2 mt-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-(--radius-lg) px-2 py-2"
-            data-sf="toolbar"
+    <div class="mx-2 mt-2 flex shrink-0 items-start gap-2">
+        <button
+            type="button"
+            class="glass flex size-10 shrink-0 items-center justify-center rounded-full text-(--theme-accent-text) transition-colors hover:opacity-80"
+            onclick={toggleSpreadChromeHidden}
+            title={chromeHidden ? '显示顶部与底部工具栏' : '隐藏顶部与底部工具栏'}
+            aria-label={chromeHidden ? '显示顶部与底部工具栏' : '隐藏顶部与底部工具栏'}
         >
-            {#each sourceTabs as tab (tab.key)}
-                <button
-                    class={[
-                        'flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-black tracking-tight transition-colors',
-                        activeSource === tab.key
-                            ? 'border-current'
-                            : 'border-(--theme-divider-border) text-(--theme-modal-text)/45 hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)/75'
-                    ].join(' ')}
-                    style={activeSource === tab.key
-                        ? `background: color-mix(in srgb, ${tab.element} 18%, transparent); color: ${tab.element};`
-                        : ''}
-                    onclick={() => selectSource(tab.key)}
-                    title={`${tab.label}：${tab.count} 条伤害`}
-                >
-                    {#if tab.char && charIconMap[tab.char]}
-                        <img
-                            src={charIconMap[tab.char]}
-                            alt=""
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
-                            class="size-5 shrink-0 rounded-full"
-                        />
-                    {:else if tab.kind === 'other'}
-                        <span
-                            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10"
-                            ><Icon icon="mdi:dots-horizontal" class="size-3.5" /></span
-                        >
-                    {:else}
-                        <span
-                            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10 text-xs"
-                            >{tab.char?.charAt(0) ?? '?'}</span
-                        >
-                    {/if}
-                    <span class="one-line">{tab.label}</span>
-                </button>
-            {/each}
-        </div>
-    {/if}
+            <Icon icon={chromeHidden ? 'mdi:chevron-down' : 'mdi:chevron-up'} class="size-5" />
+        </button>
+        {#if sourceTabs.length > 1}
+            <div
+                class="glass flex min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-(--radius-lg) px-2 py-2"
+                data-sf="toolbar"
+            >
+                {#each sourceTabs as tab (tab.key)}
+                    <button
+                        class={[
+                            'flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-black tracking-tight transition-colors',
+                            activeSource === tab.key
+                                ? 'border-current'
+                                : 'border-(--theme-divider-border) text-(--theme-modal-text)/45 hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)/75'
+                        ].join(' ')}
+                        style={activeSource === tab.key
+                            ? `background: color-mix(in srgb, ${tab.element} 18%, transparent); color: ${tab.element};`
+                            : ''}
+                        onclick={() => selectSource(tab.key)}
+                        title={`${tab.label}：${tab.count} 条伤害`}
+                    >
+                        {#if tab.char && charIconMap[tab.char]}
+                            <img
+                                src={charIconMap[tab.char]}
+                                alt=""
+                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                class="size-5 shrink-0 rounded-full"
+                            />
+                        {:else if tab.kind === 'other'}
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10"
+                                ><Icon icon="mdi:dots-horizontal" class="size-3.5" /></span
+                            >
+                        {:else}
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10 text-xs"
+                                >{tab.char?.charAt(0) ?? '?'}</span
+                            >
+                        {/if}
+                        <span class="one-line">{tab.label}</span>
+                    </button>
+                {/each}
+            </div>
+        {/if}
+    </div>
     <!-- @desc 表格滚动容器：横向/纵向滚动 + 框选鼠标事件 + Ctrl 滚轮次轴滚动 + 默认横向时普通滚轮也横滚 -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -1010,11 +1020,11 @@
             ></div>
         {/if}
         {#if damageEntries.length === 0}
-            <div class="flex min-h-48 items-center justify-center p-6">
+            <div class="flex min-h-full items-center justify-center p-6">
                 <EmptyState size="lg" class="bento-flat w-full max-w-md px-6">暂无伤害数据</EmptyState>
             </div>
         {:else if tables.length === 0}
-            <div class="flex min-h-48 items-center justify-center p-6">
+            <div class="flex min-h-full items-center justify-center p-6">
                 <EmptyState size="lg" class="bento-flat w-full max-w-md px-6">该伤害源暂无伤害条目</EmptyState>
             </div>
         {/if}
@@ -1058,8 +1068,7 @@
                                     {@render entryCorner(effectiveDepth)}
                                 {/if}
                                 {#each band as cell (cell.key)}
-                                    <!-- 文件夹横条：固定 3 行高度（`h-12` = 3 × leading-3 12px + py-1 8px = 44px，另留 4px 余量），
-                                         文字放不下时靠**列变宽**消化（列宽由 `columnWidthsOf` 按文字量算），不无限折行。 -->
+                                    <!-- 文件夹横条：所有表头统一为详细态，不提供点击展开/收起。 -->
                                     <th
                                         data-sf="toolbar"
                                         data-sf-under="card"
@@ -1067,26 +1076,21 @@
                                         class="sticky {headerTopClass(
                                             rowIdx,
                                             effectiveDepth
-                                        )} z-30 h-12 cursor-pointer overflow-hidden p-0 text-center {cell.sepClass}"
-                                        style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg);{expandedBands.has(
-                                            `band:${rowIdx}:${cell.key}`
-                                        )
-                                            ? ` min-width: ${bandLabelMaxWidth(layout.widths, cell.start, cell.span) * 1.6}px;`
-                                            : ''}"
+                                        )} z-30 h-14 overflow-hidden p-0 text-center {cell.sepClass}"
+                                        style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg);"
                                         colspan={cell.span}
-                                        onclick={() => toggleBand(`band:${rowIdx}:${cell.key}`)}
+                                        title={cell.label}
                                     >
                                         {#if cell.label}
                                             <!-- 上限 = 该横条覆盖的那几列宽度之和：表格是 `w-auto` 自动布局，
                                                  `max-content` 会把整组列撑宽，故必须给长文本一个包住它的上限。 -->
                                             <span
-                                                class={expandedBands.has(`band:${rowIdx}:${cell.key}`)
-                                                    ? 'line-clamp-2 max-w-full break-words px-1.5 py-1 text-center text-xs font-black leading-3 tracking-[0.1em] text-(--theme-modal-text)/80'
-                                                    : 'line-clamp-1 max-w-full break-words px-1.5 py-1 text-center text-xs font-black leading-3 tracking-[0.1em] text-(--theme-modal-text)/70'}
-                                                style="max-width: {expandedBands.has(`band:${rowIdx}:${cell.key}`)
-                                                    ? bandLabelMaxWidth(layout.widths, cell.start, cell.span) * 1.6
-                                                    : bandLabelMaxWidth(layout.widths, cell.start, cell.span)}px;"
-                                                title={cell.label}>{cell.label}</span
+                                                class="line-clamp-3 max-w-full break-words px-1.5 py-1 text-center text-xs font-black leading-4 tracking-[0.06em] text-(--theme-modal-text)/85"
+                                                style="max-width: {bandLabelMaxWidth(
+                                                    layout.widths,
+                                                    cell.start,
+                                                    cell.span
+                                                )}px;">{cell.label}</span
                                             >
                                         {/if}
                                     </th>
@@ -1117,24 +1121,13 @@
                                     class="sticky {headerTopClass(
                                         layout.bands.length,
                                         effectiveDepth
-                                    )} z-30 h-8 min-w-[108px] cursor-pointer select-none p-0 align-middle {layout.seps[
-                                        colPos
-                                    ] ?? ''}"
+                                    )} z-30 h-14 cursor-pointer select-none p-0 align-middle {layout.seps[colPos] ??
+                                        ''}"
                                     style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg); width: {layout
-                                        .widths[colPos] ?? HEAD_COL_MIN_PX}px;{expandedBands.has(`col:${ti}:${hc.ci}`)
-                                        ? ` min-width: ${
-                                              headNameMaxWidth(
-                                                  layout.widths[colPos] ?? HEAD_COL_MIN_PX,
-                                                  !!hc.paneSource
-                                              ) * 1.6
-                                          }px;`
-                                        : ''}"
+                                        .widths[colPos] ?? HEAD_COL_MIN_PX}px;"
                                     class:spread-head-hl={colHighlighted}
                                     title={headTitle}
-                                    onclick={() => {
-                                        toggleBand(`col:${ti}:${hc.ci}`)
-                                        clickColHeader(ti, hc.ci)
-                                    }}
+                                    onclick={() => clickColHeader(ti, hc.ci)}
                                     oncontextmenu={(e) => onColHeaderContextMenu(e, ti, hc.ci)}
                                 >
                                     <span
@@ -1153,22 +1146,13 @@
                                                 <Icon icon="mdi:transit-connection-variant" class="size-3" />
                                             </span>
                                         {/if}
-                                        <!-- 表头 Buff 名：最多 2 行（`h-8` 32px − `py-1` 8px = 24px = 2 × `leading-3`）。
-                                             列宽由 `columnWidthsOf` 按名字长度算好，故这里只需把文字上限钉在「列宽 − 内边距 − 图标」，
-                                             免得 `max-content` 再把列撑宽；超长仍由 `line-clamp` 收尾（完整名字在 `title` 里）。 -->
+                                        <!-- 表头 Buff 名：所有列统一详细态，最多 3 行；列宽由 `columnWidthsOf` 按名字长度算好。 -->
                                         <span
-                                            class={expandedBands.has(`col:${ti}:${hc.ci}`)
-                                                ? 'line-clamp-2 min-w-0 break-words text-center text-xs font-medium leading-3 text-(--theme-modal-text)/70'
-                                                : 'line-clamp-1 min-w-0 break-words text-center text-xs font-medium leading-3 text-(--theme-modal-text)/60'}
-                                            style="max-width: {expandedBands.has(`col:${ti}:${hc.ci}`)
-                                                ? headNameMaxWidth(
-                                                      layout.widths[colPos] ?? HEAD_COL_MIN_PX,
-                                                      !!hc.paneSource
-                                                  ) * 1.6
-                                                : headNameMaxWidth(
-                                                      layout.widths[colPos] ?? HEAD_COL_MIN_PX,
-                                                      !!hc.paneSource
-                                                  )}px;"
+                                            class="line-clamp-3 min-w-0 break-words text-center text-xs font-medium leading-4 text-(--theme-modal-text)/75"
+                                            style="max-width: {headNameMaxWidth(
+                                                layout.widths[colPos] ?? HEAD_COL_MIN_PX,
+                                                !!hc.paneSource
+                                            )}px;"
                                             title={hc.title}>{buffLeafName(columns[hc.ci]?.name ?? hc.label)}</span
                                         >
                                     </span>
@@ -1265,7 +1249,9 @@
                                               : head?.titleOff}
                                     {@const unmet = !!cell && cell.enabled && !rulesMetOf(columns[ci], row.entry)}
                                     <td
-                                        class="w-[108px] min-w-[108px] p-0 text-center {layout.seps[colPos] ?? ''}"
+                                        class="p-0 text-center {layout.seps[colPos] ?? ''}"
+                                        style="width: {layout.widths[colPos] ?? HEAD_COL_MIN_PX}px; min-width: {layout
+                                            .widths[colPos] ?? HEAD_COL_MIN_PX}px;"
                                         class:spread-cell-hl={colHighlighted}
                                         data-group={ti}
                                         data-row={ri}

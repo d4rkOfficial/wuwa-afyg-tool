@@ -38,18 +38,9 @@
         resetWorkshop,
         setActiveWorkshop
     } from '$lib/data/workshop.svelte'
-    import { getBuffEntities, resetBuffLibraryForShare } from '$lib/data/buff-library.svelte'
-    import { getStandardCacheCount, resetStandardCacheForShare } from '$lib/data/substat-library.svelte'
-    import {
-        getBuffSyncBusy,
-        getBuffSyncError,
-        getBuffSyncLastAt,
-        getSubstatSyncBusy,
-        getSubstatSyncError,
-        getSubstatSyncLastAt,
-        syncWorkshopNow
-    } from '$lib/data/workshop-sync.svelte'
-    import { formatSyncAge } from '$lib/data/workshop-sync.utils'
+    import { resetBuffLibraryForShare } from '$lib/data/buff-library.svelte'
+    import { resetStandardCacheForShare } from '$lib/data/substat-library.svelte'
+    import { getBuffSyncBusy, getSubstatSyncBusy, syncWorkshopNow } from '$lib/data/workshop-sync.svelte'
     import {
         getKuroActiveRole,
         getKuroBusy,
@@ -264,12 +255,6 @@
     let buffSyncBusy = $derived(getBuffSyncBusy())
     let substatSyncBusy = $derived(getSubstatSyncBusy())
     let syncing = $derived(buffSyncBusy || substatSyncBusy)
-    let buffLastAt = $derived(getBuffSyncLastAt())
-    let buffError = $derived(getBuffSyncError())
-    let substatLastAt = $derived(getSubstatSyncLastAt())
-    let substatError = $derived(getSubstatSyncError())
-    let buffCount = $derived(getBuffEntities().length)
-    let standardCount = $derived(getStandardCacheCount())
 
     /** @desc 切换分享源后清掉旧源缓存并重新同步；自定义词条方案不受影响 */
     const refreshShareCaches = async () => {
@@ -319,7 +304,7 @@
 <div class={mergeClass(['flex flex-col gap-6', className])} style={styleProp}>
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-8">
         <!-- ── 库街区（实验性）：登录态管理；接口由应用自身 /api/kuro-app 服务端路由代发 ── -->
-        <section class="bento order-2 flex flex-col gap-3 p-5 xl:order-1" style="--i: 0">
+        <section class="bento order-2 flex flex-col gap-4 p-6 xl:order-1" style="--i: 0">
             <SectionTitle>
                 <Icon icon="mdi:account-key-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
                 库街区账号
@@ -383,7 +368,7 @@
                             placeholder="库街区绑定手机号"
                             value={kuroPhone}
                             oninput={(e) => setKuroPhone((e.target as HTMLInputElement).value)}
-                            class="w-full rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
+                            class="w-full rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
                             style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                         />
                     </label>
@@ -397,7 +382,7 @@
                                 placeholder="6 位验证码"
                                 value={kuroCode}
                                 oninput={(e) => setKuroCode((e.target as HTMLInputElement).value)}
-                                class="w-full rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
+                                class="w-full rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
                                 style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                             />
                         </label>
@@ -434,7 +419,7 @@
                             placeholder="粘贴库街区 token"
                             value={kuroToken}
                             oninput={(e) => setKuroToken((e.target as HTMLTextAreaElement).value)}
-                            class="w-full resize-y rounded-(--radius-sm) border px-2.5 py-1.5 font-mono text-sm leading-4 text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
+                            class="w-full resize-y rounded-(--radius-sm) border px-3 py-2.5 font-mono text-sm leading-4 text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
                             style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                         ></textarea>
                     </label>
@@ -453,7 +438,7 @@
                 {/if}
                 {#if kuroLoginError}
                     <div
-                        class="mt-2 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-danger-text)"
+                        class="mt-2 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-danger-text)"
                         style="border-color: var(--theme-danger-border);"
                     >
                         ✗ {kuroLoginError}
@@ -470,7 +455,7 @@
                     <button
                         onclick={handleKuroCheck}
                         disabled={kuroBusy}
-                        class="flex items-center gap-1 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm font-black text-(--theme-accent-text) transition-colors hover:border-(--theme-accent-bg) disabled:opacity-40"
+                        class="flex items-center gap-1 rounded-(--radius-sm) border px-3 py-2.5 text-sm font-black text-(--theme-accent-text) transition-colors hover:border-(--theme-accent-bg) disabled:opacity-40"
                         style="border-color: var(--theme-divider-border);"
                         title="让服务端向上游确认一次 token 是否仍然有效"
                     >
@@ -483,7 +468,7 @@
                     <button
                         onclick={handleKuroExportToken}
                         disabled={kuroBusy || kuroLoginBusy}
-                        class="flex items-center gap-1 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-accent-text) disabled:opacity-40"
+                        class="flex items-center gap-1 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-accent-text) disabled:opacity-40"
                         style="border-color: var(--theme-divider-border);"
                         title="导出当前登录 token（可复制到其它工具）"
                     >
@@ -493,7 +478,7 @@
                     <button
                         onclick={handleKuroLogout}
                         disabled={kuroBusy}
-                        class="flex items-center gap-1 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-danger-text) disabled:opacity-40"
+                        class="flex items-center gap-1 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-danger-text) disabled:opacity-40"
                         style="border-color: var(--theme-divider-border);"
                     >
                         <Icon icon="mdi:logout-variant" class="size-4" />
@@ -511,12 +496,12 @@
                             readonly
                             value={exportedToken}
                             onclick={(e) => (e.currentTarget as HTMLInputElement).select()}
-                            class="min-w-0 flex-1 rounded-(--radius-sm) border px-2.5 py-1.5 font-mono text-sm text-(--theme-modal-text) outline-none focus:border-(--theme-accent-bg)/50"
+                            class="min-w-0 flex-1 rounded-(--radius-sm) border px-3 py-2.5 font-mono text-sm text-(--theme-modal-text) outline-none focus:border-(--theme-accent-bg)/50"
                             style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                         />
                         <button
                             onclick={handleKuroCopyToken}
-                            class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-2.5 py-1.5 text-sm font-medium transition-all hover:brightness-125"
+                            class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-3 py-2.5 text-sm font-medium transition-all hover:brightness-125"
                             style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                         >
                             <Icon icon="mdi:content-copy" class="size-4" />
@@ -524,7 +509,7 @@
                         </button>
                         <button
                             onclick={() => (exportedToken = '')}
-                            class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                            class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
                             style="border-color: var(--theme-divider-border);"
                         >
                             隐藏
@@ -535,7 +520,7 @@
             <!-- 已登录时的操作错误（如导出 token 失败）也要可见 -->
             {#if kuroSession.loggedIn && kuroLoginError}
                 <div
-                    class="mt-2 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-danger-text)"
+                    class="mt-2 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-danger-text)"
                     style="border-color: var(--theme-danger-border);"
                 >
                     ✗ {kuroLoginError}
@@ -580,7 +565,7 @@
         </section>
 
         <!-- ── 游戏数据固定源 + 可切换分享源 ── -->
-        <section class="bento order-1 flex flex-col gap-3 p-5 xl:order-2" style="--i: 1">
+        <section class="bento order-1 flex flex-col gap-4 p-6 xl:order-2" style="--i: 1">
             <SectionTitle>
                 <Icon icon="mdi:cloud-check-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
                 游戏数据（固定）
@@ -652,12 +637,12 @@
                         oninput={(e) => setNewWorkshopUrl((e.target as HTMLInputElement).value)}
                         onkeydown={(e) => e.key === 'Enter' && handleAddWorkshop()}
                         placeholder="https://example.com 工坊地址"
-                        class="min-w-0 flex-1 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
+                        class="min-w-0 flex-1 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     />
                     <button
                         onclick={handleAddWorkshop}
-                        class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-2.5 py-1.5 text-sm font-medium transition-all hover:brightness-125"
+                        class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-3 py-2.5 text-sm font-medium transition-all hover:brightness-125"
                         style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                     >
                         <Icon icon="mdi:plus" class="size-4" />
@@ -678,18 +663,9 @@
                     </Button>
                 </div>
 
-                <!-- 本地缓存状态：Buff 集 / 标准词条 -->
-                <div class="glass mt-3 flex flex-wrap items-center gap-3 rounded-(--radius-sm) px-3 py-2.5">
-                    <div class="min-w-0 flex-1 text-sm leading-4 text-(--theme-modal-text)/50">
-                        <div>
-                            Buff 集：{buffCount} 个实体 · {formatSyncAge(buffLastAt, Date.now())}
-                            {#if buffError}<span class="text-(--theme-danger-text)"> · {buffError}</span>{/if}
-                        </div>
-                        <div>
-                            标准词条：{standardCount} 个角色 · {formatSyncAge(substatLastAt, Date.now())}
-                            {#if substatError}<span class="text-(--theme-danger-text)"> · {substatError}</span>{/if}
-                        </div>
-                    </div>
+                <!-- Buff 集 / 标准词条集：同一入口同步，不展示数量与时间 -->
+                <div class="glass mt-3 flex items-center justify-between gap-3 rounded-(--radius-sm) px-3 py-2.5">
+                    <span class="one-line min-w-0 flex-1 text-sm text-(--theme-modal-text)/70">Buff与词条集</span>
                     <Button
                         variant="text"
                         size="none"
@@ -699,11 +675,11 @@
                         disabled={syncing}
                         backgroundImage="var(--theme-accent-bg)"
                         textColor="var(--theme-accent-text-on-bg)"
-                        class="gap-1 px-3 py-1.5 text-sm font-medium transition-all hover:brightness-125"
+                        class="shrink-0 gap-1 px-3 py-1.5 text-sm font-medium transition-all hover:brightness-125"
                         title="立即从当前分享源同步 Buff 集与标准词条"
                     >
                         <Icon icon="mdi:sync" class={syncing ? 'size-4 animate-spin' : 'size-4'} />
-                        {syncing ? '同步中…' : '立即同步'}
+                        {syncing ? '同步中' : '立即同步'}
                     </Button>
                 </div>
             </div>
@@ -711,7 +687,7 @@
     </div>
 
     <!-- ── WS 远程接管：连接开关 + 服务地址（持久化；hash #websocket= 仍可临时指定且优先）── -->
-    <section class="bento p-5" style="--i: 2">
+    <section class="bento p-6" style="--i: 2">
         <SectionTitle>
             <Icon icon="mdi:lan-connect" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             WS 远程接管
@@ -740,12 +716,12 @@
                 onkeydown={(e) => e.key === 'Enter' && handleApplyWs()}
                 placeholder="ws://example 或 wss://example"
                 spellcheck="false"
-                class="min-w-0 flex-1 rounded-(--radius-sm) border px-2.5 py-1.5 text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
+                class="min-w-0 flex-1 rounded-(--radius-sm) border px-3 py-2.5 text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
                 style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
             />
             <button
                 onclick={handleApplyWs}
-                class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-2.5 py-1.5 text-sm font-medium transition-all hover:brightness-125"
+                class="flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-3 py-2.5 text-sm font-medium transition-all hover:brightness-125"
                 style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
             >
                 <Icon icon="mdi:link-variant" class="size-4" />

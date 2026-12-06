@@ -43,3 +43,17 @@ test('customHitRatioBase：不带段数后缀（段数由 SkillHit.hits 单独�
     assert.equal(customHitRatioBase(hit({ flatValue: 50, pctValue: 10 })), '50+10%')
     assert.equal(customHitRatioBase(hit()), '0%')
 })
+
+test('customHitRatio：复合 parts 优先于旧字段，支持混合固定值与多种百分比单位', () => {
+    const composite = hit({
+        flatValue: 999,
+        pctValue: 888,
+        parts: [
+            { kind: 'flat', value: 100 },
+            { kind: 'pct', value: 20, unit: '攻击%' },
+            { kind: 'pct', value: 15, unit: '生命%' }
+        ]
+    })
+    assert.equal(customHitRatio(composite), '100+20%+15%生命')
+    assert.equal(customHitRatioBase(composite), '100+20%+15%生命')
+})

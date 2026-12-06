@@ -7,14 +7,12 @@
      */
     import Icon from '@iconify/svelte'
     import Modal from '$lib/components/layout/modal.svelte'
-    import MagazineCard from '$lib/components/page/home/settings/magazine-card.svelte'
     import { ELEMENT_COLORS, ELEMENT_ORDER } from '$lib/consts/game-terms'
     import type { Character } from '$lib/api/types'
     import type { ComponentsProps } from '$lib/types'
     import { KURO_PLAN_NAME, type KuroPlanPick, type KuroSyncPreview } from '$lib/kuro-app/kuro-sync.svelte'
     import type { KuroPlanDraft } from '$lib/kuro-app/kuro-plan'
     import { KURO_REFRESH_COOLDOWN_MS } from '$lib/kuro-app/kuro-echo-cache.svelte'
-    import { abbrevMainStat } from '$lib/utils/substat-abbrev'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
 
     interface Props extends ComponentsProps {
@@ -24,6 +22,8 @@
         characters?: Character[]
         /** @desc 角色头像表（角色名 → 图像地址） */
         icons?: Record<string, string>
+        /** @desc 角色立绘表（角色名 → 图像地址） */
+        portraits?: Record<string, string>
         /** @desc 属性图标表（属性名 → 图像地址），用作分组小标题图标 */
         elementIcons?: Record<string, string>
         /** @desc 数据取自本地暂存（没有请求上游） */
@@ -43,6 +43,7 @@
         preview,
         characters = [],
         icons = {},
+        portraits = {},
         elementIcons = {},
         fromCache = false,
         fetchedAt = 0,
@@ -59,6 +60,9 @@
     let picked = $state<string[]>([])
     /** @desc 需要指定形态的角色：上游名 → 选中的工具箱角色名（如漂泊者的属性） */
     let forms = $state<Record<string, string>>({})
+    /** @desc 三级导航：角色 → 方案 → 方案详情 */
+    let level = $state<1 | 2 | 3>(1)
+    let activeKey = $state<string | null>(null)
     /** @desc 上一份预览：只在预览对象变化时重置选择，避免用户手动取消后被重新选上 */
     let lastPreview: KuroSyncPreview | null = null
 
@@ -67,6 +71,8 @@
         if (!p || p === lastPreview) return
         lastPreview = p
         picked = []
+        level = 1
+        activeKey = null
         forms = Object.fromEntries(
             p.plans.filter((plan) => plan.options?.length).map((plan) => [plan.upstreamName, plan.options?.[0] ?? ''])
         )
@@ -127,38 +133,31 @@
             .sort((a, b) => b - a)
             .join('')
 
-    /** @desc 五个部位的主词条简写（缺主词条的部位留一条淡横线） */
-    const slotLines = (plan: KuroPlanDraft) =>
-        plan.slots.map((slot) => ({
-            cost: slot.cost,
-            label: slot.mainStat ? abbrevMainStat(slot.mainStat.type) : '',
-            full: slot.mainStat ? `${slot.mainStat.type}${slot.mainStat.value}${slot.mainStat.unit}` : '未选主词条'
-        }))
-
     /**
      * @desc 卡片头像：主角（漂泊者）统一用**衍射**属性的头像；其余用角色自己的头像
      *  （上游只给「漂泊者」时它没有形态名，所以固定取 漂泊者·衍射）
      */
     const avatarOf = (name: string, hasOptions: boolean): string | undefined => {
         if (hasOptions || name.startsWith('漂泊者')) {
-            return icons['漂泊者·衍射'] ?? icons[name]
+            return portraits['漂泊者·衍射'] ?? icons['漂泊者·衍射'] ?? portraits[name] ?? icons[name]
         }
-        return icons[name]
+        return portraits[name] ?? icons[name]
     }
 
-    /** @desc 统一卡片列表：可写入的方案卡 + 灰化的跳过卡，按属性分组（漂泊者/多形态排最前） */
-    const groups = $derived.by(() => {
+    interface KuroCard {
+        key: string
+        name: string
+        element: string
+        star: number
+        plan?: KuroPlanDraft
+        reason?: string
+    }
+
+    /** @desc 统一卡片列表：可写入的方案卡 + 灰化的跳过卡 */
+    const allCards = $derived.by<KuroCard[]>(() => {
         const plans = preview?.plans ?? []
         const skipped = preview?.skipped ?? []
-        interface Card {
-            key: string
-            name: string
-            element: string
-            star: number
-            plan?: KuroPlanDraft
-            reason?: string
-        }
-        const cards: Card[] = [
+        return [
             ...plans.map((plan) => ({
                 key: plan.upstreamName,
                 name: plan.options?.length ? plan.upstreamName : plan.character || plan.upstreamName,
@@ -174,21 +173,27 @@
                 reason: s.reason
             }))
         ]
-        const multi = cards.filter((c) => c.plan?.options?.length)
-        const rest = cards.filter((c) => !c.plan?.options?.length)
-        const byElement = new Map<string, Card[]>()
+    })
+
+    const activeCard = $derived(allCards.find((card) => card.key === activeKey) ?? null)
+
+    /** @desc 按属性分组的角色卡（漂泊者/多形态排最前） */
+    const groups = $derived.by(() => {
+        const multi = allCards.filter((c) => c.plan?.options?.length)
+        const rest = allCards.filter((c) => !c.plan?.options?.length)
+        const byElement = new Map<string, KuroCard[]>()
         for (const card of rest) {
             const key = card.element || '其它'
             const bucket = byElement.get(key)
             if (bucket) bucket.push(card)
             else byElement.set(key, [card])
         }
-        const sortCards = (list: Card[]) =>
+        const sortCards = (list: KuroCard[]) =>
             [...list].sort(
                 (a, b) =>
                     (a.plan ? 0 : 1) - (b.plan ? 0 : 1) || b.star - a.star || a.name.localeCompare(b.name, 'zh-Hans-CN')
             )
-        const out: { key: string; cards: Card[] }[] = []
+        const out: { key: string; cards: KuroCard[] }[] = []
         if (multi.length > 0) out.push({ key: 'multi', cards: sortCards(multi) })
         for (const element of [...ELEMENT_ORDER, '其它'] as string[]) {
             const list = byElement.get(element)
@@ -196,198 +201,276 @@
         }
         return out
     })
+
+    const openCard = (card: KuroCard) => {
+        activeKey = card.key
+        level = 2
+    }
+    const goBack = () => {
+        if (level === 3) level = 2
+        else if (level === 2) level = 1
+        else activeKey = null
+    }
+    const isPickedCard = (card: KuroCard | null): boolean => !!card?.plan && isPicked(card.plan.upstreamName)
+    const toggleActive = () => {
+        if (activeCard?.plan) toggle(activeCard.plan.upstreamName)
+    }
 </script>
 
-<Modal {open} {onclose} hideClose class={className} style={styleProp}>
+<Modal {open} {onclose} hideClose class="w-[min(96vw,86rem)] {className}" style={styleProp}>
     {#snippet title()}
         <span class="flex items-center gap-2">
             <Icon icon="mdi:account-sync-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             <span class="text-base font-black tracking-wide text-(--theme-modal-text)">从库街区同步</span>
             {#if preview}
-                <span class="text-xs tracking-[0.18em] text-(--theme-modal-text)/40"
-                    >来源 · {preview.roleName} · 上游 {preview.upstreamCount} 个角色{#if fetchedAtText}
-                        · 数据 {fetchedAtText}{fromCache ? '（暂存）' : ''}{/if}</span
+                <span class="one-line text-sm text-(--theme-modal-text)/40"
+                    >{preview.roleName} · {preview.upstreamCount} 个角色{#if fetchedAtText}
+                        · {fetchedAtText}{fromCache ? '（暂存）' : ''}{/if}</span
                 >
             {/if}
         </span>
     {/snippet}
 
-    <div class="w-[min(96vw,74rem)] space-y-3">
-        <div class="flex flex-wrap items-end gap-3">
-            <label class="block min-w-[16rem] flex-1">
-                <span class="mb-1 block text-xs tracking-[0.18em] text-(--theme-modal-text)/40"
-                    >方案名（同名方案会被覆盖）</span
+    <div class="flex flex-col gap-3">
+        <div class="bento-flat flex flex-wrap items-center gap-2 p-2">
+            {#if level > 1}
+                <button
+                    type="button"
+                    onclick={goBack}
+                    class="glass flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm)"
+                    style="color: var(--theme-card-text);"
+                    title="返回上一级"
+                    aria-label="返回上一级"
                 >
+                    <Icon icon="mdi:arrow-left" class="size-4" />
+                </button>
+            {/if}
+            <div class="glass flex min-w-[16rem] flex-1 items-center gap-2 rounded-(--radius-sm) px-3 py-1.5">
+                <Icon icon="mdi:tag-outline" class="size-4 shrink-0" style="color: var(--theme-muted-text);" />
                 <input
                     bind:value={planName}
-                    class="w-full rounded-sm border px-2.5 py-1.5 text-xs text-(--theme-modal-text) outline-none"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                    class="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                    style="color: var(--theme-modal-text);"
+                    aria-label="方案名"
+                    title="同名方案会被覆盖"
                 />
-            </label>
-            {#if preview}
-                <span class="pb-1 text-xs text-(--theme-modal-text)/40">
-                    已选 <b class="text-base text-(--theme-accent-text)">{picked.length}</b> / {preview.plans.length}
+            </div>
+            {#if level === 1}
+                <span class="one-line text-sm text-(--theme-modal-text)/45">
+                    已选 <b class="text-base text-(--theme-accent-text)">{picked.length}</b> / {preview?.plans.length ??
+                        0}
                 </span>
+            {:else if activeCard}
+                <span class="one-line text-sm font-black">{activeCard.name}</span>
+                {#if elementIcons[activeCard.element]}
+                    <img src={elementIcons[activeCard.element]} alt="" class="size-5 object-contain" />
+                {/if}
             {/if}
         </div>
 
-        {#if preview}
-            <p class="text-xs tracking-[0.18em] text-(--theme-modal-text)/30">
-                点击卡片选择要写入的角色（灰化卡片是没有声骸数据、无法写入的角色）
-            </p>
-
-            <div class="space-y-4">
-                {#each groups as group (group.key)}
-                    <div>
-                        <div class="mb-2 flex items-center gap-2">
-                            {#if elementIcons[group.key]}
-                                <img src={elementIcons[group.key]} alt="" class="size-5 shrink-0 object-contain" />
-                            {/if}
-                            <span class="text-sm font-black tracking-[0.22em] text-(--theme-modal-text)/70"
-                                >{group.key}</span
-                            >
-                            <span class="text-xs tracking-[0.18em] text-(--theme-modal-text)/30"
-                                >{group.cards.length}</span
-                            >
-                            <span
-                                class="h-px flex-1"
-                                style="background: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
-                            ></span>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4">
-                            {#each group.cards as card (card.key)}
-                                {@const plan = card.plan}
-                                {@const selected = !!plan && isPicked(plan.upstreamName)}
-                                {@const accent = elementColor(card.name, card.element)}
-                                {@const avatar = avatarOf(card.name, !!plan?.options?.length)}
-                                <MagazineCard
-                                    active={selected}
-                                    onclick={plan ? () => toggle(plan.upstreamName) : undefined}
-                                    style="border-color: {selected
-                                        ? `color-mix(in srgb, ${accent} 65%, transparent)`
-                                        : 'var(--theme-card-border)'}; --sf-base: {selected
-                                        ? `color-mix(in srgb, ${accent} 14%, var(--theme-card-bg))`
-                                        : 'var(--theme-card-bg)'}; opacity: {plan ? 1 : 0.45};"
+        {#if !preview}
+            <EmptyState size="md">没有可同步的数据</EmptyState>
+        {:else if level === 1}
+            <!-- 一级：选角色 -->
+            <div class="theme-scrollbar max-h-[60vh] overflow-y-auto pr-1">
+                <div class="space-y-4">
+                    {#each groups as group (group.key)}
+                        <div>
+                            <div class="mb-2 flex items-center gap-2">
+                                {#if elementIcons[group.key]}
+                                    <img src={elementIcons[group.key]} alt="" class="size-5 shrink-0 object-contain" />
+                                {/if}
+                                <span class="text-sm font-black tracking-[0.14em] text-(--theme-modal-text)/70"
+                                    >{group.key}</span
                                 >
-                                    <!-- 角色头像叠底（放大，右下渐隐） -->
-                                    {#if avatar}
-                                        <div
-                                            class="pointer-events-none absolute -right-4 -bottom-6 z-0 size-40 transition-opacity"
-                                            style="opacity: {selected
-                                                ? 0.62
-                                                : 0.38}; -webkit-mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 42%), linear-gradient(to top, transparent, var(--theme-mask-ink) 38%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 42%), linear-gradient(to top, transparent, var(--theme-mask-ink) 38%); mask-composite: intersect;"
-                                        >
-                                            <img src={avatar} alt="" class="size-full object-cover" />
-                                        </div>
-                                    {/if}
-
-                                    <div class="relative z-10 flex min-h-[12.5rem] flex-col p-3">
-                                        <!-- 名字 + 漂泊者属性 badge -->
-                                        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                                            <span
-                                                class="max-w-full truncate text-xl leading-tight font-black tracking-tight text-(--theme-modal-text)"
-                                                style="text-shadow: 0 0 5px var(--theme-halo-color);"
-                                                title={plan?.matched === false
-                                                    ? `工具箱名录里没有「${plan.upstreamName}」，将按上游名写入`
-                                                    : card.name}>{card.name}</span
-                                            >
-                                            {#if plan?.options?.length}
-                                                {#each plan.options as opt (opt)}
-                                                    {@const active = (forms[plan.upstreamName] ?? '') === opt}
-                                                    {@const color =
-                                                        ELEMENT_COLORS[elementOf(opt)] ?? 'var(--theme-accent-bg)'}
-                                                    <button
-                                                        type="button"
-                                                        onclick={(e) => {
-                                                            e.stopPropagation()
-                                                            forms[plan.upstreamName] = opt
-                                                            if (!isPicked(plan.upstreamName)) {
-                                                                picked = [...picked, plan.upstreamName]
-                                                            }
-                                                        }}
-                                                        class="rounded-sm border px-1.5 py-px text-xs font-black tracking-wide transition-colors"
-                                                        style="border-color: {active
-                                                            ? color
-                                                            : `color-mix(in srgb, ${color} 35%, transparent)`}; color: {active
-                                                            ? color
-                                                            : `color-mix(in srgb, ${color} 70%, var(--theme-modal-text))`}; background: {active
-                                                            ? `color-mix(in srgb, ${color} 18%, transparent)`
-                                                            : 'transparent'};"
-                                                        title="写入为 {opt}"
-                                                    >
-                                                        {elementOf(opt) || opt}
-                                                    </button>
-                                                {/each}
-                                            {/if}
-                                        </div>
-
-                                        {#if plan}
-                                            <!-- 五个部位的主词条简写 -->
-                                            <div
-                                                class="mt-2.5 space-y-1 border-t pt-2.5"
-                                                style="border-color: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
-                                            >
-                                                {#each slotLines(plan) as line, i (i)}
-                                                    <div class="flex items-center gap-2 text-xs leading-5">
-                                                        <span
-                                                            class="flex h-5 w-9 shrink-0 items-center justify-center text-xs font-black tabular-nums"
-                                                            style="background: color-mix(in srgb, {accent} 16%, transparent); color: {accent};"
-                                                            >{line.cost}C</span
-                                                        >
-                                                        {#if line.label}
-                                                            <span
-                                                                class="min-w-0 truncate font-black text-(--theme-modal-text)/85"
-                                                                title={line.full}>{line.label}</span
-                                                            >
-                                                        {:else}
-                                                            <span class="text-(--theme-modal-text)/20">—</span>
-                                                        {/if}
-                                                    </div>
-                                                {/each}
-                                            </div>
-
-                                            <!-- cost 布局 -->
-                                            <div
-                                                class="mt-auto flex items-end justify-between gap-2 border-t pt-2.5"
-                                                style="border-color: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
-                                            >
-                                                <span
-                                                    class="text-xl leading-none font-black tracking-[0.14em] tabular-nums"
-                                                    style="color: {accent};"
-                                                    title="声骸 cost 布局">{costString(plan)}</span
-                                                >
-                                                {#if plan.echoCount < 5}
-                                                    <span
-                                                        class="text-xs font-black tracking-[0.14em] tabular-nums text-(--theme-modal-text)/45"
-                                                        >声骸 {plan.echoCount}/5</span
-                                                    >
-                                                {/if}
-                                            </div>
+                                <span class="text-sm text-(--theme-modal-text)/30">{group.cards.length}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                                {#each group.cards as card, index (card.key)}
+                                    {@const plan = card.plan}
+                                    {@const selected = !!plan && isPicked(plan.upstreamName)}
+                                    {@const avatar = avatarOf(card.name, !!plan?.options?.length)}
+                                    <button
+                                        type="button"
+                                        onclick={() => openCard(card)}
+                                        class="bento group relative h-44 overflow-hidden p-0 text-left"
+                                        style="--i: {index}; {plan ? '' : 'opacity: 0.45;'}"
+                                        title={plan?.matched === false
+                                            ? `工具箱名录里没有「${plan.upstreamName}」，将按上游名写入`
+                                            : card.name}
+                                        aria-label={card.name}
+                                    >
+                                        {#if avatar}
+                                            <img
+                                                src={avatar}
+                                                alt=""
+                                                class="absolute inset-0 size-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                                            />
                                         {:else}
-                                            <!-- 灰化卡片：不可选，只说明为什么没有方案 -->
-                                            <div class="mt-auto pt-2.5">
-                                                <span
-                                                    class="block border-t pt-2 text-xs font-black text-(--theme-modal-text)/45"
-                                                    style="border-color: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
-                                                    >{card.reason ?? '无法写入'}</span
-                                                >
-                                            </div>
+                                            <span class="absolute inset-0 flex items-center justify-center">
+                                                <Icon
+                                                    icon="mdi:account-outline"
+                                                    class="size-14"
+                                                    style="color: var(--theme-muted-text);"
+                                                />
+                                            </span>
                                         {/if}
-                                    </div>
-                                </MagazineCard>
-                            {/each}
+                                        <span
+                                            class="absolute inset-0"
+                                            style="background: linear-gradient(to top, var(--theme-card-bg) 4%, color-mix(in srgb, var(--theme-card-bg) 55%, transparent) 34%, transparent 68%);"
+                                        ></span>
+                                        <span class="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                                            {#if elementIcons[card.element]}
+                                                <img
+                                                    src={elementIcons[card.element]}
+                                                    alt=""
+                                                    class="size-5 object-contain"
+                                                />
+                                            {/if}
+                                            {#if selected}
+                                                <span
+                                                    class="glass flex size-6 items-center justify-center rounded-(--radius-xs)"
+                                                    style="color: var(--theme-accent-text);"
+                                                >
+                                                    <Icon icon="mdi:check" class="size-4" />
+                                                </span>
+                                            {/if}
+                                        </span>
+                                        <span class="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3">
+                                            <span class="break-words text-base font-black leading-tight tracking-tight"
+                                                >{card.name}</span
+                                            >
+                                            <span class="one-line text-sm text-(--theme-modal-text)/50">
+                                                {plan ? costString(plan) : (card.reason ?? '无法写入')}
+                                            </span>
+                                        </span>
+                                    </button>
+                                {/each}
+                            </div>
                         </div>
-                    </div>
-                {/each}
-            </div>
-
-            {#if preview.unmatchedNames.length > 0}
-                <div class="text-xs text-(--theme-danger-text)">
-                    未识别的词条名：{preview.unmatchedNames.join('、')}（这些词条不会写入方案）
+                    {/each}
                 </div>
-            {/if}
-        {:else}
-            <EmptyState size="sm">没有可同步的数据</EmptyState>
+            </div>
+        {:else if level === 2 && activeCard}
+            <!-- 二级：该角色的方案（紧凑网格） -->
+            <div class="theme-scrollbar max-h-[60vh] overflow-y-auto pr-1">
+                {#if activeCard.plan}
+                    <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+                        <button
+                            type="button"
+                            onclick={() => (level = 3)}
+                            class="bento flex flex-col gap-3 p-4 text-left"
+                            style="--i: 0"
+                            title="查看词条详情"
+                        >
+                            <span class="flex items-center gap-2">
+                                <Icon
+                                    icon="mdi:clipboard-text-outline"
+                                    class="size-4"
+                                    style="color: var(--theme-accent-text);"
+                                />
+                                <span class="one-line min-w-0 flex-1 text-sm font-black">{planName}</span>
+                                {#if isPickedCard(activeCard)}
+                                    <span class="glass rounded-(--radius-xs) px-2 py-0.5 text-sm">已选</span>
+                                {/if}
+                            </span>
+                            <span class="flex flex-wrap items-center gap-2 text-sm text-(--theme-modal-text)/55">
+                                <span class="tabular-nums">{costString(activeCard.plan)}</span>
+                                <span>·</span>
+                                <span>{activeCard.plan.echoCount}/5 声骸</span>
+                                <span>·</span>
+                                <span
+                                    >{activeCard.plan.slots.reduce((n, slot) => n + slot.substats.length, 0)} 副词条</span
+                                >
+                            </span>
+                            <span class="text-sm text-(--theme-accent-text)">查看词条</span>
+                        </button>
+                    </div>
+                {:else}
+                    <EmptyState size="md">{activeCard.reason ?? '无法写入'}</EmptyState>
+                {/if}
+            </div>
+        {:else if level === 3 && activeCard?.plan}
+            <!-- 三级：该方案的声骸词条详情（多行紧凑网格） -->
+            <div class="flex flex-col gap-3">
+                {#if activeCard.plan.options?.length}
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-(--theme-modal-text)/50">形态</span>
+                        {#each activeCard.plan.options as opt (opt)}
+                            {@const active = (forms[activeCard.plan.upstreamName] ?? '') === opt}
+                            {@const color = ELEMENT_COLORS[elementOf(opt)] ?? 'var(--theme-accent-bg)'}
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    forms[activeCard.plan!.upstreamName] = opt
+                                    if (!isPicked(activeCard.plan!.upstreamName)) {
+                                        picked = [...picked, activeCard.plan!.upstreamName]
+                                    }
+                                }}
+                                class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm font-black"
+                                style="color: {active ? color : `var(--theme-modal-text)`}; border-color: {active
+                                    ? color
+                                    : 'transparent'};"
+                                title="写入为 {opt}"
+                            >
+                                {elementOf(opt) || opt}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+
+                <div class="theme-scrollbar max-h-[54vh] overflow-y-auto pr-1">
+                    <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
+                        {#each activeCard.plan.slots as slot, index (index)}
+                            {@const main = slot.mainStat
+                                ? `${slot.mainStat.type} ${slot.mainStat.value}${slot.mainStat.unit}`
+                                : '未选主词条'}
+                            <div class="bento-flat flex flex-col gap-2 p-3" style="--i: {index}">
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="flex size-9 shrink-0 items-center justify-center rounded-(--radius-xs) text-sm font-black tabular-nums"
+                                        style="background: color-mix(in srgb, var(--theme-accent-bg) 14%, transparent); color: var(--theme-accent-text);"
+                                        >{slot.cost}C</span
+                                    >
+                                    <span class="one-line min-w-0 flex-1 text-sm font-black" title={main}>{main}</span>
+                                    <span class="shrink-0 text-sm tabular-nums text-(--theme-modal-text)/45"
+                                        >{slot.substats.length}</span
+                                    >
+                                </div>
+                                <div class="flex flex-wrap gap-1">
+                                    {#each slot.substats as sub, subIndex (subIndex)}
+                                        <span class="glass rounded-(--radius-xs) px-1.5 py-0.5 text-sm"
+                                            >{sub.type} {sub.value}{sub.unit}</span
+                                        >
+                                    {/each}
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                </div>
+
+                <div class="bento-flat flex items-center justify-between gap-2 p-2">
+                    <span class="text-sm text-(--theme-modal-text)/50">
+                        {costString(activeCard.plan)} · {activeCard.plan.echoCount}/5 声骸
+                    </span>
+                    <button
+                        type="button"
+                        onclick={toggleActive}
+                        class="flex h-9 items-center gap-1.5 rounded-(--radius-sm) px-3 text-sm font-black"
+                        style={isPickedCard(activeCard)
+                            ? 'background: var(--theme-input-bg); color: var(--theme-modal-text);'
+                            : 'background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);'}
+                    >
+                        <Icon icon={isPickedCard(activeCard) ? 'mdi:close' : 'mdi:check'} class="size-4" />
+                        {isPickedCard(activeCard) ? '移出同步' : '加入同步'}
+                    </button>
+                </div>
+                {#if preview.unmatchedNames.length > 0}
+                    <div class="one-line text-sm text-(--theme-danger-text)">
+                        未识别词条：{preview.unmatchedNames.join('、')}
+                    </div>
+                {/if}
+            </div>
         {/if}
     </div>
 
@@ -397,37 +480,31 @@
                 <button
                     onclick={onrefresh}
                     disabled={busy || cooldownLeft > 0}
-                    class="flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs font-black text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) disabled:opacity-40"
-                    style="border-color: var(--theme-divider-border);"
+                    class="glass flex items-center gap-1.5 rounded-(--radius-sm) px-3 py-1.5 text-sm font-black text-(--theme-modal-text)/70 disabled:opacity-40"
                     title={cooldownLeft > 0
                         ? `同一份数据 5 分钟只能刷新一次（${cooldownText}）`
                         : '重新从库街区拉取一次声骸数据'}
                 >
-                    <Icon
-                        icon={busy ? 'mdi:loading' : 'mdi:refresh'}
-                        class={busy ? 'size-3.5 animate-spin' : 'size-3.5'}
-                    />
+                    <Icon icon={busy ? 'mdi:loading' : 'mdi:refresh'} class={busy ? 'size-4 animate-spin' : 'size-4'} />
                     刷新数据
-                    {#if cooldownLeft > 0}<span class="text-xs font-normal">（{cooldownText}）</span>{/if}
                 </button>
             {/if}
             <div class="ml-auto flex items-center gap-2">
                 <button
                     onclick={onclose}
-                    class="rounded-sm border px-3 py-1.5 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
-                    style="border-color: var(--theme-divider-border);"
+                    class="glass rounded-(--radius-sm) px-3 py-1.5 text-sm text-(--theme-modal-text)/60"
                 >
                     取消
                 </button>
                 <button
                     onclick={() => onconfirm({ planName, picks: collectPicks() })}
                     disabled={busy || picked.length === 0}
-                    class="flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-black transition-all hover:brightness-125 disabled:opacity-40"
+                    class="flex items-center gap-1.5 rounded-(--radius-sm) px-3 py-1.5 text-sm font-black transition-all hover:brightness-125 disabled:opacity-40"
                     style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                 >
                     <Icon
                         icon={busy ? 'mdi:loading' : 'mdi:download'}
-                        class={busy ? 'size-3.5 animate-spin' : 'size-3.5'}
+                        class={busy ? 'size-4 animate-spin' : 'size-4'}
                     />
                     写入 {picked.length} 个方案
                 </button>

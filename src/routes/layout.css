@@ -665,6 +665,10 @@
         min-height: 0;
         padding: 1.25rem;
     }
+
+    .home-recent .recent-project:nth-child(n + 3) {
+        display: none;
+    }
 }
 
 @media (max-height: 740px) and (min-width: 1024px) {
@@ -695,5 +699,51 @@
 
     .home-tools .tool-card {
         min-height: 3.25rem;
+    }
+}
+
+/* 空间不足：最近工程只保留一行两个 */
+@media (max-height: 860px) {
+    .home-recent .recent-project:nth-child(n + 3) {
+        display: none;
+    }
+}
+
+/* 窄屏：图鉴 / 词条集 / 设置改为三列横排，每张卡上图标、下文字 */
+.home-tools .tool-card {
+    transition:
+        padding 180ms var(--ease-out),
+        gap 180ms var(--ease-out),
+        min-height 180ms var(--ease-out),
+        background-color 160ms var(--ease-out),
+        border-color 160ms var(--ease-out);
+}
+
+@media (max-width: 640px) {
+    .home-tools .tool-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    .home-tools .tool-card {
+        min-height: 5.25rem;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.75rem 0.5rem;
+        text-align: center;
+    }
+
+    .home-tools .tool-icon {
+        width: 2rem;
+        height: 2rem;
+    }
+
+    .home-tools .tool-label {
+        font-size: 0.875rem;
+    }
+
+    .home-recent .recent-project:nth-child(n + 3) {
+        display: none;
     }
 }

@@ -12,7 +12,7 @@
     import { SKILL_MODE_HINTS, SKILL_MODE_LABELS } from '$lib/ai/skills'
     import { insertTextAt } from '$lib/utils/text-insert'
     import { addToast } from '$lib/data/toast.svelte'
-    import { ROW_TABS, TAB_ACCENT, ACTION_BTN, ACTION_BTN_ACCENT } from './utils'
+    import { TAB_ACCENT, ACTION_BTN, ACTION_BTN_ACCENT } from './utils'
 
     interface Props extends ComponentsProps {
         open: boolean
@@ -28,8 +28,7 @@
 
     /**
      * @desc 类型 / 启用两个控件都是 `ui/tabs` 的文字 tab，与列表行的「技能启用」共用一个 toggle 概念。
-     * 轨道定宽（取设置内统一的 `ROW_TABS`，见 `./utils`）→ 两段必然等分，滑动指示块无需测量即可对齐
-     * （见 `ui/tabs` 顶部注释）。
+     * 两列各固定宽度 → 两段必然等分，滑动指示块无需测量即可对齐，也不会挤压技能名输入框。
      */
     const MODE_TABS = MODE_OPTIONS.map((mode) => ({
         value: mode,
@@ -104,10 +103,17 @@
     }
 </script>
 
-<Modal {open} {onclose} backdropClose={false} class={className} style="width: min(96vw, 1180px); {styleProp || ''}">
+<Modal
+    {open}
+    {onclose}
+    backdropClose={false}
+    layer="nested"
+    class={className}
+    style="width: min(96vw, 1180px); {styleProp || ''}"
+>
     {#snippet title()}
         <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span class="font-black tracking-tight">{titleText}</span>
+        <span class="one-line min-w-0 font-black tracking-tight" title={titleText}>{titleText}</span>
         {#if isBuiltin}
             <span class="rounded-(--radius-xs) bg-(--theme-accent-bg)/15 px-2 py-0.5 text-sm text-(--theme-accent-text)"
                 >内置</span
@@ -137,35 +143,35 @@
 
     <div class="flex gap-3">
         <div class="bento flex min-w-0 flex-1 flex-col gap-3 p-3" style="--i: 0">
-            <div class="flex gap-2">
-                <label class="flex min-w-0 flex-1 flex-col gap-1">
+            <div class="flex flex-wrap gap-2">
+                <label class="flex min-w-48 flex-1 flex-col gap-1">
                     <FieldLabel label="技能名" />
                     <input
                         bind:value={draft.name}
                         placeholder="技能名（唯一）"
-                        class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30"
+                        class="w-full min-w-0 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30"
                         style="color: var(--theme-modal-text);"
                     />
                 </label>
-                <div class="flex shrink-0 flex-col gap-1">
+                <div class="flex w-28 shrink-0 flex-col gap-1">
                     <FieldLabel label="类型" />
                     <Tabs
                         items={MODE_TABS}
                         value={draft.mode}
                         onchange={pickMode}
                         compact
-                        class={ROW_TABS}
+                        class="w-full"
                         {...TAB_ACCENT}
                     />
                 </div>
-                <div class="flex shrink-0 flex-col gap-1">
+                <div class="flex w-28 shrink-0 flex-col gap-1">
                     <FieldLabel label="状态" />
                     <Tabs
                         items={ENABLED_TABS}
                         value={draft.enabled ? 'on' : 'off'}
                         onchange={(v) => (draft.enabled = v === 'on')}
                         compact
-                        class={ROW_TABS}
+                        class="w-full"
                         {...TAB_ACCENT}
                     />
                 </div>

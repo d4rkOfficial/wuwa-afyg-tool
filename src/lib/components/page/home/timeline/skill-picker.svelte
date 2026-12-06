@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { fade } from 'svelte/transition'
     import {
         getSkillPickerBlockId,
         setSkillPickerBlockId,
@@ -35,21 +34,20 @@
     import { fallbackIcon } from '$lib/utils/icons'
     import Modal from '$lib/components/layout/modal.svelte'
     import Button from '$lib/components/ui/button.svelte'
-    import { MOTION_MS, slideParams } from '$lib/utils/motion'
+    import Select from '$lib/components/ui/select.svelte'
 
     let showLookup = $state(false)
     let showCustomModal = $state(false)
     let customName = $state('')
-    let customFlat = $state('')
-    let customPct = $state('')
-    let customPctUnit = $state('攻击%')
+    let customParts = $state<{ kind: 'flat' | 'pct'; value: string; unit: string }[]>([
+        { kind: 'pct', value: '', unit: '攻击%' }
+    ])
     let customElement = $state('物理')
     let customDamageTypes = $state<string[]>(['其它类型伤害'])
     let showUnitMenu = $state(false)
     let hasFlat = $state(false)
     let hasPct = $state(false)
-    let customHitsCount = $state(1)
-    /** @desc 正在编辑的自定义直伤 id；null = 新建（同一个弹窗复用两种模式） */
+    let customHitsCount = $state(1) /** @desc 正在编辑的自定义直伤 id；null = 新建（同一个弹窗复用两种模式） */
     let editingHitId = $state<string | null>(null)
     /** @desc 上区域选中的现有倍率（含自定义）唯一键；空 = 未选 */
     let pickedKey = $state('')
@@ -121,15 +119,13 @@
         }
         customName = option.name
         if (option.element) customElement = option.element
-        if (summary.kind === '%') {
-            hasPct = true
-            customPct = String(summary.ratio)
-            customPctUnit = summary.unit
-        } else {
-            hasFlat = true
-            customFlat = String(summary.ratio)
-        }
-        customHitsCount = summary.hits
+        customParts = [
+            {
+                kind: summary.kind === '%' ? 'pct' : 'flat',
+                value: String(summary.ratio),
+                unit: summary.unit || '攻击%'
+            }
+        ]
         addToast(
             `已取用 ${selectedSegmentHits.length} 段：倍率 ${summary.ratio}${summary.kind === '%' ? '%' : ''} × ${summary.hits} 段`,
             'success'
@@ -145,17 +141,11 @@
     function openAddCustom() {
         editingHitId = null
         customName = ''
-        customFlat = ''
-        customPct = ''
-        customPctUnit = '攻击%'
+        customParts = [{ kind: 'pct', value: '', unit: '攻击%' }]
         customElement = '物理'
         customDamageTypes = ['其它类型伤害']
-        hasFlat = false
-        hasPct = false
-        customHitsCount = 1
         pickedKey = ''
         segmentSelected = new Set()
-        showUnitMenu = false
         showCustomModal = true
     }
 
@@ -165,14 +155,23 @@
         customName = hit.name
         // 固定值 / 百分比其中一个为 0 时也要保持该字段可编辑；两个都为 0 时都打开，
         // 避免编辑零值条目时因为「至少填写一个」的校验被挡住
-        hasFlat = hit.flatValue > 0 || hit.pctValue <= 0
-        hasPct = hit.pctValue > 0 || hit.flatValue <= 0
-        customFlat = hit.flatValue > 0 ? String(hit.flatValue) : ''
-        customPct = hit.pctValue > 0 ? String(hit.pctValue) : ''
-        customPctUnit = hit.pctUnit
+        customParts = hit.parts?.length
+            ? hit.parts.map((part) => ({
+                  kind: part.kind,
+                  value: String(part.value),
+                  unit: part.unit ?? hit.pctUnit
+              }))
+            : [
+                  ...(hit.flatValue > 0
+                      ? [{ kind: 'flat' as const, value: String(hit.flatValue), unit: hit.pctUnit }]
+                      : []),
+                  ...(hit.pctValue > 0
+                      ? [{ kind: 'pct' as const, value: String(hit.pctValue), unit: hit.pctUnit }]
+                      : [])
+              ]
+        if (customParts.length === 0) customParts = [{ kind: 'pct', value: '', unit: hit.pctUnit }]
         customElement = hit.element
         customDamageTypes = hit.damageTypes?.length ? [...hit.damageTypes] : ['其它类型伤害']
-        customHitsCount = hit.hits ?? 1
         pickedKey = ''
         segmentSelected = new Set()
         showUnitMenu = false
@@ -185,24 +184,35 @@
             addToast('请输入直伤名称', 'info')
             return
         }
-        if (!editingHitId && !hasFlat && !hasPct) {
-            addToast('请填写固定值或百分比值', 'info')
+        if (!editingHitId && !customParts.some((part) => parseFloat(part.value) > 0)) {
+            addToast('请添加至少一个倍率成分', 'info')
             return
         }
         if (customDamageTypes.length === 0) {
             addToast('请至少选择一种伤害类型', 'info')
             return
         }
-        const flat = hasFlat ? parseFloat(customFlat) : 0
-        const pct = hasPct ? parseFloat(customPct) : 0
+        const parts = customParts
+            .map((part) => ({
+                kind: part.kind,
+                value: parseFloat(part.value),
+                unit: part.kind === 'pct' ? part.unit : undefined
+            }))
+            .filter((part) => Number.isFinite(part.value) && part.value > 0)
+        if (parts.length === 0) {
+            addToast('请添加至少一个有效倍率成分', 'info')
+            return
+        }
+        const firstPct = parts.find((part) => part.kind === 'pct')
         const data = {
             name,
-            flatValue: isNaN(flat) || flat <= 0 ? 0 : flat,
-            pctValue: isNaN(pct) || pct <= 0 ? 0 : pct,
-            pctUnit: customPctUnit,
+            flatValue: parts.filter((part) => part.kind === 'flat').reduce((sum, part) => sum + part.value, 0),
+            pctValue: parts.filter((part) => part.kind === 'pct').reduce((sum, part) => sum + part.value, 0),
+            pctUnit: firstPct?.unit ?? '攻击%',
+            parts,
             element: customElement,
             damageTypes: [...customDamageTypes],
-            hits: Math.max(1, Math.floor(customHitsCount) || 1)
+            hits: 1
         }
         if (editingHitId) {
             if (!updateCustomHit(charName, editingHitId, data)) {
@@ -259,11 +269,16 @@
         <span>配置直伤倍率</span>
         <div class="mr-4 ml-auto flex items-center gap-1.5">
             {#each getTeamCharNames() as name (name)}
+                {@const active = getSkillPickerCharacter() === name}
                 <button
-                    class="size-7 rounded-full overflow-hidden {getSkillPickerCharacter() === name
-                        ? 'ring-2 ring-(--theme-accent-bg)'
-                        : 'ring-1 ring-(--theme-divider-border)'}"
+                    class="flex h-8 items-center gap-1.5 rounded-full px-1.5 pr-2.5 transition-colors {active
+                        ? 'bg-(--theme-accent-bg)/14 text-(--theme-accent-text)'
+                        : 'text-(--theme-modal-text)/55 hover:bg-(--theme-modal-text)/8'}"
+                    style="box-shadow: 0 0 0 {active ? 1 : 1}px {active
+                        ? 'var(--theme-accent-bg)'
+                        : 'var(--theme-divider-border)'};"
                     onclick={() => switchSkillPickerTab(name)}
+                    title={name}
                 >
                     {#if getCharIconMap()[name]}
                         <img
@@ -271,14 +286,15 @@
                             alt={name}
                             draggable="false"
                             use:fallbackIcon={'/icons/placeholder-character.svg'}
-                            class="size-full object-cover"
+                            class="size-6 shrink-0 rounded-full object-cover object-top"
                         />
                     {:else}
                         <span
-                            class="flex size-full items-center justify-center text-xs font-medium text-(--theme-modal-text)/60 bg-(--theme-modal-bg)/80"
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-bg)/80 text-xs font-medium text-(--theme-modal-text)/60"
                             >{name[0]}</span
                         >
                     {/if}
+                    <span class="one-line text-sm font-medium">{name}</span>
                 </button>
             {/each}
         </div>
@@ -320,129 +336,153 @@
                         </button>
                     {/if}
                 </div>
-                {#each group.hits as hit, hii (hii)}
-                    {@const key = getSkillPickerCharacter() + '|' + group.type + '|' + hit.name}
-                    {@const order = getSkillPickerSelected().has(key) ? getSkillPickerOrder().indexOf(key) + 1 : 0}
-                    {@const slot = getTeam().find((s) => s.character === getSkillPickerCharacter())}
-                    {@const echoName = slot?.echoes?.[0]?.name}
-                    {@const isResponseHit = hit.name.includes('响应')}
-                    {@const displayName =
-                        group.type === '声骸技能' && echoName
-                            ? echoName + '·' + hit.name
-                            : group.type === '自定义'
-                              ? ((getCustomSkillHits()[getSkillPickerCharacter()] ?? []).find((c) => c.id === hit.name)
-                                    ?.name ?? hit.name)
-                              : hit.name}
-                    {@const customHit =
-                        group.type === '自定义'
-                            ? (getCustomSkillHits()[getSkillPickerCharacter()] ?? []).find((c) => c.id === hit.name)
-                            : undefined}
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                    <div
-                        tabindex={group.type === '谐度破坏' || isResponseHit ? -1 : 0}
-                        class={[
-                            'flex items-center gap-2 rounded-sm border px-2 py-1 text-xs transition-colors',
-                            group.type === '谐度破坏' || isResponseHit
-                                ? 'border-(--theme-divider-border) opacity-40 cursor-not-allowed select-none text-(--theme-modal-text)/60'
-                                : getSkillPickerSelected().has(key)
-                                  ? 'border-(--theme-accent-bg) bg-(--theme-accent-bg)/12 text-(--theme-modal-text)'
-                                  : 'border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5',
-                            group.type !== '谐度破坏' && !isResponseHit
-                                ? 'focus-visible:outline-none focus-visible:bg-(--theme-modal-text)/5 focus-visible:ring-1 focus-visible:ring-(--theme-accent-bg)'
-                                : ''
-                        ].join(' ')}
-                        onclick={() => {
-                            if (group.type === '谐度破坏' || isResponseHit) return
-                            toggleSkillSelection(key)
-                        }}
-                        onkeydown={(e) => {
-                            if (group.type === '谐度破坏' || isResponseHit) return
-                            // 段数输入框的 Enter 由输入框自身处理，不触发选中切换
-                            if (e.target !== e.currentTarget) return
-                            if (e.key !== 'Enter' && e.key !== ' ') return
-                            e.preventDefault()
-                            toggleSkillSelection(key)
-                        }}
-                    >
+                <div class="grid grid-cols-1 items-start gap-1.5 xl:grid-cols-2">
+                    {#each group.hits as hit, hii (hii)}
+                        {@const key = getSkillPickerCharacter() + '|' + group.type + '|' + hit.name}
+                        {@const order = getSkillPickerSelected().has(key) ? getSkillPickerOrder().indexOf(key) + 1 : 0}
+                        {@const slot = getTeam().find((s) => s.character === getSkillPickerCharacter())}
+                        {@const echoName = slot?.echoes?.[0]?.name}
+                        {@const isResponseHit = hit.name.includes('响应')}
+                        {@const damageLabel =
+                            group.type === '自定义'
+                                ? hit.damageTypes?.length
+                                    ? hit.damageTypes.join(' / ')
+                                    : '自定义'
+                                : group.type}
+                        {@const displayName =
+                            group.type === '声骸技能' && echoName
+                                ? echoName + '·' + hit.name
+                                : group.type === '自定义'
+                                  ? ((getCustomSkillHits()[getSkillPickerCharacter()] ?? []).find(
+                                        (c) => c.id === hit.name
+                                    )?.name ?? hit.name)
+                                  : hit.name}
+                        {@const customHit =
+                            group.type === '自定义'
+                                ? (getCustomSkillHits()[getSkillPickerCharacter()] ?? []).find((c) => c.id === hit.name)
+                                : undefined}
+                        <!-- svelte-ignore a11y_click_events_have_key_events -->
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                         <div
-                            class="size-5 shrink-0 rounded-full flex items-center justify-center {order > 0 &&
-                            group.type !== '谐度破坏' &&
-                            !isResponseHit
-                                ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                                : 'border'}"
-                            style="border-color: {order > 0 && group.type !== '谐度破坏' && !isResponseHit
-                                ? 'transparent'
-                                : 'var(--theme-divider-border)'};"
+                            tabindex={group.type === '谐度破坏' || isResponseHit ? -1 : 0}
+                            class={[
+                                'flex flex-col gap-2 rounded-xl border bg-(--theme-card-bg) px-2.5 py-2 text-xs shadow-sm transition-colors',
+                                group.type === '谐度破坏' || isResponseHit
+                                    ? 'border-(--theme-divider-border) opacity-40 cursor-not-allowed select-none text-(--theme-modal-text)/60'
+                                    : getSkillPickerSelected().has(key)
+                                      ? 'border-(--theme-accent-bg) bg-(--theme-accent-bg)/12 text-(--theme-modal-text)'
+                                      : 'border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5',
+                                group.type !== '谐度破坏' && !isResponseHit
+                                    ? 'focus-visible:outline-none focus-visible:bg-(--theme-modal-text)/5 focus-visible:ring-1 focus-visible:ring-(--theme-accent-bg)'
+                                    : ''
+                            ].join(' ')}
+                            onclick={() => {
+                                if (group.type === '谐度破坏' || isResponseHit) return
+                                toggleSkillSelection(key)
+                            }}
+                            onkeydown={(e) => {
+                                if (group.type === '谐度破坏' || isResponseHit) return
+                                // 段数输入框的 Enter 由输入框自身处理，不触发选中切换
+                                if (e.target !== e.currentTarget) return
+                                if (e.key !== 'Enter' && e.key !== ' ') return
+                                e.preventDefault()
+                                toggleSkillSelection(key)
+                            }}
                         >
-                            {#if order > 0 && group.type !== '谐度破坏' && !isResponseHit}<span
-                                    class="text-xs font-bold">{order}</span
-                                >{/if}
-                        </div>
-                        <span class="flex-1 truncate" title={displayName}>
-                            {displayName}
-                            {#if isResponseHit}
-                                <span class="text-(--theme-modal-text)/50 font-normal normal-case ml-1"
-                                    >(请到非直伤配置中配置)</span
+                            <div class="flex min-w-0 items-start gap-2">
+                                <div
+                                    class="size-5 shrink-0 rounded-full flex items-center justify-center {order > 0 &&
+                                    group.type !== '谐度破坏' &&
+                                    !isResponseHit
+                                        ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                        : 'border'}"
+                                    style="border-color: {order > 0 && group.type !== '谐度破坏' && !isResponseHit
+                                        ? 'transparent'
+                                        : 'var(--theme-divider-border)'};"
                                 >
+                                    {#if order > 0 && group.type !== '谐度破坏' && !isResponseHit}<span
+                                            class="text-xs font-bold">{order}</span
+                                        >{/if}
+                                </div>
+                                <span
+                                    class="min-w-0 flex-1 truncate text-sm font-semibold text-(--theme-modal-text)"
+                                    title={displayName}
+                                >
+                                    {displayName}
+                                </span>
+                                <span class="flex shrink-0 flex-col items-end gap-1">
+                                    <span
+                                        class="rounded-full px-1.5 py-0.5 text-xs"
+                                        style="background: color-mix(in srgb, var(--theme-accent-bg) 10%, transparent); color: var(--theme-modal-text)/60;"
+                                    >
+                                        {damageLabel || '未标注类型'}
+                                    </span>
+                                    {#if hit.element}
+                                        <span
+                                            class="rounded-full px-1.5 py-0.5 text-xs"
+                                            style="background: color-mix(in srgb, var(--theme-element-{hit.element}) 14%, transparent); color: var(--theme-element-{hit.element});"
+                                        >
+                                            {hit.element}
+                                        </span>
+                                    {/if}
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs text-(--theme-modal-text)/45">{hit.ratio}</span>
+                                {#if getSkillPickerSelected().has(key) && group.type !== '谐度破坏' && !isResponseHit}
+                                    <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()}>
+                                        <span class="text-xs text-(--theme-modal-text)/50">×</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={getSkillPickerHitHits()[key] ?? customHit?.hits ?? 1}
+                                            oninput={(e) => {
+                                                const v = parseInt((e.target as HTMLInputElement).value)
+                                                setSkillPickerHitHits({
+                                                    ...getSkillPickerHitHits(),
+                                                    [key]: Math.max(0, isNaN(v) ? 1 : v)
+                                                })
+                                            }}
+                                            class="w-10 h-7 bg-(--theme-modal-bg)/60 text-xs text-(--theme-modal-text) text-center rounded-lg outline-none border tabular-nums"
+                                            style="border-color: var(--theme-divider-border);"
+                                        />
+                                    </span>
+                                {/if}
+                            </div>
+                            {#if group.type === '自定义'}
+                                <div class="flex items-center justify-end gap-1">
+                                    <button
+                                        onclick={(e) => {
+                                            e.stopPropagation()
+                                            if (customHit) openEditCustom(customHit)
+                                        }}
+                                        class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                                        title="编辑这条自定义直伤"><Icon icon="mdi:pencil" class="size-3.5" /></button
+                                    >
+                                    <button
+                                        onclick={(e) => {
+                                            e.stopPropagation()
+                                            const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
+                                            if (id) addToast('已复制该自定义直伤', 'success')
+                                        }}
+                                        class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                                        title="复制这条倍率（同名不同 Buff 的倍率可直接复用）"
+                                        ><Icon icon="mdi:content-copy" class="size-3.5" /></button
+                                    >
+                                    <button
+                                        onclick={(e) => {
+                                            e.stopPropagation()
+                                            removeCustomHit(getSkillPickerCharacter(), hit.name)
+                                        }}
+                                        class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
+                                        ><Icon icon="mdi:close" class="size-3.5" /></button
+                                    >
+                                </div>
                             {/if}
-                        </span>
-                        <span class="text-(--theme-modal-text)/50"
-                            >{hit.ratio}{#if hit.element}<span
-                                    class="ml-1"
-                                    style="color: var(--theme-element-{hit.element})">{hit.element}</span
-                                >{/if}</span
-                        >
-                        {#if getSkillPickerSelected().has(key) && group.type !== '谐度破坏' && !isResponseHit}
-                            <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()}>
-                                <span class="text-xs text-(--theme-modal-text)/50">×</span>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    value={getSkillPickerHitHits()[key] ?? customHit?.hits ?? 1}
-                                    oninput={(e) => {
-                                        const v = parseInt((e.target as HTMLInputElement).value)
-                                        setSkillPickerHitHits({
-                                            ...getSkillPickerHitHits(),
-                                            [key]: Math.max(0, isNaN(v) ? 1 : v)
-                                        })
-                                    }}
-                                    class="w-10 h-6 bg-(--theme-modal-bg)/60 text-xs text-(--theme-modal-text) text-center rounded-sm outline-none border tabular-nums"
-                                    style="border-color: var(--theme-divider-border);"
-                                />
-                            </span>
-                        {/if}
-                        {#if group.type === '自定义'}
-                            <button
-                                onclick={(e) => {
-                                    e.stopPropagation()
-                                    if (customHit) openEditCustom(customHit)
-                                }}
-                                class="shrink-0 rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                                title="编辑这条自定义直伤"><Icon icon="mdi:pencil" class="size-3.5" /></button
-                            >
-                            <button
-                                onclick={(e) => {
-                                    e.stopPropagation()
-                                    const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
-                                    if (id) addToast('已复制该自定义直伤', 'success')
-                                }}
-                                class="shrink-0 rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                                title="复制这条倍率（同名不同 Buff 的倍率可直接复用）"
-                                ><Icon icon="mdi:content-copy" class="size-3.5" /></button
-                            >
-                            <button
-                                onclick={(e) => {
-                                    e.stopPropagation()
-                                    removeCustomHit(getSkillPickerCharacter(), hit.name)
-                                }}
-                                class="shrink-0 rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
-                                ><Icon icon="mdi:close" class="size-3.5" /></button
-                            >
-                        {/if}
-                    </div>
-                {/each}
+                        </div>
+                    {/each}
+                </div>
             {/each}
         </div>
     {/if}
@@ -491,20 +531,20 @@
 </Modal>
 
 <!-- Custom Hit Add Modal -->
-<Modal open={showCustomModal} onclose={closeCustomModal} layer="deep" class="w-[52rem] max-w-[94vw]">
+<Modal open={showCustomModal} onclose={closeCustomModal} layer="deep" class="w-[min(92vw,72rem)]">
     {#snippet title()}
         <Icon
             icon={editingHitId ? 'mdi:pencil' : 'mdi:plus-circle-outline'}
-            class="size-4 shrink-0"
+            class="size-6 shrink-0"
             style="color: var(--theme-accent-text);"
         />
-        <span>{editingHitId ? '编辑自定义直伤' : '自定义直伤'}</span>
+        <span class="text-xl font-semibold">{editingHitId ? '编辑自定义直伤' : '自定义直伤'}</span>
     {/snippet}
 
     <!-- 左半：上区域选现有倍率（含自定义），下区域选伤害段；右半：编辑当前直伤 -->
     <div class="flex gap-4">
         <div
-            class="flex h-[26rem] w-[21rem] shrink-0 flex-col gap-2 border-r pr-4"
+            class="flex h-[30rem] w-[25rem] shrink-0 flex-col gap-2 border-r pr-4"
             style="border-color: var(--theme-divider-border);"
         >
             <!-- 上区域：现有倍率（角色技能 + 该角色已有自定义直伤），单选 -->
@@ -631,146 +671,102 @@
         </div>
 
         <!-- 右半：编辑区 -->
-        <div class="min-w-0 flex-1 space-y-4">
-            <div>
-                <label for="custom-name" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">名称</label>
+        <div class="min-w-0 flex-1 space-y-3">
+            <div class="rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3">
+                <label for="custom-name" class="mb-2 block text-sm font-semibold text-(--theme-modal-text)">名称</label>
                 <input
                     id="custom-name"
                     type="text"
                     bind:value={customName}
                     placeholder="输入名称"
-                    class="w-full rounded-sm border px-3 py-2 text-xs outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/30"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                    class="h-10 w-full rounded-xl border border-(--theme-divider-border) bg-(--theme-input-bg) px-3 text-sm outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/30"
                 />
             </div>
 
-            <div>
-                <label for="custom-hits" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">段数</label>
-                <input
-                    id="custom-hits"
-                    type="number"
-                    min="1"
-                    bind:value={customHitsCount}
-                    class="w-full rounded-sm border px-3 py-2 text-xs tabular-nums outline-none text-(--theme-modal-text)"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                />
-            </div>
-
-            <div ondblclick={() => (hasFlat = true)}>
-                <label for="custom-flat" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">固定值</label>
-                <div class="flex items-center rounded-sm border" style="border-color: var(--theme-divider-border);">
+            <div class="rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-(--theme-modal-text)">倍率组成</span>
                     <button
-                        onclick={() => (hasFlat = !hasFlat)}
-                        class={[
-                            'rounded-sm px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
-                            hasFlat
-                                ? 'text-(--theme-accent-text) bg-(--theme-accent-bg)/12'
-                                : 'text-(--theme-modal-text)/25 bg-transparent hover:text-(--theme-modal-text)/50'
-                        ].join(' ')}
+                        type="button"
+                        onclick={() => (customParts = [...customParts, { kind: 'pct', value: '', unit: '攻击%' }])}
+                        class="flex items-center gap-1 rounded-full border border-(--theme-accent-bg) bg-(--theme-accent-bg)/10 px-3 py-1.5 text-sm text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/18"
                     >
-                        固定值
+                        <Icon icon="mdi:plus" class="size-4" /> 添加成分
                     </button>
-                    <div
-                        class="flex items-center flex-1 px-3 py-1.5 border-x"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                    >
-                        <input
-                            id="custom-flat"
-                            type="number"
-                            bind:value={customFlat}
-                            readonly={!hasFlat}
-                            ondblclick={() => (hasFlat = true)}
-                            placeholder="0"
-                            title={hasFlat ? '' : '双击启用'}
-                            class="w-full min-w-0 text-xs outline-none tabular-nums text-center bg-transparent readonly:text-(--theme-modal-text)/20"
-                            class:text-(--theme-modal-text)={hasFlat}
-                        />
-                    </div>
-                    <span class="w-24 text-xs text-(--theme-modal-text)/40 px-3 py-1.5 text-left">点</span>
                 </div>
-            </div>
-
-            <div ondblclick={() => (hasPct = true)}>
-                <label for="custom-pct" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">百分比值</label>
-                <div class="flex items-center rounded-sm border" style="border-color: var(--theme-divider-border);">
-                    <button
-                        onclick={() => (hasPct = !hasPct)}
-                        class={[
-                            'rounded-sm px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
-                            hasPct
-                                ? 'text-(--theme-accent-text) bg-(--theme-accent-bg)/12'
-                                : 'text-(--theme-modal-text)/25 bg-transparent hover:text-(--theme-modal-text)/50'
-                        ].join(' ')}
-                    >
-                        百分比
-                    </button>
-                    <div
-                        class="flex items-center flex-1 px-3 py-1.5 border-x"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                    >
-                        <input
-                            id="custom-pct"
-                            type="number"
-                            bind:value={customPct}
-                            readonly={!hasPct}
-                            ondblclick={() => (hasPct = true)}
-                            placeholder="0"
-                            title={hasPct ? '' : '双击启用'}
-                            class="w-full min-w-0 text-xs outline-none tabular-nums text-center bg-transparent readonly:text-(--theme-modal-text)/20"
-                            class:text-(--theme-modal-text)={hasPct}
-                        />
-                    </div>
-                    <div class="relative shrink-0 w-24">
-                        <button
-                            onclick={() => (showUnitMenu = !showUnitMenu)}
-                            class="flex w-full items-center justify-between rounded-sm px-3 py-1.5 text-xs text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
+                <div class="flex flex-col gap-2">
+                    {#each customParts as part, index (index)}
+                        <div
+                            class="flex flex-wrap items-center gap-2 rounded-xl border border-(--theme-divider-border) bg-(--theme-card-bg) p-2.5 shadow-sm"
                         >
-                            <span class="text-left">{customPctUnit}</span>
-                            <Icon icon="mdi:chevron-down" class="size-3 text-(--theme-modal-text)/40 shrink-0" />
-                        </button>
-                        {#if showUnitMenu}
                             <div
-                                class="theme-scrollbar animate-pop-in absolute right-0 top-full z-10 mt-1 w-full max-h-48 overflow-y-auto rounded-sm border bg-(--theme-modal-bg) py-1 backdrop-blur-lg"
-                                style="border-color: var(--theme-divider-border);"
-                                onclick={(e) => e.stopPropagation()}
-                                out:fade={slideParams(MOTION_MS.fast)}
+                                class="flex shrink-0 rounded-full border border-(--theme-divider-border) bg-(--theme-input-bg) p-0.5"
                             >
-                                {#each PCT_UNITS as u (u)}
-                                    <button
-                                        onclick={() => {
-                                            customPctUnit = u
-                                            showUnitMenu = false
-                                        }}
-                                        class={[
-                                            'flex w-full items-center gap-2 px-3 py-2 text-xs text-left transition-colors',
-                                            u === customPctUnit
-                                                ? 'text-(--theme-accent-text) bg-(--theme-accent-bg)/15'
-                                                : 'text-(--theme-modal-text) hover:bg-(--theme-modal-text)/5'
-                                        ].join(' ')}
-                                    >
-                                        <span class="flex-1">{u}</span>
-                                        {#if u === customPctUnit}
-                                            <Icon icon="mdi:check" class="size-3 text-(--theme-accent-text)" />
-                                        {/if}
-                                    </button>
-                                {/each}
+                                <button
+                                    type="button"
+                                    onclick={() => (customParts[index].kind = 'flat')}
+                                    class="rounded-full px-3 py-1.5 text-sm {part.kind === 'flat'
+                                        ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                        : 'text-(--theme-modal-text)/55'}"
+                                >
+                                    固定值
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => (customParts[index].kind = 'pct')}
+                                    class="rounded-full px-3 py-1.5 text-sm {part.kind === 'pct'
+                                        ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                        : 'text-(--theme-modal-text)/55'}"
+                                >
+                                    百分比
+                                </button>
                             </div>
-                        {/if}
-                    </div>
+                            <input
+                                type="number"
+                                min="0"
+                                bind:value={customParts[index].value}
+                                placeholder="0"
+                                class="h-10 min-w-20 flex-1 rounded-xl border border-(--theme-divider-border) bg-(--theme-input-bg) px-2 text-center text-sm tabular-nums outline-none"
+                                style="color: var(--theme-modal-text);"
+                            />
+                            {#if part.kind === 'pct'}
+                                <Select
+                                    options={PCT_UNITS.map((unit) => ({ value: unit, label: unit }))}
+                                    value={part.unit}
+                                    onchange={(unit) => (customParts[index].unit = unit)}
+                                    size="sm"
+                                    class="w-32 shrink-0"
+                                />
+                            {/if}
+                            <button
+                                type="button"
+                                disabled={customParts.length === 1}
+                                onclick={() => (customParts = customParts.filter((_, i) => i !== index))}
+                                class="flex size-10 items-center justify-center rounded-full border border-(--theme-divider-border) bg-(--theme-input-bg) text-(--theme-modal-text)/55 hover:border-(--theme-danger-bg) hover:text-(--theme-danger-text) disabled:opacity-20"
+                                title="删除成分"
+                            >
+                                <Icon icon="mdi:close" class="size-4" />
+                            </button>
+                        </div>
+                    {/each}
                 </div>
             </div>
 
-            <div role="group" aria-label="属性">
-                <span class="text-xs text-(--theme-modal-text)/50 block mb-1.5">属性</span>
-                <div class="flex flex-wrap gap-1.5">
+            <div
+                role="group"
+                aria-label="属性"
+                class="rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3"
+            >
+                <span class="mb-2 block text-sm font-semibold text-(--theme-modal-text)">属性</span>
+                <div class="flex flex-wrap gap-2">
                     {#each ELEMENTS as el (el)}
                         <button
                             onclick={() => (customElement = el)}
                             class={[
-                                'px-3 py-1.5 rounded-sm text-xs font-medium transition-all border',
+                                'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
                                 el === customElement
                                     ? 'text-(--theme-modal-text)'
-                                    : 'text-(--theme-modal-text)/50 hover:text-(--theme-modal-text) bg-transparent hover:bg-(--theme-modal-text)/5 border-transparent'
+                                    : 'border-(--theme-divider-border) bg-(--theme-input-bg) text-(--theme-modal-text)/55 hover:text-(--theme-modal-text)'
                             ].join(' ')}
                             style={el === customElement
                                 ? `color: var(--theme-element-${el}); background: color-mix(in srgb, var(--theme-element-${el}) 15%, transparent); border-color: var(--theme-element-${el})`
@@ -782,9 +778,13 @@
                 </div>
             </div>
 
-            <div role="group" aria-label="伤害类型">
-                <span class="text-xs text-(--theme-modal-text)/50 block mb-1.5">伤害类型（至少 1 个）</span>
-                <div class="flex flex-wrap gap-1.5">
+            <div
+                role="group"
+                aria-label="伤害类型"
+                class="rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3"
+            >
+                <span class="mb-2 block text-sm font-semibold text-(--theme-modal-text)">伤害类型</span>
+                <div class="flex flex-wrap gap-2">
                     {#each DAMAGE_TYPES as type (type)}
                         {@const on = customDamageTypes.includes(type)}
                         <button
@@ -793,10 +793,10 @@
                                     ? customDamageTypes.filter((t) => t !== type)
                                     : [...customDamageTypes, type])}
                             class={[
-                                'px-3 py-1.5 rounded-sm text-xs font-medium transition-all border',
+                                'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
                                 on
                                     ? 'text-(--theme-accent-text)'
-                                    : 'text-(--theme-modal-text)/50 hover:text-(--theme-modal-text) bg-transparent hover:bg-(--theme-modal-text)/5 border-transparent'
+                                    : 'border-(--theme-divider-border) bg-(--theme-input-bg) text-(--theme-modal-text)/55 hover:text-(--theme-modal-text)'
                             ].join(' ')}
                             style={on
                                 ? 'background: color-mix(in srgb, var(--theme-accent-bg) 18%, transparent); border-color: color-mix(in srgb, var(--theme-accent-bg) 45%, transparent);'
@@ -814,12 +814,12 @@
             <div class="flex items-center gap-2">
                 <button
                     onclick={closeCustomModal}
-                    class="rounded-sm px-3 py-1.5 text-xs text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10"
+                    class="rounded-full border border-(--theme-divider-border) bg-(--theme-input-bg) px-4 py-2 text-sm text-(--theme-modal-text)/65 transition-colors hover:text-(--theme-modal-text)"
                     >取消</button
                 >
                 <button
                     onclick={() => confirmCustom(getSkillPickerCharacter())}
-                    class="rounded-sm px-4 py-1.5 text-xs transition-all hover:brightness-125"
+                    class="rounded-full border border-(--theme-accent-bg) px-5 py-2 text-sm font-medium transition-all hover:brightness-110"
                     style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);">确认</button
                 >
             </div>

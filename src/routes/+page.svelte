@@ -43,6 +43,7 @@
     import type { BuffConfigState, CalcTableState } from '$lib/types/project'
     import type { ConfigState } from '$lib/calc/config.types'
     import { PHASE_LABELS } from '$lib/consts/game-terms'
+    import { getRecommendedWeapons } from '$lib/api/data-cache'
     import { addToast, removeToast } from '$lib/data/toast.svelte'
     import { preloadCharElements } from '$lib/data/char-elements.svelte'
     import { loadCustomHits } from '$lib/project/timeline.store.svelte'
@@ -51,6 +52,7 @@
     import { setWsHost } from '$lib/ws-remote/ws-remote.svelte'
     import { registerHashAction, runHashActions } from '$lib/utils/hash-actions.svelte'
     import { getSimplifyToolbar } from '$lib/data/toolbar-prefs.svelte'
+    import { getSpreadChromeHidden } from '$lib/data/calc-view.svelte'
     import {
         getConfirmDeletes,
         getLockWatermark,
@@ -85,7 +87,8 @@
     import Toolbar from '$lib/components/page/home/toolbar.svelte'
     import WorkshopFrameModal from '$lib/components/page/home/workshop/workshop-frame-modal.svelte'
     import { CLONE_SELECTION_DEFAULTS, SIDEBAR_MAX_EXPANDED, SIDEBAR_SHORT_EXPANDED } from './consts'
-    import { doorIn, doorOut } from '$lib/utils/motion'
+    import { doorIn, doorOut, MOTION_MS, motionDuration } from '$lib/utils/motion'
+    import { fly, fade } from 'svelte/transition'
     import {
         bootstrapRouteStores,
         reloadActiveProjectStores,
@@ -238,6 +241,8 @@
     }
 
     const expandSidebar = () => {
+        sidebarLookupOpen = false
+        sidebarAiOpen = false
         sidebarWidth = SIDEBAR_SHORT_EXPANDED
     }
 
@@ -273,6 +278,8 @@
 
     let activePhase = $state<PhaseKey>('team')
     let viewKey = $derived(showResult ? 'result' : activePhase)
+    /** @desc 拉表页可用顶部按钮临时隐藏顶部/底部工具栏；其它阶段始终显示 */
+    const spreadChromeVisible = $derived(!(activePhase === 'calculation' && !showResult && getSpreadChromeHidden()))
 
     // 注册本地弹窗状态供 AI 查看/开关（同步 onMount，卸载时注销）
     onMount(() => {
@@ -370,9 +377,9 @@
         }
     })
 
-    const emptySlot = (character: string): CharSlot => ({
+    const emptySlot = (character: string, weapon: string | null = null): CharSlot => ({
         character,
-        weapon: null,
+        weapon,
         triggerSets: [],
         echoes: [
             { name: null, cost: 0 },
@@ -386,7 +393,14 @@
     async function handleCreate(name: string, characters: [string, string, string]) {
         if (!name.trim() || characters.some((character) => !character)) return
         await createProject(name.trim())
-        await updateTeam(characters.map((character) => emptySlot(character)) as [CharSlot, CharSlot, CharSlot])
+        // 推荐武器失败不阻断创建：每个角色独立取首个推荐，失败或无推荐则留空。
+        const recommended = await Promise.allSettled(characters.map((character) => getRecommendedWeapons(character)))
+        const team = characters.map((character, index) => {
+            const result = recommended[index]
+            const weapon = result?.status === 'fulfilled' ? result.value[0] || null : null
+            return emptySlot(character, weapon)
+        }) as [CharSlot, CharSlot, CharSlot]
+        await updateTeam(team)
         markProjectOpened(getActiveId())
         showNewModal = false
         newName = ''
@@ -773,6 +787,10 @@
             <WelcomeScreen
                 {projects}
                 onselect={handleSelectProject}
+                onWorkshopFrame={() => {
+                    workshopFramePath = ''
+                    showWorkshopFrame = true
+                }}
                 onCodex={() => (showCodex = true)}
                 onSubstatLibrary={() => openSubstatLibrary(null, 'home')}
                 onsettings={() => (showSettings = true)}
@@ -784,19 +802,23 @@
                 onworkshop={() => (showWorkshop = true)}
             />
         {:else if activeProject}
-            <PhaseTabs
-                project={activeProject}
-                active={activePhase}
-                {showResult}
-                onchange={(k) => {
-                    activePhase = k
-                    showResult = false
-                }}
-                resultEnabled={teamPhaseLocked}
-                onresult={() => (showResult = true)}
-                onunlock={handleUnlockTab}
-                onlock={handleLockTab}
-            />
+            {#if spreadChromeVisible}
+                <div class="shrink-0" transition:fly={{ y: -16, duration: motionDuration(MOTION_MS.base) }}>
+                    <PhaseTabs
+                        project={activeProject}
+                        active={activePhase}
+                        {showResult}
+                        onchange={(k) => {
+                            activePhase = k
+                            showResult = false
+                        }}
+                        resultEnabled={teamPhaseLocked}
+                        onresult={() => (showResult = true)}
+                        onunlock={handleUnlockTab}
+                        onlock={handleLockTab}
+                    />
+                </div>
+            {/if}
 
             <div class="flex-1 overflow-hidden relative">
                 {#if phaseLoading}
@@ -898,17 +920,21 @@
                 {/if}
             </div>
 
-            <Toolbar
-                {simplifyToolbar}
-                {activePhase}
-                {showResult}
-                {phaseLocked}
-                {canLock}
-                team={activeProject.team}
-                onCharDetail={() => (showCharDetail = true)}
-                onrefresh={handleRefreshResult}
-                onLockToggle={() => (phaseLocked ? handleUnlockPhase() : handleLockPhase())}
-            />
+            {#if spreadChromeVisible}
+                <div class="shrink-0" transition:fade={{ duration: motionDuration(MOTION_MS.fast) }}>
+                    <Toolbar
+                        {simplifyToolbar}
+                        {activePhase}
+                        {showResult}
+                        {phaseLocked}
+                        {canLock}
+                        team={activeProject.team}
+                        onCharDetail={() => (showCharDetail = true)}
+                        onrefresh={handleRefreshResult}
+                        onLockToggle={() => (phaseLocked ? handleUnlockPhase() : handleLockPhase())}
+                    />
+                </div>
+            {/if}
         {/if}
     </div>
 </div>

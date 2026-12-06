@@ -5,8 +5,6 @@
      * - home（标题「词条集」）：从主页打开（此时没有工程）→ 全角色管理视图，标准14词条可修改/可从工坊同步（不可删除），自定义方案可增删改。
      */
     import Icon from '@iconify/svelte'
-    import { fade } from 'svelte/transition'
-    import { MOTION_MS, slideParams } from '$lib/utils/motion'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
     import Button from '$lib/components/ui/button.svelte'
@@ -36,7 +34,7 @@
     import { buildBlankSlots, cloneSlots, samePlanSlots, STANDARD_PLAN_NAME } from '$lib/substat/standard'
     import { getConfig, setEchoSlots } from '$lib/project/config.store.svelte'
     import { getActiveProject, updateConfig } from '$lib/data/project.svelte'
-    import { getCharacterIcons, getCharacterList, getElementIcons } from '$lib/api/data-cache'
+    import { getCharacterIcons, getCharacterList, getElementIcons, getCharacterPortraits } from '$lib/api/data-cache'
     import type { Character } from '$lib/api/types'
     import type { EchoSlotConfig } from '$lib/calc/config.types'
     import { addToast } from '$lib/data/toast.svelte'
@@ -97,6 +95,7 @@
 
     let characters = $state<Character[]>([])
     let icons = $state<Record<string, string>>({})
+    let portraits = $state<Record<string, string>>({})
     let elementIcons = $state<Record<string, string>>({})
     let dataLoaded = false
 
@@ -113,12 +112,15 @@
     $effect(() => {
         if (dataLoaded) return
         dataLoaded = true
-        Promise.allSettled([getCharacterList(), getCharacterIcons(), getElementIcons()]).then((results) => {
-            const [list, iconMap, elementMap] = results
-            if (list.status === 'fulfilled') characters = list.value
-            if (iconMap.status === 'fulfilled') icons = iconMap.value
-            if (elementMap.status === 'fulfilled') elementIcons = elementMap.value
-        })
+        Promise.allSettled([getCharacterList(), getCharacterIcons(), getElementIcons(), getCharacterPortraits()]).then(
+            (results) => {
+                const [list, iconMap, elementMap, portraitMap] = results
+                if (list.status === 'fulfilled') characters = list.value
+                if (iconMap.status === 'fulfilled') icons = iconMap.value
+                if (elementMap.status === 'fulfilled') elementIcons = elementMap.value
+                if (portraitMap.status === 'fulfilled') portraits = portraitMap.value
+            }
+        )
     })
 
     /** @desc 打开时：懒加载本地库，并把初始角色（词条页传入）设为管理视图选中项 */
@@ -127,8 +129,7 @@
         if (open && !prevOpen) {
             void loadSubstatLibrary()
             const initial = getSubstatLibraryCharacter()
-            const names = characters.map((c) => c.name)
-            selected = initial ?? project?.team.find((s) => s.character)?.character ?? names[0] ?? ''
+            selected = initial ?? ''
             expandOverride = {}
         }
         prevOpen = open
@@ -185,28 +186,27 @@
         return rows
     }
 
-    /** @desc 主页管理视图角色分组：按属性分类（属性图标 + 属性名当小标题），组内漂泊者最先、再按星级与名字 */
-    const homeGroups = $derived.by(() => {
+    /** @desc 一级角色卡：工程版只列编队三角色，词条集版列全部角色；有立绘用立绘 */
+    let characterCards = $derived.by(() => {
         const byName = new Map(characters.map((c) => [c.name, c]))
-        const all = characters.map((c) => c.name)
-        if (selected && !all.includes(selected)) all.push(selected)
         const q = query.trim().toLowerCase()
-        const items = all
+        const names = isProjectMode ? teamChars : characters.map((c) => c.name)
+        const items = names
             .filter((name) => (q ? name.toLowerCase().includes(q) : true))
-            .map((name) => ({ name, star: byName.get(name)?.star, element: byName.get(name)?.element ?? '' }))
-        return groupInOrder(items, (item) => item.element, ELEMENT_ORDER).map((group) => ({
-            key: group.key,
-            items: [...group.items].sort(compareRoverStarName)
-        }))
+            .map((name) => ({
+                name,
+                star: byName.get(name)?.star,
+                element: byName.get(name)?.element ?? ''
+            }))
+        return groupInOrder(items, (item) => item.element, ELEMENT_ORDER).flatMap((group) =>
+            [...group.items].sort(compareRoverStarName)
+        )
     })
 
-    const homeCount = $derived(homeGroups.reduce((n, g) => n + g.items.length, 0))
+    let selectedCharacter = $derived(characterCards.find((item) => item.name === selected) ?? null)
+    const portraitOf = (character: string): string | undefined => portraits[character] ?? icons[character]
 
     const teamIndexOf = (character: string) => project?.team.findIndex((s) => s.character === character) ?? -1
-    const slotLabelOf = (character: string) => {
-        const idx = teamIndexOf(character)
-        return idx >= 0 ? `队伍 ${idx + 1} 号位` : '不在当前编队中'
-    }
 
     /** @desc 当前工程里该角色已配置的词条（用于判断某方案是否「已是当前方案」） */
     const currentSlotsFor = (character: string): EchoSlotConfig[] => {
@@ -218,7 +218,7 @@
         samePlanSlots(currentSlotsFor(character), slots)
 
     /** @desc 展开状态：标准14词条默认展开，自定义默认收起；逐卡片记忆，互不影响 */
-    const isExpanded = (row: PlanRow) => expandOverride[row.key] ?? row.standard
+    const isExpanded = (row: PlanRow) => expandOverride[row.key] ?? false
 
     const toggleExpand = (row: PlanRow) => {
         expandOverride = { ...expandOverride, [row.key]: !isExpanded(row) }
@@ -391,159 +391,56 @@
     }
 </script>
 
-{#snippet standardActions(character: string)}
-    {#if isCurrentPlan(character, standardSlotsFor(character) ?? [])}
-        <Button
-            variant="text"
-            size="none"
-            bare
-            keepDisabled
-            disabled
-            backgroundImage="transparent"
-            class="border border-(--theme-divider-border) px-2.5 py-1 text-xs whitespace-nowrap text-(--theme-modal-text)/40 transition-colors disabled:opacity-100"
-            title="当前工程该角色的词条已与这套方案一致">已是当前方案</Button
-        >
-    {:else}
-        <button
-            onclick={() => applyPlan(character, standardSlotsFor(character) ?? [], STANDARD_PLAN_NAME)}
-            disabled={teamIndexOf(character) < 0}
-            class="rounded-sm border px-2.5 py-1 text-xs transition-colors disabled:opacity-40"
-            style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);">一键套用</button
-        >
-    {/if}
-{/snippet}
-
-{#snippet customActions(character: string, plan: SubstatPlan)}
-    {#if isCurrentPlan(character, plan.slots)}
-        <Button
-            variant="text"
-            size="none"
-            bare
-            keepDisabled
-            disabled
-            backgroundImage="transparent"
-            class="border border-(--theme-divider-border) px-2.5 py-1 text-xs whitespace-nowrap text-(--theme-modal-text)/40 transition-colors disabled:opacity-100"
-            title="当前工程该角色的词条已与这套方案一致">已是当前方案</Button
-        >
-    {:else}
-        <button
-            onclick={() => applyPlan(character, plan.slots, plan.name)}
-            disabled={teamIndexOf(character) < 0}
-            class="rounded-sm border px-2.5 py-1 text-xs transition-colors disabled:opacity-40"
-            style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);">套用</button
-        >
-    {/if}
-{/snippet}
-
 <Modal
     {open}
     onclose={closeSubstatLibrary}
     backdropClose
     noScroll
-    class="{isProjectMode ? 'w-[84rem] max-w-[97vw]' : 'w-[60rem] max-w-[94vw]'} h-[80vh] {className}"
+    class="h-[84vh] w-[min(96vw,94rem)] {className}"
     style={mergedStyle}
 >
     {#snippet title()}
         <span class="flex items-center gap-2">
             <Icon icon="mdi:clipboard-text-outline" class="size-4" style="color: var(--theme-accent-text);" />
             <span class="font-black tracking-tight">{isProjectMode ? '快速词条方案' : '词条集'}</span>
-            {#if isProjectMode}
-                <span class="text-xs font-normal tracking-[0.22em] text-(--theme-modal-text)/40">当前编队</span>
-            {/if}
+            <span
+                class="rounded-(--radius-xs) px-2 py-0.5 text-sm tabular-nums"
+                style="background: var(--theme-input-bg); color: var(--theme-muted-text);"
+                >{selected ? planRowsFor(selected).length : characterCards.length}</span
+            >
         </span>
     {/snippet}
 
-    {#if isProjectMode}
-        <!-- ── 工程版：编队三角色各一栏，栏内列出该角色全部方案 ── -->
-        <div class="grid h-full min-h-0 grid-cols-3 gap-4">
-            {#each project!.team as slot, ci (ci)}
-                {@const character = slot.character}
-                <div
-                    data-sf="widget"
-                    data-sf-flat
-                    class="flex min-h-0 flex-col gap-3 rounded-sm border p-3.5"
-                    style="border-color: var(--theme-divider-border); --sf-base: var(--theme-input-bg);"
-                >
-                    <!-- 栏头：角色 + 位次 -->
-                    <div class="flex shrink-0 items-center gap-2.5">
-                        {#if character && icons[character]}
-                            <img src={icons[character]} alt="" class="size-10 shrink-0 rounded-full object-cover" />
-                        {:else}
-                            <span
-                                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/40"
-                                >{character?.slice(0, 1) ?? ci + 1}</span
-                            >
-                        {/if}
-                        <div class="min-w-0 flex-1">
-                            <div class="truncate text-sm font-black tracking-tight text-(--theme-modal-text)">
-                                {character ?? `空位 ${ci + 1}`}
-                            </div>
-                            <div class="text-xs text-(--theme-modal-text)/40">{slotLabelOf(character ?? '')}</div>
-                        </div>
-                    </div>
-
-                    {#if !character}
-                        <EmptyState size="sm">该位次没有角色</EmptyState>
-                    {:else}
-                        <!-- 方案列表：标准14词条在最前，其余为自定义 -->
-                        <div class="theme-scrollbar -mr-1.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1.5">
-                            {#each planRowsFor(character) as row, rowIndex (row.key)}
-                                <div in:fade={slideParams(MOTION_MS.fast)} out:fade={slideParams(MOTION_MS.fast)}>
-                                    <SubstatPlanCard
-                                        index={rowIndex}
-                                        name={row.name}
-                                        slots={row.slots}
-                                        standard={row.standard}
-                                        origin={row.origin}
-                                        expanded={isExpanded(row)}
-                                        onexpand={() => toggleExpand(row)}
-                                    >
-                                        {#snippet actions()}
-                                            {#if row.standard}
-                                                {@render standardActions(character)}
-                                            {:else if row.plan}
-                                                {@render customActions(character, row.plan)}
-                                            {/if}
-                                        {/snippet}
-                                    </SubstatPlanCard>
-                                </div>
-                            {/each}
-                            {#if planRowsFor(character).length === 0}
-                                <EmptyState size="sm">正在加载角色数据…</EmptyState>
-                            {/if}
-                        </div>
-                    {/if}
+    {#if !selected}
+        <!-- 一级：选角色 -->
+        <div class="flex h-full min-h-0 flex-col gap-3">
+            <div class="bento-flat flex flex-wrap items-center gap-2 p-2">
+                <div class="glass flex min-w-56 flex-1 items-center gap-2 rounded-(--radius-sm) px-3 py-1.5">
+                    <Icon icon="mdi:magnify" class="size-4 shrink-0" style="color: var(--theme-muted-text);" />
+                    <input
+                        bind:value={query}
+                        placeholder="搜索角色…"
+                        class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-(--theme-modal-text)/35"
+                        style="color: var(--theme-modal-text);"
+                        aria-label="搜索角色"
+                    />
                 </div>
-            {/each}
-        </div>
-    {:else}
-        <!-- ── 主页版：全角色管理（查看/维护方案，不套用；编辑在独立弹窗里） ── -->
-        <div class="flex h-full min-h-0 flex-col">
-            <div
-                class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b pb-2.5"
-                style="border-color: var(--theme-divider-border);"
-            >
-                <p class="text-xs leading-relaxed text-(--theme-modal-text)/40">
-                    标准 14 词条由工坊维护、工具箱只读；自定义声骸方案可增删改。进入工程后可一键套用到编队角色
-                </p>
-                <div class="flex items-center gap-2">
+                {#if !isProjectMode}
                     <button
                         onclick={syncFromKuro}
                         disabled={kuroSyncing}
-                        data-sf="widget"
-                        data-sf-flat
-                        class="inline-flex items-center gap-1 rounded-sm border px-3 py-1.5 text-xs font-medium text-(--theme-accent-text) transition-colors hover:border-(--theme-accent-bg) disabled:opacity-40"
-                        style="border-color: var(--theme-divider-border); --sf-base: var(--theme-input-bg);"
-                        title="登录库街区后，把账号下鸣潮角色当前装配的声骸同步成自定义方案（实验性）"
+                        class="glass flex h-9 items-center gap-1.5 rounded-(--radius-sm) px-3 text-sm font-medium"
+                        style="color: var(--theme-accent-text);"
+                        title="登录库街区后，把账号下角色当前装配的声骸同步成自定义方案"
                     >
                         <Icon
                             icon={kuroSyncing ? 'mdi:loading' : 'mdi:account-sync-outline'}
-                            class={kuroSyncing ? 'size-3.5 animate-spin' : 'size-3.5'}
+                            class={kuroSyncing ? 'size-4 animate-spin' : 'size-4'}
                         />
-                        从库街区同步
+                        库街区同步
                     </button>
                     <Button
-                        variant="text"
+                        variant="icon-text"
                         size="none"
                         bare
                         keepDisabled
@@ -551,217 +448,234 @@
                         disabled={syncing}
                         backgroundImage="var(--theme-accent-bg)"
                         textColor="var(--theme-accent-text-on-bg)"
-                        class="gap-1 px-3 py-1.5 text-xs font-medium transition-all hover:brightness-125"
-                        title="拉取工坊已入库的标准14词条（未入库的角色在打开时按需生成）"
+                        class="h-9 gap-1 px-3 text-sm font-medium transition-all hover:brightness-125"
+                        title="拉取工坊已入库的标准14词条"
                     >
                         <Icon
                             icon={syncing ? 'mdi:loading' : 'mdi:download'}
-                            class={syncing ? 'size-3.5 animate-spin' : 'size-3.5'}
+                            class={syncing ? 'size-4 animate-spin' : 'size-4'}
                         />
-                        从工坊同步
+                        工坊同步
                     </Button>
-                </div>
+                {/if}
             </div>
 
-            <div class="flex min-h-0 flex-1 gap-4">
-                <div class="flex w-72 shrink-0 flex-col gap-2">
-                    <div
-                        class="flex shrink-0 items-center gap-2 rounded-sm border border-(--theme-divider-border) bg-(--theme-input-bg) px-3 py-2"
-                    >
-                        <Icon icon="mdi:magnify" class="size-4 shrink-0 text-(--theme-modal-text)/40" />
-                        <input
-                            bind:value={query}
-                            placeholder="搜索角色…"
-                            class="min-w-0 flex-1 bg-transparent text-sm outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/35"
-                        />
-                    </div>
-                    <div class="theme-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
-                        {#each homeGroups as group (group.key || 'other')}
-                            <div class="space-y-1">
-                                <div class="flex items-center gap-1.5">
-                                    {#if elementIcons[group.key]}
-                                        <img
-                                            src={elementIcons[group.key]}
-                                            alt=""
-                                            class="size-4 shrink-0 object-contain"
+            <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
+                {#if characterCards.length === 0}
+                    <EmptyState size="md">没有匹配的角色</EmptyState>
+                {:else}
+                    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                        {#each characterCards as card, index (card.name)}
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    selected = card.name
+                                    query = ''
+                                }}
+                                class="bento group relative h-48 overflow-hidden p-0 text-left"
+                                style="--i: {index}"
+                                title={card.name}
+                                aria-label={card.name}
+                            >
+                                {#if portraitOf(card.name)}
+                                    <img
+                                        src={portraitOf(card.name)}
+                                        alt=""
+                                        class="absolute inset-0 size-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                                    />
+                                {:else}
+                                    <span class="absolute inset-0 flex items-center justify-center">
+                                        <Icon
+                                            icon="mdi:account-outline"
+                                            class="size-16"
+                                            style="color: var(--theme-muted-text);"
                                         />
+                                    </span>
+                                {/if}
+                                <span
+                                    class="absolute inset-0"
+                                    style="background: linear-gradient(to top, var(--theme-card-bg) 4%, color-mix(in srgb, var(--theme-card-bg) 55%, transparent) 34%, transparent 68%);"
+                                ></span>
+                                <span class="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                                    {#if elementIcons[card.element]}
+                                        <img src={elementIcons[card.element]} alt="" class="size-5 object-contain" />
                                     {/if}
-                                    <span class="text-xs font-black text-(--theme-modal-text)/60">{group.key}</span>
-                                    <span class="text-xs text-(--theme-modal-text)/30">{group.items.length}</span>
-                                    <span
-                                        class="h-px flex-1"
-                                        style="background: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
-                                    ></span>
-                                </div>
-                                <!-- @desc 条目行的 in:/out:fade 挂在**普通 div 包裹层**上：
-                                      layout.css 的 `:where(button:not(:disabled))` 并集把 opacity 列进 transition-property
-                                      !important，与 fade 逐帧写的 inline opacity 抢同一属性，故 fade 挂不到 button 上
-                                      （会多拖一条 ~100ms 平滑尾巴）。
-                                      也不能挂在 `<div class="contents">` 上：`display: contents` 不产生盒子 →
-                                      ① opacity 没有视觉对象（写了也看不见）② space-y-1 的 4px 行距被**丢弃**（行距 54px 变 50px）。
-                                      当前写法三条同时成立（实测见 .tmp/reports/T28.md §A）：
-                                        ① 包裹层是**普通** `<div data-press="none">`：非 button 且带 data-press="none"
-                                           → 加入规则两分支都不命中 → transition-property 仍是默认 all / 0s；
-                                           容器级退出规则 `:where([data-press='none']) :where(button…)` 照旧管住按钮的按压 transform；
-                                        ② 它产生盒子 → opacity 真的可见，且 space-y-1 的边距落在**它**身上（行距与无包裹层时逐项相等）；
-                                        ③ fade 跟着它走 → 逐帧写的 inline opacity 不会被 CSS 再平滑一次。 -->
-                                {#each group.items as item (item.name)}
-                                    <div
-                                        data-press="none"
-                                        in:fade={slideParams(MOTION_MS.fast)}
-                                        out:fade={slideParams(MOTION_MS.fast)}
+                                    {#if hasStoredStandard(card.name)}
+                                        <span
+                                            class="glass rounded-(--radius-xs) px-1.5 py-0.5 text-sm"
+                                            style="color: var(--theme-accent-text);">14</span
+                                        >
+                                    {/if}
+                                </span>
+                                <span class="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3">
+                                    <span class="break-words text-base font-black leading-tight tracking-tight"
+                                        >{card.name}</span
                                     >
-                                        <button
-                                            onclick={() => {
-                                                selected = item.name
-                                                editing = null
-                                            }}
-                                            data-sf="widget"
-                                            data-sf-flat
-                                            class={[
-                                                'flex w-full items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-xs transition-colors',
-                                                selected === item.name
-                                                    ? 'border-(--theme-accent-bg)'
-                                                    : 'border-(--theme-divider-border) hover:bg-(--theme-modal-text)/5'
-                                            ].join(' ')}
-                                            style="--sf-base: var(--theme-input-bg);{selected === item.name
-                                                ? ' background: color-mix(in srgb, var(--theme-accent-bg) 18%, var(--sf-mix, transparent));'
-                                                : ''}"
-                                        >
-                                            {#if icons[item.name]}
-                                                <img
-                                                    src={icons[item.name]}
-                                                    alt=""
-                                                    class="size-8 shrink-0 rounded-full object-cover"
-                                                />
-                                            {:else}
-                                                <span
-                                                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/40"
-                                                    >{item.name.slice(0, 1)}</span
-                                                >
-                                            {/if}
-                                            <span class="min-w-0 flex-1 truncate text-(--theme-modal-text)"
-                                                >{item.name}</span
-                                            >
-                                            <!-- @desc 标准14词条来源角标：工坊生成 / 工坊14词 -->
-                                            <span
-                                                class="shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-(--theme-modal-text)/40"
-                                                style="background: color-mix(in srgb, var(--theme-modal-text) 8%, transparent);"
-                                                title="该角色标准14词条的来源">{standardOriginTagFor(item.name)}</span
-                                            >
-                                        </button>
-                                    </div>
-                                {/each}
-                            </div>
+                                    <span class="flex items-center gap-1.5 text-sm text-(--theme-modal-text)/55">
+                                        <Icon icon="mdi:clipboard-text-outline" class="size-3.5" />
+                                        <span class="tabular-nums">{planRowsFor(card.name).length}</span>
+                                    </span>
+                                </span>
+                            </button>
                         {/each}
-                        {#if homeCount === 0}
-                            <EmptyState size="md">没有匹配的角色</EmptyState>
-                        {/if}
                     </div>
-                </div>
+                {/if}
+            </div>
+        </div>
+    {:else}
+        <!-- 二级：该角色的词条方案（多行紧凑网格） -->
+        <div class="flex h-full min-h-0 flex-col gap-3">
+            <div class="bento-flat flex flex-wrap items-center gap-2 p-2">
+                <button
+                    type="button"
+                    onclick={() => (selected = '')}
+                    class="glass flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm)"
+                    style="color: var(--theme-card-text);"
+                    title="返回角色"
+                    aria-label="返回角色"
+                >
+                    <Icon icon="mdi:arrow-left" class="size-4" />
+                </button>
+                {#if portraitOf(selected)}
+                    <img
+                        src={portraitOf(selected)}
+                        alt=""
+                        class="size-10 shrink-0 rounded-(--radius-sm) object-cover object-top"
+                    />
+                {/if}
+                <span class="one-line text-base font-black tracking-tight">{selected}</span>
+                {#if selectedCharacter?.element && elementIcons[selectedCharacter.element]}
+                    <img src={elementIcons[selectedCharacter.element]} alt="" class="size-5 object-contain" />
+                {/if}
+                <span class="flex-1"></span>
+                {#if !isProjectMode}
+                    <button
+                        onclick={() => startNewPlan(selected, true)}
+                        class="glass flex h-8 items-center gap-1 rounded-(--radius-sm) px-2.5 text-sm"
+                        style="color: var(--theme-accent-text);"
+                        title="以该角色的标准14词条为起点新建方案"
+                    >
+                        <Icon icon="mdi:star-four-points-outline" class="size-4" />
+                        从14词条
+                    </button>
+                    <button
+                        onclick={() => startNewPlan(selected, false)}
+                        class="glass flex h-8 items-center gap-1 rounded-(--radius-sm) px-2.5 text-sm"
+                        style="color: var(--theme-card-text);"
+                        title="从空白骨架新建方案"
+                    >
+                        <Icon icon="mdi:plus" class="size-4" />
+                        空白
+                    </button>
+                {/if}
+            </div>
 
-                <div class="theme-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
-                    {#if !selected}
-                        <div
-                            class="flex h-full flex-col items-center justify-center gap-2 text-xs text-(--theme-modal-text)/40"
+            <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
+                <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+                    {#each planRowsFor(selected) as row, rowIndex (row.key)}
+                        <SubstatPlanCard
+                            index={rowIndex}
+                            name={row.name}
+                            slots={row.slots}
+                            standard={row.standard}
+                            origin={row.origin}
+                            expanded={isExpanded(row)}
+                            onexpand={() => toggleExpand(row)}
                         >
-                            <Icon icon="mdi:account-search-outline" class="size-9" />
-                            从左侧选择一个角色
-                        </div>
-                    {:else}
-                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            <Icon
-                                icon="mdi:clipboard-text-outline"
-                                class="size-4 shrink-0"
-                                style="color: var(--theme-accent-text);"
-                            />
-                            <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">{selected}</h3>
-                            <span class="flex-1"></span>
-                            <button
-                                onclick={() => startNewPlan(selected, true)}
-                                class="rounded-sm border border-(--theme-accent-bg) px-2.5 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
-                                title="以该角色的标准14词条为起点新建一条自定义方案">从14词条新建</button
-                            >
-                            <button
-                                onclick={() => startNewPlan(selected, false)}
-                                class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
-                                style="border-color: var(--theme-divider-border);"
-                                title="从空白骨架（43311 cost、无主词条与副词条）新建自定义方案">从空白新建</button
-                            >
-                        </div>
-                        {#each planRowsFor(selected) as row, rowIndex (row.key)}
-                            <SubstatPlanCard
-                                index={rowIndex}
-                                name={row.name}
-                                slots={row.slots}
-                                standard={row.standard}
-                                origin={row.origin}
-                                expanded={isExpanded(row)}
-                                onexpand={() => toggleExpand(row)}
-                            >
-                                {#snippet actions()}
-                                    {#if renameId === row.key && row.plan}
-                                        <input
-                                            bind:value={renameText}
-                                            class="h-7 min-w-0 flex-1 rounded-sm border bg-transparent px-2 text-xs outline-none"
-                                            style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
-                                        />
-                                        <button
-                                            onclick={() => commitRename(row.plan!)}
-                                            class="rounded-sm border px-2.5 py-1 text-xs"
-                                            style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);"
-                                            >确定</button
-                                        >
-                                        <button
-                                            onclick={() => (renameId = null)}
-                                            class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/40"
-                                            style="border-color: var(--theme-divider-border);">取消</button
-                                        >
-                                    {:else if row.standard}
-                                        <button
-                                            onclick={async () => {
-                                                await resetStandardPlan(selected)
-                                                await ensureStandardPlan(selected)
-                                                addToast('已重新向工坊请求该角色的标准词条', 'success')
-                                            }}
-                                            class="rounded-sm border border-(--theme-accent-bg) px-2.5 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
-                                            title="重新向工坊请求该角色的标准词条">重新获取</button
-                                        >
+                            {#snippet actions()}
+                                {#if isProjectMode}
+                                    {#if row.standard}
+                                        {#if isCurrentPlan(selected, standardSlotsFor(selected) ?? [])}
+                                            <span class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                                >已是当前方案</span
+                                            >
+                                        {:else}
+                                            <button
+                                                onclick={() =>
+                                                    applyPlan(
+                                                        selected,
+                                                        standardSlotsFor(selected) ?? [],
+                                                        STANDARD_PLAN_NAME
+                                                    )}
+                                                disabled={teamIndexOf(selected) < 0}
+                                                class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm disabled:opacity-40"
+                                                style="color: var(--theme-accent-text);">一键套用</button
+                                            >
+                                        {/if}
                                     {:else if row.plan}
-                                        <button
-                                            onclick={() =>
-                                                startEdit(row.plan!.id, row.plan!.name, false, row.plan!.slots)}
-                                            class="rounded-sm border border-(--theme-accent-bg) px-2.5 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
-                                            >修改</button
-                                        >
-                                        <button
-                                            onclick={() => {
-                                                renameId = row.plan!.id
-                                                renameText = row.plan!.name
-                                            }}
-                                            class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
-                                            style="border-color: var(--theme-divider-border);">重命名</button
-                                        >
-                                        <button
-                                            onclick={() => removePlan(row.plan!)}
-                                            class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/40 transition-colors hover:border-(--theme-danger-border) hover:text-(--theme-danger-text)"
-                                            style="border-color: var(--theme-divider-border);">删除</button
-                                        >
+                                        {#if isCurrentPlan(selected, row.plan.slots)}
+                                            <span class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                                >已是当前方案</span
+                                            >
+                                        {:else}
+                                            <button
+                                                onclick={() => applyPlan(selected, row.plan!.slots, row.plan!.name)}
+                                                disabled={teamIndexOf(selected) < 0}
+                                                class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm disabled:opacity-40"
+                                                style="color: var(--theme-accent-text);">套用</button
+                                            >
+                                        {/if}
                                     {/if}
-                                {/snippet}
-                            </SubstatPlanCard>
-                        {/each}
-                        {#if planRowsFor(selected).length === 0}
-                            <EmptyState size="md">正在加载角色数据…</EmptyState>
-                        {/if}
-                    {/if}
+                                {:else if renameId === row.key && row.plan}
+                                    <input
+                                        bind:value={renameText}
+                                        class="h-8 min-w-0 flex-1 rounded-(--radius-xs) bg-transparent px-2 text-sm outline-none"
+                                        style="color: var(--theme-modal-text); border: 1px solid var(--theme-divider-border);"
+                                    />
+                                    <button
+                                        onclick={() => commitRename(row.plan!)}
+                                        class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                        style="color: var(--theme-accent-text);">确定</button
+                                    >
+                                    <button
+                                        onclick={() => (renameId = null)}
+                                        class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                        style="color: var(--theme-modal-text)/45;">取消</button
+                                    >
+                                {:else if row.standard}
+                                    <button
+                                        onclick={async () => {
+                                            await resetStandardPlan(selected)
+                                            await ensureStandardPlan(selected)
+                                            addToast('已重新向工坊请求该角色的标准词条', 'success')
+                                        }}
+                                        class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                        style="color: var(--theme-accent-text);"
+                                        title="重新向工坊请求该角色的标准词条">重新获取</button
+                                    >
+                                {:else if row.plan}
+                                    <button
+                                        onclick={() => startEdit(row.plan!.id, row.plan!.name, false, row.plan!.slots)}
+                                        class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                        style="color: var(--theme-accent-text);">修改</button
+                                    >
+                                    <button
+                                        onclick={() => {
+                                            renameId = row.plan!.id
+                                            renameText = row.plan!.name
+                                        }}
+                                        class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                        style="color: var(--theme-modal-text)/60;">重命名</button
+                                    >
+                                    <button
+                                        onclick={() => removePlan(row.plan!)}
+                                        class="glass rounded-(--radius-xs) px-2.5 py-1 text-sm"
+                                        style="color: var(--theme-modal-text)/45;">删除</button
+                                    >
+                                {/if}
+                            {/snippet}
+                        </SubstatPlanCard>
+                    {/each}
                 </div>
+                {#if planRowsFor(selected).length === 0}
+                    <EmptyState size="md">正在加载角色数据…</EmptyState>
+                {/if}
             </div>
         </div>
     {/if}
 </Modal>
 
-<!-- 方案编辑弹窗：与列表弹窗同级、DOM 在后，因此叠在列表之上 -->
+<!-- 方案编辑弹窗：三级，复用工程配置页的声骸编辑 UI -->
 <SubstatPlanEditModal
     open={editing !== null}
     character={selected}
@@ -779,6 +693,7 @@
     preview={kuroPreview}
     {characters}
     {icons}
+    {portraits}
     {elementIcons}
     fromCache={kuroPreviewFromCache}
     fetchedAt={kuroPreviewFetchedAt}

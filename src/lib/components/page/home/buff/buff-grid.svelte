@@ -247,10 +247,7 @@
             </div>
 
             <div class={layout === 'list' ? 'min-w-0 pt-2' : 'mt-auto min-w-0 pt-3'}>
-                <div
-                    class="line-clamp-2 break-words text-sm font-black leading-tight"
-                    style="color: var(--theme-card-text);"
-                >
+                <div class="break-words text-sm font-black leading-snug" style="color: var(--theme-card-text);">
                     {item.name}
                 </div>
                 <div class="mt-1.5 flex min-w-0 items-center gap-1.5">

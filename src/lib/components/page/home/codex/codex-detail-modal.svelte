@@ -173,7 +173,7 @@
                             </div>
                         {/if}
                         <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                            {#each [['生命', char.lv90BaseStats.hp], ['攻击', char.lv90BaseStats.atk], ['防御', char.lv90BaseStats.def], ['谐度破坏', char.lv90BaseStats.tuneBreakBoost]] as [label, value] (label)}
+                            {#each [['生命', char.lv90BaseStats.hp], ['攻击', char.lv90BaseStats.atk], ['防御', char.lv90BaseStats.def], ['谐度增幅', char.lv90BaseStats.tuneBreakBoost]] as [label, value] (label)}
                                 <div
                                     class="bento-flat rounded-xl px-3 py-2.5"
                                     style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"

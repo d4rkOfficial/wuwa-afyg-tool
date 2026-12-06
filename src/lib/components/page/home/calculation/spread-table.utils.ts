@@ -43,9 +43,9 @@ export const layeredKeyOf = (name: string): string | null => {
  * 否则「算出来刚好 3 行、实际溢到第 4 行」——实测就踩到过：文件夹横条带 `tracking-[0.1em]`
  * （10px 字号下每字多占 1px），漏算后长文案正好多折一行。故字距作为参数单独计入。
  */
-export const HEAD_COL_MIN_PX = 108
+export const HEAD_COL_MIN_PX = 150
 /** @desc 上限：再长就由 `line-clamp` 收尾（完整文本仍在 `title` 里），避免单个病态长名把整表拉爆 */
-export const HEAD_COL_MAX_PX = 420
+export const HEAD_COL_MAX_PX = 520
 /** @desc 表头单元格左右内边距合计（`px-1.5` × 2） */
 export const HEAD_CELL_PAD_PX = 12
 /**
@@ -53,13 +53,13 @@ export const HEAD_CELL_PAD_PX = 12
  * 纯「字宽 ÷ 行数」算出来的宽度会比「3 行真实放得下」的最小宽度**少 1~2px** ——
  * 因为断行不能在「，」。】」前断开，实际每行比按字数均分的更短。留 10px 兜住这个损失。
  */
-export const HEAD_WIDTH_SLACK_PX = 10
+export const HEAD_WIDTH_SLACK_PX = 18
 /** @desc 文件夹横条最多几行 */
 export const HEAD_BAND_LINES = 3
 /** @desc 列名行最多几行 */
-export const HEAD_NAME_LINES = 2
-/** @desc 文件夹横条的 `tracking-[0.1em]` 在 10px 字号下的额外字宽 */
-export const HEAD_BAND_TRACKING_PX = 1
+export const HEAD_NAME_LINES = 3
+/** @desc 文件夹横条的 `tracking-[0.1em]` 在 14px 字号下的额外字宽 */
+export const HEAD_BAND_TRACKING_PX = 1.4
 /** @desc 列名行「影响源」图标（与 Buff 名同行、排在名字左侧）占的宽度：图标 12px + 间距 2px */
 export const HEAD_PANE_ICON_PX = 14
 
@@ -68,7 +68,7 @@ const CJK_RE = /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/
 /** @desc 文本估算宽度（px）：CJK 10、其它 5.5（对齐 `text-xs`），另加 `trackingPx` 字距 */
 export const headTextWidthPx = (text: string, trackingPx = 0): number => {
     let width = 0
-    for (const ch of text) width += (CJK_RE.test(ch) ? 10 : 5.5) + trackingPx
+    for (const ch of text) width += (CJK_RE.test(ch) ? 14 : 7.5) + trackingPx
     return width
 }
 

@@ -18,9 +18,10 @@
     let online = $state(true)
     let icons = $state<Record<string, string>>({})
     let share = $derived(getShareState())
-    let latest = $derived(share.projects.slice(0, 9))
-    let visible = $derived(latest.slice(page * 3, page * 3 + 3))
-    let pageCount = $derived(Math.ceil(latest.length / 3))
+    let latest = $derived(share.projects.slice(0, 8))
+    const perPage = 2
+    let visible = $derived(latest.slice(page * perPage, page * perPage + perPage))
+    let pageCount = $derived(Math.max(1, Math.ceil(latest.length / perPage)))
 
     onMount(() => {
         online = navigator.onLine
@@ -35,7 +36,7 @@
     })
 
     $effect(() => {
-        if (!browser || !online || latest.length < 9) return
+        if (!browser || !online || latest.length < 8) return
         const timer = setInterval(() => (page = (page + 1) % pageCount), 5200)
         return () => clearInterval(timer)
     })
@@ -58,17 +59,17 @@
             <div class="flex h-full items-center justify-center text-(--theme-card-text)/30">
                 <Icon icon="mdi:wifi-off" class="size-20" />
             </div>
-        {:else if latest.length < 9}
+        {:else if latest.length < 8}
             <div class="flex h-full items-center justify-center text-(--theme-card-text)/20">
                 <Icon icon="mdi:storefront-outline" class="size-20" />
             </div>
         {:else}
-            <div class="flex h-full flex-col justify-center gap-3">
+            <div class="flex h-full min-h-0 flex-col gap-2.5">
                 {#each visible as project, i (project.id)}
                     <button
                         type="button"
                         onclick={onopen}
-                        class="bento-flat flex animate-pop-in items-center gap-3 p-3 text-left"
+                        class="bento-flat flex min-h-0 flex-1 animate-pop-in items-center gap-3 overflow-hidden p-3 text-left"
                         style="--i: {i}"
                     >
                         <span class="flex shrink-0 items-center -space-x-3">
@@ -77,12 +78,12 @@
                                     src={avatar(name)}
                                     alt={name}
                                     use:fallbackIcon={'/icons/placeholder-character.svg'}
-                                    class="size-10 rounded-full border-2 border-(--theme-card-bg) object-cover"
+                                    class="size-10 rounded-full border-2 border-(--theme-card-bg) object-cover object-top"
                                 />
                             {/each}
                         </span>
-                        <span class="min-w-0 flex-1">
-                            <span class="one-line block text-sm font-semibold text-(--theme-card-text)"
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span class="break-words text-sm font-semibold leading-snug text-(--theme-card-text)"
                                 >{project.title}</span
                             >
                             <span class="one-line block text-xs text-(--theme-card-text)/45">{project.authorName}</span>
