@@ -6,6 +6,7 @@
     import { getCharacterInfo, getWeaponInfo, getCharacterIcons, getWeaponIcons } from '$lib/api/data-cache'
     import { ensureEchoSkillText, getEchoSkillText } from '$lib/data/char-info.svelte'
     import { getCharElementMap } from '$lib/project/timeline.store.svelte'
+    import { loadSubstatLibrary, ensureStandardPlan } from '$lib/data/substat-library.svelte'
     import { getActiveProject, updateResultAnalysis, updateComparisonPoints } from '$lib/data/project.svelte'
     import { getMultiEntryExpand } from '$lib/data/interaction-prefs.svelte'
     import { nextExpandedIds } from '$lib/utils/expand-state'
@@ -185,6 +186,8 @@
             // 声骸技能文案（伤害类型规则2）：先补齐再计算，避免首次结果缺「视为/为 XX 伤害」推导
             const echoNames = team.map((s) => s.echoes?.[0]?.name).filter((n): n is string => !!n)
             await Promise.all(echoNames.map((n) => ensureEchoSkillText(n)))
+            await loadSubstatLibrary()
+            await Promise.all(team.map((s) => (s.character ? ensureStandardPlan(s.character) : null)))
         } catch {
             /* ignore */
         }
@@ -634,6 +637,10 @@
                     eligibility={comparisonEligibility}
                     recompute={recomputeComparison}
                     initialPoints={comparisonPoints}
+                    onupdate={(points) => {
+                        comparisonPoints = points
+                        void updateComparisonPoints(points)
+                    }}
                     onback={(points) => {
                         comparisonPoints = points
                         void updateComparisonPoints(points)

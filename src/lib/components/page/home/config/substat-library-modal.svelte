@@ -420,7 +420,8 @@
                             <img
                                 src={portraitOf(character)}
                                 alt=""
-                                class="absolute inset-0 size-full object-cover object-top"
+                                class="absolute inset-0 size-full object-cover"
+                                style="object-position: 50% 18%;"
                             />
                         {/if}
                         <span

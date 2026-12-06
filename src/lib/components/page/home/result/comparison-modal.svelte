@@ -39,6 +39,7 @@
         /** 已持久化的对比配置（打开时作为初始值） */
         initialPoints: { chains: number[]; refinements: number[] }[]
         embedded?: boolean
+        onupdate?: (points: { chains: number[]; refinements: number[] }[]) => void
         /** 返回数据分析弹窗（兄弟互斥），携带最新对比配置用于持久化 */
         onback: (points: { chains: number[]; refinements: number[] }[]) => void
     }
@@ -51,6 +52,7 @@
         recompute,
         initialPoints,
         embedded = false,
+        onupdate,
         onback,
         class: className,
         style: styleProp
@@ -93,6 +95,7 @@
                 refinements: refinements as [number, number, number]
             }
         ]
+        onupdate?.(points)
         chainInput = ''
         chainError = ''
     }
@@ -133,7 +136,7 @@
         if (next === 'total' || next === 'pct') shareMode = next
     }
     /** @desc 页签尺寸：这两个小分段控件取 11px / px-2 py-0.5（`[&>button]:` 方能压过组件内建 text-sm px-3 py-1） */
-    const TABS_COMPACT_CLASS = '[&>button]:px-2 [&>button]:py-0.5 [&>button]:text-xs'
+    const TABS_COMPACT_CLASS = 'ml-auto w-40 shrink-0 [&>button]:px-2 [&>button]:py-0.5 [&>button]:text-xs'
 
     const CHAIN_RANGE = [0, 1, 2, 3, 4, 5, 6]
     const REFINEMENT_RANGE = [0, 1, 2, 3, 4, 5]
@@ -168,11 +171,16 @@
     }
     /** @desc 配置颜色：7 色循环保证同组内不重复；超出 7 个后每组透明度对半砍（100% → 50% → 25%…） */
     function configColor(i: number): string {
-        const base = `var(${PALETTE[i % PALETTE.length]})`
-        const group = Math.floor(i / PALETTE.length)
-        const alpha = 1 / Math.pow(2, group)
-        if (alpha >= 1) return base
-        return `color-mix(in srgb, ${base} ${Math.round(alpha * 100)}%, transparent)`
+        // Canvas 只认具体色值：把主题变量交给离屏 canvas 归一化，避免 oklch/var 在 Chart.js 里退化成黑色。
+        if (typeof document === 'undefined') return 'currentColor'
+        const palette = COMPARISON_PALETTE
+        const base = cssVar(palette[i % palette.length], getComputedStyle(document.documentElement).color)
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return base
+        ctx.fillStyle = getComputedStyle(document.documentElement).color
+        ctx.fillStyle = base
+        return ctx.fillStyle
     }
     let configs = $derived.by<Config[]>(() =>
         points.map((p, i) => {
@@ -270,6 +278,7 @@
 
     function removePoint(idx: number) {
         points = points.filter((_, i) => i !== idx)
+        onupdate?.(points)
     }
 
     function fmt(n: number): string {
@@ -543,7 +552,7 @@
                     data: curveDataOf(curveEventsOf(c.entries)),
                     borderColor: c.accent,
                     backgroundColor: 'transparent',
-                    borderWidth: 2,
+                    borderWidth: 3,
                     pointRadius: 0,
                     tension: 0.25,
                     stepped
@@ -787,6 +796,7 @@
                             } else if (e.key === 'Backspace' && !chainInput && points.length > 0) {
                                 e.preventDefault()
                                 points = points.slice(0, -1)
+                                onupdate?.(points)
                             }
                         }}
                         inputmode="numeric"
@@ -906,7 +916,9 @@
                                                 data-press="row"
                                                 style="color: var(--theme-modal-text); background: {activeRange === si
                                                     ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
-                                                    : 'transparent'};"
+                                                    : si % 2 === 1
+                                                      ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
+                                                      : 'transparent'};"
                                                 onclick={() => (selectedRange = si)}
                                                 role="button"
                                                 tabindex="0"
@@ -961,7 +973,7 @@
                                             <TableCell class="text-xs tabular-nums" style="opacity: 0.45;"
                                                 >{totalDur.toFixed(1)}s</TableCell
                                             >
-                                            {#each totalStats as stat (stat.config.key)}
+                                            {#each totalStats as stat, ti (stat.config.key)}
                                                 <td
                                                     class="px-2 py-2.5 text-right text-sm font-black tabular-nums"
                                                     style="color: {stat.config.accent};"
@@ -1007,8 +1019,12 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {#each rangeStats as stat (stat.config.key)}
-                                                <tr style="color: var(--theme-modal-text);">
+                                            {#each rangeStats as stat, ti (stat.config.key)}
+                                                <tr
+                                                    style="color: var(--theme-modal-text); background: {ti % 2 === 1
+                                                        ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
+                                                        : 'transparent'};"
+                                                >
                                                     <td
                                                         class="py-2.5 pr-2 font-medium"
                                                         style="color: {stat.config.accent};"

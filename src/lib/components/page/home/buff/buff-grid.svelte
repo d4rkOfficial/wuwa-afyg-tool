@@ -197,8 +197,8 @@
                     src={item.portrait}
                     alt=""
                     aria-hidden="true"
-                    class="pointer-events-none absolute inset-0 size-full object-cover object-top opacity-20"
-                    style={items.length === 1 ? 'object-position: 50% 8%; transform: translateY(-6%) scale(1.04);' : ''}
+                    class="pointer-events-none absolute inset-0 size-full object-cover opacity-20"
+                    style="object-position: 50% 18%;"
                 />
             {/if}
             <div class="relative flex items-start justify-between gap-2">

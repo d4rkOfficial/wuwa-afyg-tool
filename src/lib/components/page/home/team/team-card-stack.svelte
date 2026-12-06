@@ -76,7 +76,8 @@
                 src={portrait}
                 alt=""
                 use:fallbackIcon={'/icons/placeholder-character.svg'}
-                class="absolute right-0 top-0 h-full w-[62%] object-cover object-top opacity-30"
+                class="absolute right-0 top-0 h-full w-[62%] object-cover opacity-30"
+                style="object-position: 50% 16%;"
             />
         {/if}
         <div
