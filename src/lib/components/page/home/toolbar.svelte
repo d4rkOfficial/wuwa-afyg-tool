@@ -250,6 +250,9 @@
             />
             <span class="hidden one-line @[820px]:inline">滚动方向</span>
         </button>
+        <span class="hidden shrink-0 text-xs text-(--theme-card-text)/35 @[1080px]:inline"
+            >Ctrl 临时换向，Shift 持久换向</span
+        >
     {/if}
 
     <div class="flex-1"></div>
