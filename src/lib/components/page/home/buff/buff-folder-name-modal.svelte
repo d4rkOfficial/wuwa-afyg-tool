@@ -46,7 +46,7 @@
                 confirm()
             }
         }}
-        class="w-full rounded-(--radius-sm) px-3 py-2 text-sm outline-none"
+        class="h-11 w-full rounded-xl border px-3 text-sm outline-none"
         style="background: var(--theme-input-bg); color: var(--theme-input-text); border: 1px solid var(--theme-input-border);"
     />
     {#snippet footer()}
@@ -54,7 +54,7 @@
             <button
                 type="button"
                 onclick={onclose}
-                class="rounded-(--radius-sm) px-4 py-2 text-xs font-medium"
+                class="h-11 rounded-xl px-4 text-sm font-medium"
                 style="background: var(--theme-input-bg); color: var(--theme-modal-text);"
             >
                 取消
@@ -63,7 +63,7 @@
                 type="button"
                 disabled={!trimmed}
                 onclick={confirm}
-                class="flex items-center gap-1.5 rounded-(--radius-sm) px-4 py-2 text-xs font-black disabled:opacity-35"
+                class="flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-medium disabled:opacity-35"
                 style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
             >
                 <Icon icon="mdi:check" class="size-4" />

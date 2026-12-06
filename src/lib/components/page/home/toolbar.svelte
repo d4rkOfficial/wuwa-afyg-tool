@@ -31,6 +31,9 @@
         phaseLocked: boolean
         canLock: boolean
         team?: [CharSlot, CharSlot, CharSlot]
+        resultView?: 'overview' | 'check' | 'contribution' | 'compare'
+        comparisonEligible?: boolean
+        onResultView?: (view: 'overview' | 'check' | 'contribution' | 'compare') => void
         onCharDetail: () => void
         onrefresh: () => void
         onLockToggle: () => void
@@ -43,6 +46,9 @@
         phaseLocked,
         canLock,
         team,
+        resultView = 'check',
+        comparisonEligible = false,
+        onResultView,
         onCharDetail,
         onrefresh,
         onLockToggle,
@@ -66,6 +72,13 @@
     const undoTitle = $derived(activePhase === 'timeline' ? '撤销排轴操作' : '撤销拉表操作')
     const handleUndo = () => (activePhase === 'timeline' ? undoTimeline() : undoTable())
     const handleRedo = () => (activePhase === 'timeline' ? redoTimeline() : redoTable())
+
+    const RESULT_TABS = [
+        { value: 'overview' as const, label: '总览' },
+        { value: 'check' as const, label: '检查' },
+        { value: 'contribution' as const, label: '贡献' },
+        { value: 'compare' as const, label: '对比' }
+    ]
 
     let toolbarEl = $state<HTMLElement | null>(null)
     let toolbarX = $state<number | null>(null)
@@ -159,6 +172,27 @@
         <span class="hidden one-line @[720px]:inline">角色详情</span>
         <span class="shrink-0 font-mono text-xs text-(--theme-accent-text)">{chainLabel}</span>
     </button>
+
+    {#if showResult}
+        <span class="mx-1 h-6 w-px shrink-0 bg-(--theme-divider-border)"></span>
+        <div
+            class="flex shrink-0 items-center gap-1 rounded-full border border-(--theme-divider-border) bg-(--theme-input-bg) p-1"
+        >
+            {#each RESULT_TABS as tab (tab.value)}
+                {#if tab.value !== 'compare' || comparisonEligible}
+                    <button
+                        type="button"
+                        onclick={() => onResultView?.(tab.value)}
+                        class="rounded-full px-3 py-1.5 text-sm transition-colors {resultView === tab.value
+                            ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                            : 'text-(--theme-card-text)/60 hover:text-(--theme-card-text)'}"
+                    >
+                        {tab.label}
+                    </button>
+                {/if}
+            {/each}
+        </div>
+    {/if}
 
     {#if !showResult && activePhase === 'timeline'}
         <button

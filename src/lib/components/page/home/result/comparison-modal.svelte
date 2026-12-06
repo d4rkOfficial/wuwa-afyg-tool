@@ -38,6 +38,7 @@
         }
         /** 已持久化的对比配置（打开时作为初始值） */
         initialPoints: { chains: number[]; refinements: number[] }[]
+        embedded?: boolean
         /** 返回数据分析弹窗（兄弟互斥），携带最新对比配置用于持久化 */
         onback: (points: { chains: number[]; refinements: number[] }[]) => void
     }
@@ -49,6 +50,7 @@
         eligibility,
         recompute,
         initialPoints,
+        embedded = false,
         onback,
         class: className,
         style: styleProp
@@ -65,6 +67,35 @@
     })
 
     let points = $state<TeamConfig[]>([])
+    let chainInput = $state('')
+    let chainError = $state('')
+
+    const addChainInput = () => {
+        const raw = chainInput.replace(/\D/g, '')
+        if (raw.length !== 6) {
+            chainError = '输入 6 位数字，如 610101'
+            return
+        }
+        const chains = [Number(raw[0]), Number(raw[2]), Number(raw[4])]
+        const refinements = [Number(raw[1]), Number(raw[3]), Number(raw[5])]
+        if (chains.some((n) => n > 6) || refinements.some((n) => n > 5)) {
+            chainError = '链阶 0-6，精炼 0-5'
+            return
+        }
+        if (points.some((p) => compactLabel(p.chains, p.refinements) === raw)) {
+            chainError = '该配置已存在'
+            return
+        }
+        points = [
+            ...points,
+            {
+                chains: chains as [number, number, number],
+                refinements: refinements as [number, number, number]
+            }
+        ]
+        chainInput = ''
+        chainError = ''
+    }
 
     // 打开时以持久化的对比配置作为初始值（兄弟弹窗每次重新进入都刷新）
     $effect(() => {
@@ -699,37 +730,29 @@
     })
 </script>
 
-<Modal
-    {open}
-    onclose={() => onback(points)}
-    backdropClose
-    noScroll
-    class={mergeClass(['w-[min(96vw,1400px)]', className])}
-    style={styleProp}
->
-    {#snippet title()}
-        <Icon icon="mdi:compare-horizontal" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <h2>链/阶对比</h2>
-        <div class="flex items-center gap-2 text-xs opacity-55">
-            {#if totalDur > 0}
-                <span class="tabular-nums">总时长 {totalDur.toFixed(1)}s</span>
-            {/if}
-        </div>
-        <!-- 返回入口：关闭按钮设在右上角时靠最右（与其它弹窗右侧控件一致），左上角模式则跟随标题行自然排布 -->
-        <button
-            onclick={() => onback(points)}
-            class="{getModalClosePosition() === 'top-left'
-                ? ''
-                : 'ml-auto '}inline-flex items-center gap-1 rounded-full p-1.5 text-sm transition-colors hover:opacity-70"
-            style="color: var(--theme-accent-text);"
-            title="返回数据分析"
-        >
-            <Icon icon="mdi:arrow-left" class="size-4" />
-            返回数据分析
-        </button>
-    {/snippet}
+{#snippet header()}
+    <Icon icon="mdi:compare-horizontal" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+    <h2>链/阶对比</h2>
+    <div class="flex items-center gap-2 text-xs opacity-55">
+        {#if totalDur > 0}
+            <span class="tabular-nums">总时长 {totalDur.toFixed(1)}s</span>
+        {/if}
+    </div>
+    <!-- 返回入口：关闭按钮设在右上角时靠最右（与其它弹窗右侧控件一致），左上角模式则跟随标题行自然排布 -->
+    <button
+        onclick={() => onback(points)}
+        class="{getModalClosePosition() === 'top-left'
+            ? ''
+            : 'ml-auto '}inline-flex items-center gap-1 rounded-full p-1.5 text-sm transition-colors hover:opacity-70"
+        style="color: var(--theme-accent-text);"
+        title="返回数据分析"
+    >
+        <Icon icon="mdi:arrow-left" class="size-4" />
+        返回数据分析
+    </button>
+{/snippet}
 
-    <!-- Body -->
+{#snippet body()}
     <div class="theme-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {#if !eligibility.eligible}
             <div class="flex flex-col items-center gap-2 py-12 text-center text-sm opacity-60">
@@ -737,30 +760,52 @@
                 <span>{eligibility.reason ?? '本工程不支持对比'}</span>
             </div>
         {:else}
-            <!-- 配置选择入口 -->
-            <div class="flex flex-wrap items-center gap-2">
-                <button
-                    onclick={openPicker}
-                    class="glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors hover:opacity-80"
-                    style="background: color-mix(in srgb, var(--theme-accent-bg) 18%, transparent); color: var(--theme-accent-text); border-color: var(--theme-accent-bg);"
-                >
-                    <Icon icon="mdi:sitemap" class="size-4" />
-                    选择对比配置
-                </button>
-                {#if points.length > 0}
-                    <span class="text-xs opacity-50">已选 {points.length} 个</span>
+            <!-- 配置输入：6 位数字 = 三角色 链+精炼；回车保存为 badge -->
+            <div
+                class="flex flex-wrap items-center gap-2 rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3"
+            >
+                <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                     {#each points as p, i (i)}
                         <span
-                            class="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs tabular-nums tracking-[0.1em]"
+                            class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) bg-(--theme-input-bg) px-2.5 py-1 text-sm tabular-nums tracking-[0.08em]"
                         >
                             {compactLabel(p.chains, p.refinements)}
-                            <button onclick={() => removePoint(i)} class="opacity-50 hover:opacity-100" title="移除"
-                                ><Icon icon="mdi:close" class="size-3" /></button
+                            <button
+                                onclick={() => removePoint(i)}
+                                class="flex size-4 items-center justify-center rounded-full text-(--theme-modal-text)/45 hover:bg-(--theme-danger-bg) hover:text-(--theme-danger-text)"
+                                title="移除"
+                                aria-label="移除配置"><Icon icon="mdi:close" class="size-3" /></button
                             >
                         </span>
                     {/each}
-                {/if}
+                    <input
+                        bind:value={chainInput}
+                        onkeydown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault()
+                                addChainInput()
+                            } else if (e.key === 'Backspace' && !chainInput && points.length > 0) {
+                                e.preventDefault()
+                                points = points.slice(0, -1)
+                            }
+                        }}
+                        inputmode="numeric"
+                        maxlength="6"
+                        placeholder="输入 6 位链阶，如 610101"
+                        class="h-9 min-w-48 flex-1 rounded-xl border border-(--theme-divider-border) bg-(--theme-input-bg) px-3 text-sm tabular-nums text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
+                    />
+                </div>
+                <button
+                    type="button"
+                    onclick={addChainInput}
+                    class="rounded-full border border-(--theme-accent-bg) bg-(--theme-accent-bg)/10 px-4 py-2 text-sm text-(--theme-accent-text)"
+                >
+                    添加
+                </button>
             </div>
+            {#if chainError}
+                <div class="text-sm text-(--theme-danger-text)">{chainError}</div>
+            {/if}
 
             <!-- ── 队伍出伤曲线（常驻渲染，同图叠加）── -->
             <section class="bento-flat p-4">
@@ -1049,7 +1094,30 @@
             </section>
         {/if}
     </div>
-</Modal>
+{/snippet}
+
+{#if embedded}
+    <div
+        class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-(--theme-card-border) bg-(--theme-card-bg)"
+    >
+        <div class="flex flex-wrap items-center gap-2 border-b border-(--theme-divider-border) p-3">
+            {@render header()}
+        </div>
+        {@render body()}
+    </div>
+{:else}
+    <Modal
+        {open}
+        onclose={() => onback(points)}
+        backdropClose
+        noScroll
+        class={mergeClass(['w-[min(96vw,1400px)]', className])}
+        style={styleProp}
+    >
+        {#snippet title()}{@render header()}{/snippet}
+        {@render body()}
+    </Modal>
+{/if}
 
 <!-- 独立配置选择弹窗：3 角色矩阵多选（链 0-6 × 阶 0-5），笛卡尔积组合成团队配置 -->
 <Modal open={pickerOpen} onclose={() => (pickerOpen = false)} backdropClose layer="nested" class="w-[min(94vw,760px)]">

@@ -88,7 +88,7 @@
             textColor="var(--theme-accent-text-on-bg)"
             class="{getModalClosePosition() === 'top-left'
                 ? ''
-                : 'ml-auto '}[&>button]:px-3 [&>button]:py-1.5 [&>button]:text-sm"
+                : 'ml-auto '}w-44 shrink-0 [&>button]:px-3 [&>button]:py-1.5 [&>button]:text-sm"
         />
     </div>
     <div class="px-4 pb-4">

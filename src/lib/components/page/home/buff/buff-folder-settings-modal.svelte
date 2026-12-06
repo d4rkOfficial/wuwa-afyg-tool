@@ -1,8 +1,4 @@
 <script lang="ts">
-    /**
-     * @desc 文件夹设置：改名 / 整组并入或移出全局 / 新建二级文件夹 / 删除。
-     * 右键或长按文件夹卡片打开；只回传动作，写入由 buff-phase 统一走 store。
-     */
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
@@ -61,8 +57,8 @@
             bind:this={inputEl}
             bind:value={draft}
             maxlength="40"
-            class="min-w-0 flex-1 rounded-(--radius-sm) px-3 py-2 text-sm outline-none"
-            style="background: var(--theme-input-bg); color: var(--theme-input-text); border: 1px solid var(--theme-input-border);"
+            class="h-11 min-w-0 flex-1 rounded-xl border px-3 text-sm outline-none"
+            style="background: var(--theme-input-bg); color: var(--theme-input-text); border-color: var(--theme-input-border);"
             aria-label={name}
             onkeydown={(event) => {
                 if (event.key === 'Enter') {
@@ -74,47 +70,51 @@
         <button
             type="button"
             onclick={submit}
-            class="flex size-10 shrink-0 items-center justify-center rounded-(--radius-sm)"
+            class="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-medium"
             style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
             title="保存名称"
             aria-label="保存名称"
         >
             <Icon icon="mdi:check" class="size-5" />
+            保存
         </button>
     </div>
 
-    <div class="mt-3 grid grid-cols-3 gap-2">
+    <div class="mt-3 grid grid-cols-1 gap-2">
         <button
             type="button"
             onclick={ontoggleglobal}
-            class="flex items-center justify-center rounded-(--radius-sm) px-2 py-4"
+            class="flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium"
             style="background: var(--theme-input-bg); color: var(--theme-accent-text);"
             title={isGlobal ? '移出全局' : '并入全局'}
             aria-label={isGlobal ? '移出全局' : '并入全局'}
         >
-            <Icon icon={isGlobal ? 'mdi:minus-circle-outline' : 'mdi:crown-outline'} class="size-6" />
+            <Icon icon={isGlobal ? 'mdi:minus-circle-outline' : 'mdi:crown-outline'} class="size-5 shrink-0" />
+            {isGlobal ? '移出全局' : '并入全局'}
         </button>
         <button
             type="button"
             onclick={oncreatesubfolder}
             disabled={depth >= 2 || isGlobal}
-            class="flex items-center justify-center rounded-(--radius-sm) px-2 py-4 disabled:opacity-35"
+            class="flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-35"
             style="background: var(--theme-input-bg); color: var(--theme-card-text);"
             title="新建子文件夹"
             aria-label="新建子文件夹"
         >
-            <Icon icon="mdi:folder-plus-outline" class="size-6" />
+            <Icon icon="mdi:folder-plus-outline" class="size-5 shrink-0" />
+            新建子文件夹
         </button>
         <button
             type="button"
             onclick={ondelete}
             disabled={isGlobal}
-            class="flex items-center justify-center rounded-(--radius-sm) px-2 py-4 disabled:opacity-35"
+            class="flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-35"
             style="background: var(--theme-danger-bg); color: var(--theme-danger-text);"
             title={isGlobal ? '全局文件夹受保护' : '删除文件夹'}
             aria-label={isGlobal ? '全局文件夹受保护' : '删除文件夹'}
         >
-            <Icon icon="mdi:delete-outline" class="size-6" />
+            <Icon icon="mdi:delete-outline" class="size-5 shrink-0" />
+            {isGlobal ? '全局文件夹受保护' : '删除文件夹'}
         </button>
     </div>
 </Modal>

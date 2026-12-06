@@ -49,6 +49,8 @@
         oncompare?: () => void
         onSelectAlgorithm: (id: AlgorithmId) => void
         onUpdateResultAnalysis: (data: ResultAnalysisData) => void
+        initialTab?: 'overview' | 'contribution'
+        embedded?: boolean
         onclose: () => void
     }
 
@@ -71,19 +73,24 @@
         oncompare,
         onSelectAlgorithm,
         onUpdateResultAnalysis,
+        initialTab = 'overview',
+        embedded = false,
         onclose,
         class: className,
         style: styleProp
     }: Props = $props()
 
     /** @desc 页签（放在标题栏）：总览（KPI + 分段）/ 图表（出伤曲线 + 占比）/ 贡献（副词条 + Buff） */
-    type TabId = 'overview' | 'chart' | 'contribution'
+    type TabId = 'overview' | 'contribution'
     const TABS: { value: TabId; label: string }[] = [
         { value: 'overview', label: '总览' },
-        { value: 'chart', label: '图表' },
         { value: 'contribution', label: '贡献' }
     ]
-    let activeTab = $state<TabId>('overview')
+    let activeTab = $state<TabId>(initialTab)
+
+    $effect(() => {
+        activeTab = initialTab
+    })
 
     let charElements = $derived(getCharElementMap())
     let charIcons = $derived(getCharIconMap())
@@ -441,87 +448,81 @@
     })
 </script>
 
-<Modal
-    open={true}
-    onclose={handleClose}
-    noScroll
-    class={mergeClass(['w-[min(1500px,96vw)]', className])}
-    style={styleProp}
->
-    {#snippet title()}
-        <div class="flex min-w-0 items-center gap-2.5">
-            <Icon icon="mdi:chart-box-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h2>数据分析</h2>
-            <!-- 页签放标题栏：省掉一整行，内容区只留卷轴 -->
-            <Tabs
-                items={TABS}
-                value={activeTab}
-                onchange={(v) => (activeTab = v as TabId)}
-                backgroundImage="var(--theme-accent-bg)"
-                textColor="var(--theme-accent-text-on-bg)"
-                class="ml-1 min-w-[12rem] shrink-0"
-            />
-        </div>
-        <div
-            class="flex items-center gap-2 text-sm {getModalClosePosition() === 'top-left' ? '' : 'ml-auto'}"
-            style="color: var(--theme-modal-text); opacity: 0.55;"
-        >
-            {#if substatComputing || buffComputing}
-                <!-- 贡献分析在空闲帧/分片里算（不抢开窗动画），这里给出全局提示：任何页签都看得到进度 -->
-                <span class="flex items-center gap-1" title="副词条 / Buff 贡献正在重算">
-                    <span class="inline-flex animate-spin" style="will-change: transform;">
-                        <Icon icon="mdi:loading" class="size-3.5" />
-                    </span>
-                    计算中
+{#snippet header()}
+    <div class="flex min-w-0 items-center gap-2.5">
+        <Icon icon="mdi:chart-box-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+        <h2>数据分析</h2>
+        <!-- 页签放标题栏：省掉一整行，内容区只留卷轴 -->
+        <Tabs
+            items={TABS}
+            value={activeTab}
+            onchange={(v) => (activeTab = v as TabId)}
+            backgroundImage="var(--theme-accent-bg)"
+            textColor="var(--theme-accent-text-on-bg)"
+            class="ml-1 min-w-[12rem] shrink-0"
+        />
+    </div>
+    <div
+        class="flex items-center gap-2 text-sm {getModalClosePosition() === 'top-left' ? '' : 'ml-auto'}"
+        style="color: var(--theme-modal-text); opacity: 0.55;"
+    >
+        {#if substatComputing || buffComputing}
+            <!-- 贡献分析在空闲帧/分片里算（不抢开窗动画），这里给出全局提示：任何页签都看得到进度 -->
+            <span class="flex items-center gap-1" title="副词条 / Buff 贡献正在重算">
+                <span class="inline-flex animate-spin" style="will-change: transform;">
+                    <Icon icon="mdi:loading" class="size-3.5" />
                 </span>
-                <span class="size-1 rounded-full" style="background: var(--theme-divider-border);"></span>
-            {/if}
-            {#if totalDur > 0}
-                <span class="tabular-nums tracking-[0.22em]">总时长 {totalDur.toFixed(1)}s</span>
-                <span class="size-1 rounded-full" style="background: var(--theme-divider-border);"></span>
-                <span class="flex items-center gap-1">
-                    总 DPS
-                    <span
-                        class="text-sm font-black tabular-nums [text-shadow:0_0_3px_var(--theme-halo-color)]"
-                        style="color: var(--theme-accent-text);"
-                        >{overallDps ? Math.round(overallDps).toLocaleString() : '—'}</span
-                    >
-                </span>
-            {/if}
-        </div>
-        <button
-            onclick={() => {
-                // 切换前先把局部 timings（含模式）写回，保证对比弹窗读到最新时间记点
-                onUpdateResultAnalysis({
-                    timings,
-                    rigCritEntryIds,
-                    noCritEntryIds,
-                    missEntryIds: resultAnalysis?.missEntryIds ?? []
-                })
-                oncompare?.()
-            }}
-            disabled={!comparisonEligible}
-            class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:opacity-70"
-            style="color: var(--theme-accent-text);"
-            title={comparisonEligible ? '共鸣链/武器精炼对比' : (comparisonReason ?? '本工程不支持对比')}
-            aria-label="链/阶对比"
-        >
-            <Icon icon="mdi:compare-horizontal" class="size-4" />
-            <span class="hidden md:inline">{comparisonEligible ? '对比' : '本工程不支持对比'}</span>
-        </button>
-        <button
-            onclick={() => openPanel('character-detail', true)}
-            class="rounded-full p-1.5 transition-colors hover:opacity-70"
-            style="color: var(--theme-accent-text);"
-            title="打开角色详情配置"
-            aria-label="打开角色详情配置"
-        >
-            <Icon icon="mdi:account-details-outline" class="size-5" />
-        </button>
-    {/snippet}
+                计算中
+            </span>
+            <span class="size-1 rounded-full" style="background: var(--theme-divider-border);"></span>
+        {/if}
+        {#if totalDur > 0}
+            <span class="tabular-nums tracking-[0.22em]">总时长 {totalDur.toFixed(1)}s</span>
+            <span class="size-1 rounded-full" style="background: var(--theme-divider-border);"></span>
+            <span class="flex items-center gap-1">
+                总 DPS
+                <span
+                    class="text-sm font-black tabular-nums [text-shadow:0_0_3px_var(--theme-halo-color)]"
+                    style="color: var(--theme-accent-text);"
+                    >{overallDps ? Math.round(overallDps).toLocaleString() : '—'}</span
+                >
+            </span>
+        {/if}
+    </div>
+    <button
+        onclick={() => {
+            // 切换前先把局部 timings（含模式）写回，保证对比弹窗读到最新时间记点
+            onUpdateResultAnalysis({
+                timings,
+                rigCritEntryIds,
+                noCritEntryIds,
+                missEntryIds: resultAnalysis?.missEntryIds ?? []
+            })
+            oncompare?.()
+        }}
+        disabled={!comparisonEligible}
+        class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:opacity-70"
+        style="color: var(--theme-accent-text);"
+        title={comparisonEligible ? '共鸣链/武器精炼对比' : (comparisonReason ?? '本工程不支持对比')}
+        aria-label="链/阶对比"
+    >
+        <Icon icon="mdi:compare-horizontal" class="size-4" />
+        <span class="hidden md:inline">{comparisonEligible ? '对比' : '本工程不支持对比'}</span>
+    </button>
+    <button
+        onclick={() => openPanel('character-detail', true)}
+        class="rounded-full p-1.5 transition-colors hover:opacity-70"
+        style="color: var(--theme-accent-text);"
+        title="打开角色详情配置"
+        aria-label="打开角色详情配置"
+    >
+        <Icon icon="mdi:account-details-outline" class="size-5" />
+    </button>
+{/snippet}
 
+{#snippet body()}
     <!-- Scrollable body -->
-    <div class="theme-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+    <div class="theme-scrollbar min-h-0 flex-1 {embedded ? 'space-y-2 p-2' : 'space-y-3 p-4'} overflow-y-auto">
         {#if activeTab === 'overview'}
             <!-- ── KPI 总览（口径随「分段 DPS」里选中的时段切换，默认总计）── -->
             <KpiOverview {rangeLabel} {rangeStats} {charCards} {effectCards} />
@@ -546,11 +547,9 @@
                 onPrevValidSeconds={prevValidSeconds}
                 onAutoConfigure={autoConfigureTimings}
             />
-        {:else if activeTab === 'chart'}
-            <!-- ── 队伍出伤曲线 ── -->
+
             <DamageCurve events={curveEvents} {validTimings} {rigCritEntryIds} {noCritEntryIds} />
 
-            <!-- ── 伤害占比：队伍 + 角色直伤类型 ── -->
             <DamageShare {entries} {shareItems} {totalDamage} {charElements} />
         {:else}
             <!-- ── 直伤贡献分析（角色页签 + 副词条 / Buff 两栏） ── -->
@@ -566,4 +565,23 @@
             />
         {/if}
     </div>
-</Modal>
+{/snippet}
+
+{#if embedded}
+    <div
+        class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-(--theme-card-border) bg-(--theme-card-bg)"
+    >
+        {@render body()}
+    </div>
+{:else}
+    <Modal
+        open={true}
+        onclose={handleClose}
+        noScroll
+        class={mergeClass(['w-[min(1500px,96vw)]', className])}
+        style={styleProp}
+    >
+        {#snippet title()}{@render header()}{/snippet}
+        {@render body()}
+    </Modal>
+{/if}

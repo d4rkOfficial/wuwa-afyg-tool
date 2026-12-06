@@ -95,7 +95,10 @@
 
     $effect(() => () => clearLongPress())
 
+    const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
     const startLongPress = (item: BuffGridItem, event: PointerEvent) => {
+        if (isCoarsePointer()) return
         if (!onlongpress || !item.longPressable || event.button !== 0) return
         pressX = event.clientX
         pressY = event.clientY
@@ -154,7 +157,13 @@
             onkeydown={(event) => handleKeydown(item, event)}
             oncontextmenu={(event) => {
                 event.preventDefault()
+                if (isCoarsePointer()) return
                 oncontextmenu?.(item, event)
+            }}
+            ondblclick={(event) => {
+                if (!isCoarsePointer() || !item.longPressable) return
+                event.preventDefault()
+                onlongpress?.(item, event as unknown as PointerEvent)
             }}
             onpointerdown={(event) => startLongPress(item, event)}
             onpointerup={clearLongPress}
@@ -193,25 +202,37 @@
                 />
             {/if}
             <div class="relative flex items-start justify-between gap-2">
-                <span
-                    class={mergeClass([
-                        'flex shrink-0 items-center justify-center rounded-(--radius-sm)',
-                        layout === 'list' ? 'size-9' : 'size-11'
-                    ])}
-                    style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
-                >
-                    {#if item.iconImage}
-                        <img
-                            src={item.iconImage}
-                            alt=""
-                            class={layout === 'list'
-                                ? 'size-9 rounded-lg object-cover'
-                                : 'size-11 rounded-lg object-cover'}
-                        />
-                    {:else}
-                        <Icon icon={iconOf(item)} class={layout === 'list' ? 'size-5' : 'size-6'} />
+                <div class="flex min-w-0 items-center gap-2">
+                    <span
+                        class={mergeClass([
+                            'flex shrink-0 items-center justify-center rounded-(--radius-sm)',
+                            layout === 'list' ? 'size-9' : 'size-11'
+                        ])}
+                        style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
+                    >
+                        {#if item.iconImage}
+                            <img
+                                src={item.iconImage}
+                                alt=""
+                                class={layout === 'list'
+                                    ? 'size-9 rounded-lg object-cover'
+                                    : 'size-11 rounded-lg object-cover'}
+                            />
+                        {:else}
+                            <Icon icon={iconOf(item)} class={layout === 'list' ? 'size-5' : 'size-6'} />
+                        {/if}
+                    </span>
+                    {#if item.badge}
+                        <span
+                            class="inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                            style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
+                            title={item.badge}
+                        >
+                            {#if item.badgeIcon}<Icon icon={item.badgeIcon} class="size-3.5 shrink-0" />{/if}
+                            <span class="truncate">{item.badge}</span>
+                        </span>
                     {/if}
-                </span>
+                </div>
                 <div class="flex items-center gap-1">
                     {#if item.checkable}
                         <button
@@ -247,20 +268,8 @@
             </div>
 
             <div class={layout === 'list' ? 'min-w-0 pt-2' : 'mt-auto min-w-0 pt-3'}>
-                <div class="break-words text-sm font-black leading-snug" style="color: var(--theme-card-text);">
+                <div class="break-all text-sm font-black leading-snug" style="color: var(--theme-card-text);">
                     {item.name}
-                </div>
-                <div class="mt-1.5 flex min-w-0 items-center gap-1.5">
-                    {#if item.badge}
-                        <span
-                            class="one-line inline-flex min-w-0 items-center gap-1 rounded-(--radius-xs) px-2 py-0.5 text-xs font-medium"
-                            style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
-                            title={item.badge}
-                        >
-                            {#if item.badgeIcon}<Icon icon={item.badgeIcon} class="size-3.5 shrink-0" />{/if}
-                            <span class="truncate">{item.badge}</span>
-                        </span>
-                    {/if}
                 </div>
             </div>
         </div>

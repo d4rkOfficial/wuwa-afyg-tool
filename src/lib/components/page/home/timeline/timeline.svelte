@@ -304,7 +304,13 @@
         setTrackMenu({ x: e.clientX, y: e.clientY, trackIndex: i, pos: pos2 })
     }
 
+    const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
     function onBlockContextMenu(e: MouseEvent, blockId: string) {
+        if (isCoarsePointer()) {
+            e.preventDefault()
+            return
+        }
         if (getQuickMode() || getLocked()) return
         const target = e.target as HTMLElement
         if (target.closest('input, textarea, [contenteditable]')) return
@@ -320,6 +326,10 @@
     }
 
     function onRefContextMenu(e: MouseEvent, refId: string) {
+        if (isCoarsePointer()) {
+            e.preventDefault()
+            return
+        }
         if (getQuickMode() || getLocked()) return
         e.preventDefault()
         e.stopPropagation()

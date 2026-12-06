@@ -47,7 +47,13 @@
     import { addToast, removeToast } from '$lib/data/toast.svelte'
     import { preloadCharElements } from '$lib/data/char-elements.svelte'
     import { loadCustomHits } from '$lib/project/timeline.store.svelte'
-    import { setProfileChangeListener, getCalcState } from '$lib/project/calculation.store.svelte'
+    import {
+        setProfileChangeListener,
+        getCalcState,
+        getAllDamageEntries,
+        getGlobalBuffSetIds
+    } from '$lib/project/calculation.store.svelte'
+    import { getComparisonEligibility } from '$lib/result/comparison'
     import { getReloadOnResultRefresh, getReloadOnProfileChange } from '$lib/data/render-prefs.svelte'
     import { setWsHost } from '$lib/ws-remote/ws-remote.svelte'
     import { registerHashAction, runHashActions } from '$lib/utils/hash-actions.svelte'
@@ -107,6 +113,12 @@
     let showNewModal = $state(false)
     let newName = $state('')
     let showResult = $state(false)
+    let resultView = $state<'overview' | 'check' | 'contribution' | 'compare'>('overview')
+    let wasResultOpen = false
+    $effect(() => {
+        if (showResult && !wasResultOpen) resultView = 'overview'
+        wasResultOpen = showResult
+    })
     /** @desc 图鉴弹窗（实体 info + 相关 Buff，只读） */
     let showCodex = $state(false)
     let showSettings = $state(false)
@@ -278,6 +290,15 @@
 
     let activePhase = $state<PhaseKey>('team')
     let viewKey = $derived(showResult ? 'result' : activePhase)
+    const comparisonEligibility = $derived.by(() => {
+        const calc = getCalcState()
+        return getComparisonEligibility(
+            calc.buffSets,
+            getGlobalBuffSetIds(),
+            getAllDamageEntries(),
+            calc.damageEntryBuffSetIds
+        )
+    })
     /** @desc 拉表页可用顶部按钮临时隐藏顶部/底部工具栏；其它阶段始终显示 */
     const spreadChromeVisible = $derived(!(activePhase === 'calculation' && !showResult && getSpreadChromeHidden()))
 
@@ -835,6 +856,8 @@
                                             calcState={activeCalcState}
                                             configState={activeProject.phases.config.data as ConfigState | null}
                                             refreshKey={resultRefreshKey}
+                                            view={resultView}
+                                            onViewChange={(view) => (resultView = view)}
                                         />
                                     </div>
                                 {:else if activePhase === 'team'}
@@ -929,6 +952,9 @@
                         {phaseLocked}
                         {canLock}
                         team={activeProject.team}
+                        {resultView}
+                        comparisonEligible={comparisonEligibility.eligible}
+                        onResultView={(view) => (resultView = view)}
                         onCharDetail={() => (showCharDetail = true)}
                         onrefresh={handleRefreshResult}
                         onLockToggle={() => (phaseLocked ? handleUnlockPhase() : handleLockPhase())}
