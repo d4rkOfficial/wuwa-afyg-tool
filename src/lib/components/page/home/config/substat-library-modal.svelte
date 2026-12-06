@@ -411,7 +411,70 @@
         </span>
     {/snippet}
 
-    {#if !selected}
+    {#if isProjectMode}
+        <div class="grid h-full min-h-0 grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-3">
+            {#each teamChars as character (character)}
+                <section class="bento flex min-h-0 flex-col overflow-hidden p-0">
+                    <div class="relative h-40 shrink-0 overflow-hidden">
+                        {#if portraitOf(character)}
+                            <img
+                                src={portraitOf(character)}
+                                alt=""
+                                class="absolute inset-0 size-full object-cover object-top"
+                            />
+                        {/if}
+                        <span
+                            class="absolute inset-0"
+                            style="background: linear-gradient(to top, var(--theme-card-bg) 4%, color-mix(in srgb, var(--theme-card-bg) 45%, transparent) 42%, transparent 76%);"
+                        ></span>
+                        <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
+                            <div class="min-w-0">
+                                <div class="break-words text-base font-black text-(--theme-card-text)">{character}</div>
+                                <div class="text-sm text-(--theme-modal-text)/55">
+                                    {planRowsFor(character).length} 套方案
+                                </div>
+                            </div>
+                            {#if elementIcons[characterCards.find((c) => c.name === character)?.element ?? '']}
+                                <img
+                                    src={elementIcons[characterCards.find((c) => c.name === character)?.element ?? '']}
+                                    alt=""
+                                    class="size-6 shrink-0 object-contain"
+                                />
+                            {/if}
+                        </div>
+                    </div>
+                    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
+                        {#each planRowsFor(character) as row, rowIndex (row.key)}
+                            <SubstatPlanCard
+                                index={rowIndex}
+                                name={row.name}
+                                slots={row.slots}
+                                standard={row.standard}
+                                origin={row.origin}
+                                expanded={isExpanded(row)}
+                                onexpand={() => toggleExpand(row)}
+                            >
+                                {#snippet actions()}
+                                    {#if isCurrentPlan(character, row.slots)}
+                                        <span class="glass rounded-full px-2.5 py-1 text-sm">已是当前方案</span>
+                                    {:else}
+                                        <button
+                                            type="button"
+                                            onclick={() => applyPlan(character, row.slots, row.name)}
+                                            class="rounded-full px-3 py-1.5 text-sm font-medium"
+                                            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
+                                        >
+                                            一键套用
+                                        </button>
+                                    {/if}
+                                {/snippet}
+                            </SubstatPlanCard>
+                        {/each}
+                    </div>
+                </section>
+            {/each}
+        </div>
+    {:else if !selected}
         <!-- 一级：选角色 -->
         <div class="flex h-full min-h-0 flex-col gap-3">
             <div class="bento-flat flex flex-wrap items-center gap-2 p-2">
