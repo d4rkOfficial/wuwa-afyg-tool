@@ -16,10 +16,11 @@
     import { getActiveId } from '$lib/data/project.svelte'
     import { attachSessionScroll, readSessionScroll, readSessionTab, writeSessionTab } from '$lib/data/view-session'
     import { ELEMENT_COLORS } from '$lib/consts/game-terms'
+    import { getAccent, getActiveId as getThemeMode, tagColorOf } from '$lib/theme'
+    import { hexToOklch } from '$lib/theme/tag-ink'
     import type { CharacterInfo, CharacterTag, WeaponInfo } from '$lib/api/types'
     import type { CharSlot } from '$lib/types/project'
     import Icon from '@iconify/svelte'
-    import Button from '$lib/components/ui/button.svelte'
     import { fallbackIcon } from '$lib/utils/icons'
     import type { ComponentsProps } from '$lib/types'
     import {
@@ -104,10 +105,15 @@
     }
     /** @desc 角色定位标签（v3 角色详情带回；老缓存里没有该字段时兜底为空） */
     let charTags = $derived(charData?.tags ?? [])
-    /** @desc 标签色：上游缺色时回落到当前文字色，保证边框/底色/图标三处取色一致 */
-    const tagColor = (tag: CharacterTag): string => tag.color || 'currentColor'
+    /** @desc 标签色：由当前主题的列/行计算，不再直接使用上游色值 */
+    const accent = $derived(getAccent())
+    const themeMode = $derived(getThemeMode() === 'light' ? ('light' as const) : ('dark' as const))
+    const tagColor = (tag: CharacterTag): string =>
+        tag.color
+            ? tagColorOf(tag.color, accent.column, accent.row, themeMode, (hex) => hexToOklch(hex).h)
+            : 'var(--theme-accent-text)'
     /**
-     * @desc 角色固有节点（固有技能 / 固有属性）：上游同一节点会成对重复，先按 name+desc 去重（见 `./quick-lookup.utils`）。
+     * @desc 角色固有节点：`inherentSkills` / `statNodes` 已拆分；上游同一节点会成对重复，先按 name+desc 去重（见 `./quick-lookup.utils`）。
      *
      * 顺带记下本页各 `{#each}` 的 key 依据（**上游真源采样**：nanoka `ww/3.7`，全部 64 个角色）：
      *  - `charTags` → `tag.id`（上游对象键，天然唯一）；`charNames` / 右键菜单项 → 索引 / 常量自身唯一；
@@ -117,10 +123,9 @@
      *    `statNodeKey`（name+desc）作 key。
      *  改这些 key 前请重新采样真源，别凭「看起来唯一」判断（T9 教训：重复 key 是运行时报错，不是警告）。
      */
-    let statNodes = $derived(dedupeStatNodes(charData?.statNodes ?? []))
-    /** @desc 固有技能（名字不以「提升」结尾）与固有属性（以「提升」结尾，按名称+数值排序） */
-    let inherentSkills = $derived(statNodes.filter((n) => !n.name.endsWith('提升')))
-    let statAttrs = $derived(statNodes.filter((n) => n.name.endsWith('提升')))
+    /** @desc 固有技能 / 固有属性已在 info 结构中拆开；两边都先按 name+desc 去重 */
+    let inherentSkills = $derived(dedupeStatNodes(charData?.inherentSkills ?? []))
+    let statAttrs = $derived(dedupeStatNodes(charData?.statNodes ?? []))
     let sortedStatAttrs = $derived([...statAttrs].sort(compareStatAttrs))
     /** @desc 普通技能数与技能区卡片总数（普通 + 固有），用于「跳转下一技能」按钮的末项判定 */
     let skillsLen = $derived(charData?.skills.length ?? 0)
@@ -331,31 +336,29 @@
 </script>
 
 <!-- @desc 速查内容根容器：填充父级 flex-col（非滚动），内含角色 tab 栏（顶部或底部）+ 滚动正文 -->
-<div class="flex min-h-0 flex-1 flex-col {className}" style={styleProp}>
+<div class="flex min-h-0 flex-1 flex-col gap-2 p-2 {className}" style={styleProp}>
     {#if tabBarPosition === 'top'}
-        <!-- @desc 角色 tab 切换栏（带头像图标）：顶部，透明底 + 下边框分隔 -->
-        <div class="flex shrink-0 gap-1 border-b px-5 py-2" style="border-color: var(--theme-divider-border);">
+        <div class="bento-flat flex shrink-0 gap-1 overflow-x-auto rounded-xl p-1">
             {#each charNames as name, i (i)}
                 <button
+                    type="button"
+                    data-press=""
                     onclick={() => {
                         selectChar(i)
                     }}
                     class={[
-                        'rounded-none px-3 py-1 text-sm font-medium transition-colors',
+                        'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-black transition-colors',
                         i === charIndex
-                            ? 'text-(--theme-accent-text)'
-                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-modal-text)/5'
+                            ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-focused)'
                     ].join(' ')}
-                    style={i === charIndex
-                        ? 'background: color-mix(in srgb, var(--theme-accent-bg) 15%, transparent);'
-                        : ''}
                 >
                     {#if img(charIcons[name])}<img
                             src={img(charIcons[name])}
-                            alt={name}
+                            alt=""
                             use:fallbackIcon={'/icons/placeholder-character.svg'}
-                            class="inline size-4 mr-1 rounded-full object-cover"
-                        />{/if}{name}
+                            class="size-5 shrink-0 rounded-full object-cover"
+                        />{/if}<span class="one-line">{name}</span>
                 </button>
             {/each}
         </div>
@@ -367,64 +370,53 @@
         class="min-h-0 flex-1 overflow-y-auto hide-scrollbar select-text"
         oncontextmenu={handleCtxMenu}
     >
-        <div class="px-5 py-4">
+        <div class="px-0.5 py-0.5">
             {#if loading}
                 <div class="flex items-center justify-center py-16 text-sm text-(--theme-modal-text)/50">加载中...</div>
             {:else if charData}
-                <div class="space-y-5">
+                <div class="flex flex-col gap-3">
                     <!-- @desc 角色头部：头像 + 名字 + 星级 + 属性 + 武器类型 -->
-                    <div class="flex items-center gap-3">
+                    <div class="bento flex items-center gap-3 p-4" style="--i: 0">
                         {#if img(charIcons[currentSlot.character ?? ''])}<img
                                 src={img(charIcons[currentSlot.character ?? ''])}
                                 alt=""
                                 use:fallbackIcon={'/icons/placeholder-character.svg'}
-                                class="size-10 rounded-none object-contain"
+                                class="size-14 rounded-xl object-contain"
                                 style="background: var(--theme-input-bg);"
                             />{/if}
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-base font-black tracking-tight">{currentSlot.character}</span>
+                        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                            <span class="one-line text-xl font-black tracking-tight">{currentSlot.character}</span>
                             <span class="text-sm text-(--theme-buff-yellow-text)">{'★'.repeat(charData.rarity)}</span>
                             {#if img(elementIcons[charData.element])}<img
                                     src={img(elementIcons[charData.element])}
-                                    alt={charData.element}
-                                    class="size-4"
-                                    title={charData.element}
+                                    alt=""
+                                    class="size-5"
                                 />{:else}
                                 <span
-                                    class="rounded-none px-1.5 py-0.5 text-sm"
+                                    class="rounded-lg px-1.5 py-0.5 text-xs"
                                     style="background: var(--theme-input-bg);">{charData.element}</span
                                 >{/if}
                             {#if img(weaponTypeIcons[charData.weaponType])}<img
                                     src={img(weaponTypeIcons[charData.weaponType])}
-                                    alt={charData.weaponType}
-                                    class="size-4 w-icon"
-                                    title={charData.weaponType}
+                                    alt=""
+                                    class="size-5 w-icon"
                                 />{:else}
                                 <span
-                                    class="rounded-none px-1.5 py-0.5 text-sm"
+                                    class="rounded-lg px-1.5 py-0.5 text-xs"
                                     style="background: var(--theme-input-bg);">{charData.weaponType}</span
                                 >{/if}
                         </div>
                     </div>
                     <!-- @desc 角色标签区：上游定位标签（主力输出/快速协奏…）；图标是白色蒙版，用同一「墨水色」上色 -->
                     {#if charTags.length > 0}
-                        <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                            <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <Icon
-                                    icon="mdi:tag-multiple-outline"
-                                    class="size-4 shrink-0"
-                                    style="color: var(--theme-accent-text);"
-                                />
-                                <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">角色标签</h3>
-                            </div>
+                        <section class="bento p-4" style="--i: 1">
                             <div class="flex flex-wrap gap-2">
                                 {#each charTags as tag (tag.id)}
                                     <span
-                                        class="tag-chip inline-flex items-center gap-1.5 rounded-none border px-2 py-1 text-[11px] font-black"
+                                        class="tag-chip inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-black"
                                         style="--tag-color: {tagColor(
                                             tag
                                         )}; border-color: color-mix(in srgb, var(--tag-ink) 45%, transparent); background: color-mix(in srgb, var(--tag-ink) 12%, transparent);"
-                                        title={tag.desc || tag.name}
                                     >
                                         {#if img(tagIcons[tag.icon])}
                                             <span
@@ -443,44 +435,34 @@
                         </section>
                     {/if}
                     <!-- @desc 基础属性区：Lv90 生命/攻击/防御/谐度破坏增幅 -->
-                    <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                        <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            <Icon
-                                icon="mdi:chart-box-outline"
-                                class="size-4 shrink-0"
-                                style="color: var(--theme-accent-text);"
-                            />
-                            <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">
-                                基础属性 (Lv90)
-                            </h3>
-                        </div>
+                    <section class="bento p-4" style="--i: 2">
                         <div class="grid grid-cols-4 gap-2">
                             <div
-                                class="rounded-none border p-2.5 text-center"
+                                class="rounded-lg border p-2.5 text-center"
                                 style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                             >
-                                <div class="text-[10px] text-(--theme-modal-text)/40">基础生命</div>
+                                <div class="text-xs text-(--theme-modal-text)/40">基础生命</div>
                                 <div class="mt-0.5 text-sm font-black tabular-nums">{charData.lv90BaseStats.hp}</div>
                             </div>
                             <div
-                                class="rounded-none border p-2.5 text-center"
+                                class="rounded-lg border p-2.5 text-center"
                                 style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                             >
-                                <div class="text-[10px] text-(--theme-modal-text)/40">基础攻击</div>
+                                <div class="text-xs text-(--theme-modal-text)/40">基础攻击</div>
                                 <div class="mt-0.5 text-sm font-black tabular-nums">{charData.lv90BaseStats.atk}</div>
                             </div>
                             <div
-                                class="rounded-none border p-2.5 text-center"
+                                class="rounded-lg border p-2.5 text-center"
                                 style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                             >
-                                <div class="text-[10px] text-(--theme-modal-text)/40">基础防御</div>
+                                <div class="text-xs text-(--theme-modal-text)/40">基础防御</div>
                                 <div class="mt-0.5 text-sm font-black tabular-nums">{charData.lv90BaseStats.def}</div>
                             </div>
                             <div
-                                class="rounded-none border p-2.5 text-center"
+                                class="rounded-lg border p-2.5 text-center"
                                 style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                             >
-                                <div class="text-[10px] text-(--theme-modal-text)/40">谐度破坏增幅</div>
+                                <div class="text-xs text-(--theme-modal-text)/40">谐度破坏增幅</div>
                                 <div class="mt-0.5 text-sm font-black tabular-nums">
                                     {charData.lv90BaseStats.tuneBreakBoost}
                                 </div>
@@ -489,30 +471,14 @@
                     </section>
                     <!-- @desc 武器区：图标/名字/星级/基础攻击/副属性 + 武器效果富文本 -->
                     {#if currentSlot.weapon}
-                        <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                            <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <Icon
-                                    icon="mdi:sword"
-                                    class="size-4 shrink-0"
-                                    style="color: var(--theme-accent-text);"
-                                />
-                                <h3
-                                    data-jump="weapon"
-                                    class="text-base font-black tracking-tight text-(--theme-modal-text)"
-                                >
-                                    武器
-                                </h3>
-                            </div>
-                            <div
-                                class="rounded-none border p-3 space-y-2"
-                                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                            >
+                        <section class="bento p-4" style="--i: 3" data-jump="weapon">
+                            <div class="bento-flat flex flex-col gap-2 rounded-xl p-3">
                                 <div class="flex items-center gap-2">
                                     {#if img(weaponIcons[currentSlot.weapon])}<img
                                             src={img(weaponIcons[currentSlot.weapon])}
                                             alt=""
                                             use:fallbackIcon={'/icons/placeholder-weapon.svg'}
-                                            class="size-8 rounded-none object-contain"
+                                            class="size-8 rounded-lg object-contain"
                                             style="background: var(--theme-input-bg);"
                                         />{/if}
                                     <div>
@@ -537,10 +503,7 @@
                                         {/if}
                                     </div>
                                 </div>
-                                {#if weaponData}<div
-                                        class="border-t pt-2 mt-2 text-sm text-(--theme-modal-text)/60 leading-relaxed"
-                                        style="border-color: var(--theme-divider-border);"
-                                    >
+                                {#if weaponData}<div class="mt-1 text-sm leading-relaxed text-(--theme-modal-text)/60">
                                         {@html rd(weaponData.effect.desc)}
                                     </div>{/if}
                             </div>
@@ -548,30 +511,14 @@
                     {/if}
                     <!-- @desc 首位声骸区：图标/名字/Cost/套装名 + 声骸技能描述 -->
                     {#if currentSlot.echoes[0]?.name}
-                        <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                            <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <Icon
-                                    icon="mdi:star-four-points-outline"
-                                    class="size-4 shrink-0"
-                                    style="color: var(--theme-accent-text);"
-                                />
-                                <h3
-                                    data-jump="echo"
-                                    class="text-base font-black tracking-tight text-(--theme-modal-text)"
-                                >
-                                    首位声骸
-                                </h3>
-                            </div>
-                            <div
-                                class="rounded-none border p-3"
-                                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                            >
+                        <section class="bento p-4" style="--i: 4" data-jump="echo">
+                            <div class="bento-flat rounded-xl p-3">
                                 <div class="flex items-center gap-2">
                                     {#if img(echoIcons[currentSlot.echoes[0].name])}<img
                                             src={img(echoIcons[currentSlot.echoes[0].name])}
                                             alt=""
                                             use:fallbackIcon={'/icons/placeholder-echo.svg'}
-                                            class="size-8 rounded-none object-contain"
+                                            class="size-8 rounded-lg object-contain"
                                             style="background: var(--theme-input-bg);"
                                         />{/if}
                                     <div class="text-sm font-black tracking-tight">
@@ -584,8 +531,7 @@
                                     </div>
                                 </div>
                                 {#if echoSkillData}<div
-                                        class="mt-2 text-sm text-(--theme-modal-text)/60 leading-relaxed border-t pt-2"
-                                        style="border-color: var(--theme-divider-border);"
+                                        class="mt-2 text-sm leading-relaxed text-(--theme-modal-text)/60"
                                     >
                                         {@html rd(echoSkillData.desc)}
                                     </div>{/if}
@@ -594,27 +540,16 @@
                     {/if}
                     <!-- @desc 套装加成区：逐套装展示已装备件数对应的加成描述 -->
                     {#if setBonuses}
-                        <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                            <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <Icon
-                                    icon="mdi:layers-outline"
-                                    class="size-4 shrink-0"
-                                    style="color: var(--theme-accent-text);"
-                                />
-                                <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">套装加成</h3>
-                            </div>
-                            <div class="space-y-3">
+                        <section class="bento p-4" style="--i: 5">
+                            <div class="flex flex-col gap-2">
                                 {#each setBonuses as set (set.name)}
-                                    <div
-                                        class="rounded-none border p-3"
-                                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                                    >
+                                    <div class="bento-flat rounded-xl p-3">
                                         <div class="flex items-center gap-2 mb-2">
                                             {#if img(setIcons[set.name])}<img
                                                     src={img(setIcons[set.name])}
                                                     alt=""
                                                     use:fallbackIcon={'/icons/placeholder-echo-set.svg'}
-                                                    class="size-6 rounded-none object-contain"
+                                                    class="size-6 rounded-lg object-contain"
                                                     style="background: var(--theme-input-bg);"
                                                 />{/if}
                                             <span class="text-sm font-black tracking-tight">{set.name}</span>
@@ -639,66 +574,45 @@
                         </section>
                     {/if}
                     <!-- @desc 技能区：普通技能（含倍率数值/偏谐值/共鸣能量明细）+ 固有技能 -->
-                    <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                        <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            <Icon
-                                icon="mdi:gesture-tap"
-                                class="size-4 shrink-0"
-                                style="color: var(--theme-accent-text);"
-                            />
-                            <h3 data-jump="skill" class="text-base font-black tracking-tight text-(--theme-modal-text)">
-                                技能
-                            </h3>
-                        </div>
-                        <div class="space-y-3">
+                    <section class="bento p-4" style="--i: 6" data-jump="skill">
+                        <div class="flex flex-col gap-2">
                             {#each charData.skills as skill, i (skill.name)}
-                                <div
-                                    class="rounded-none border"
-                                    data-skill-index={i}
-                                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                                >
+                                <div class="bento-flat rounded-xl" data-skill-index={i}>
                                     <div
-                                        class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-(--theme-modal-text)"
+                                        class="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-(--theme-modal-text)"
                                     >
                                         <span
-                                            class="rounded-none px-1.5 py-0.5 text-sm text-(--theme-modal-text)/50"
-                                            style="background: color-mix(in srgb, var(--theme-modal-text) 8%, transparent);"
+                                            class="shrink-0 rounded-md bg-(--theme-input-bg) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/50"
                                             >{skill.type}</span
                                         >
-                                        <span>{skill.name}</span>
+                                        <span class="one-line min-w-0 flex-1 text-sm font-black">{skill.name}</span>
                                         {#if i + 1 < skillCount}
                                             <button
                                                 onclick={() => jumpToSkill(i + 1)}
-                                                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-none border px-2 py-0.5 text-[10px] text-(--theme-modal-text)/55 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)"
-                                                style="border-color: var(--theme-divider-border);"
-                                                title="跳转到下一个技能"
+                                                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-(--theme-divider-border) px-2 py-0.5 text-xs text-(--theme-modal-text)/55 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)"
                                             >
                                                 <Icon icon="mdi:arrow-down-bold" class="size-3 shrink-0" />
                                                 跳转到{nextSkillTypeName(i)}
                                             </button>
                                         {/if}
                                     </div>
-                                    <div
-                                        class="border-t px-3 py-2 text-sm text-(--theme-modal-text)/60 leading-relaxed"
-                                        style="border-color: var(--theme-divider-border);"
-                                    >
+                                    <div class="px-3 pb-2 text-sm leading-relaxed text-(--theme-modal-text)/60">
                                         {@html rd(skill.desc)}
                                     </div>
                                     {#if skill.values.length > 0}
-                                        <div
-                                            class="border-t px-3 py-2 space-y-0.5"
-                                            style="border-color: var(--theme-divider-border);"
-                                        >
+                                        <div class="flex flex-col gap-1 px-3 pb-3">
                                             {#each skill.values as [vname, vvalue, velement, venergy, vtune] (vname)}
                                                 <div
-                                                    class="flex flex-col px-1 py-0.5 text-sm text-(--theme-modal-text)/70 even:bg-[color-mix(in_srgb,var(--theme-modal-text)_5%,transparent)]"
+                                                    class="rounded-lg bg-(--theme-input-bg) px-2 py-1.5 text-sm text-(--theme-modal-text)/70"
                                                 >
                                                     <div class="flex items-center justify-between gap-2">
                                                         <span
-                                                            class="max-w-[50%] break-words text-(--theme-modal-text)/50"
+                                                            class="one-line min-w-0 flex-1 text-(--theme-modal-text)/50"
                                                             >{vname}</span
                                                         >
-                                                        <span class="flex items-center gap-2 text-[12px] leading-snug">
+                                                        <span
+                                                            class="flex shrink-0 items-center gap-2 text-xs leading-snug"
+                                                        >
                                                             <span class="tabular-nums whitespace-nowrap">{vvalue}</span>
                                                             {#if velement}
                                                                 <span
@@ -713,13 +627,13 @@
                                                         <div class="mt-1 flex items-center justify-end gap-1.5">
                                                             {#if vtune != null}
                                                                 <span
-                                                                    class="rounded-none border border-(--theme-accent-bg) px-1.5 py-0.5 text-[11px] tabular-nums whitespace-nowrap text-(--theme-accent-text) opacity-75"
+                                                                    class="rounded-md border border-(--theme-accent-bg) px-1.5 py-0.5 text-xs tabular-nums whitespace-nowrap text-(--theme-accent-text) opacity-75"
                                                                     >{vtune} 偏谐值</span
                                                                 >
                                                             {/if}
                                                             {#if venergy != null}
                                                                 <span
-                                                                    class="rounded-none border border-(--theme-accent-bg) px-1.5 py-0.5 text-[11px] tabular-nums whitespace-nowrap text-(--theme-accent-text) opacity-75"
+                                                                    class="rounded-md border border-(--theme-accent-bg) px-1.5 py-0.5 text-xs tabular-nums whitespace-nowrap text-(--theme-accent-text) opacity-75"
                                                                     >{venergy} 共鸣能量</span
                                                                 >
                                                             {/if}
@@ -732,36 +646,26 @@
                                 </div>
                             {/each}
                             {#each inherentSkills as skill, j (statNodeKey(skill))}
-                                <div
-                                    class="rounded-none border"
-                                    data-skill-index={skillsLen + j}
-                                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                                >
+                                <div class="bento-flat rounded-xl" data-skill-index={skillsLen + j}>
                                     <div
-                                        class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-(--theme-modal-text)"
+                                        class="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-(--theme-modal-text)"
                                     >
                                         <span
-                                            class="rounded-none px-1.5 py-0.5 text-sm text-(--theme-modal-text)/50"
-                                            style="background: color-mix(in srgb, var(--theme-modal-text) 8%, transparent);"
+                                            class="shrink-0 rounded-md bg-(--theme-input-bg) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/50"
                                             >固有技能</span
                                         >
-                                        <span>{skill.name}</span>
+                                        <span class="one-line min-w-0 flex-1 text-sm font-black">{skill.name}</span>
                                         {#if skillsLen + j + 1 < skillCount}
                                             <button
                                                 onclick={() => jumpToSkill(skillsLen + j + 1)}
-                                                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-none border px-2 py-0.5 text-[10px] text-(--theme-modal-text)/55 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)"
-                                                style="border-color: var(--theme-divider-border);"
-                                                title="跳转到下一个技能"
+                                                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-(--theme-divider-border) px-2 py-0.5 text-xs text-(--theme-modal-text)/55 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)"
                                             >
                                                 <Icon icon="mdi:arrow-down-bold" class="size-3 shrink-0" />
                                                 跳转到{inherentSkills[j + 1]?.name ?? '下一个技能'}
                                             </button>
                                         {/if}
                                     </div>
-                                    <div
-                                        class="border-t px-3 py-2 text-sm text-(--theme-modal-text)/60 leading-relaxed"
-                                        style="border-color: var(--theme-divider-border);"
-                                    >
+                                    <div class="px-3 pb-2 text-sm leading-relaxed text-(--theme-modal-text)/60">
                                         {@html rd(skill.desc)}
                                     </div>
                                 </div>
@@ -770,27 +674,11 @@
                     </section>
                     <!-- @desc 固有属性区：双列网格展示「XX提升」数值 -->
                     {#if statAttrs.length > 0}
-                        <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                            <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <Icon
-                                    icon="mdi:tune-variant"
-                                    class="size-4 shrink-0"
-                                    style="color: var(--theme-accent-text);"
-                                />
-                                <h3
-                                    data-jump="innate"
-                                    class="text-base font-black tracking-tight text-(--theme-modal-text)"
-                                >
-                                    固有属性
-                                </h3>
-                            </div>
+                        <section class="bento p-4" style="--i: 7" data-jump="innate">
                             <div class="grid grid-cols-2 gap-2">
                                 {#each sortedStatAttrs as attr (statNodeKey(attr))}
-                                    <div
-                                        class="rounded-none border p-2.5"
-                                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                                    >
-                                        <div class="text-[10px] text-(--theme-modal-text)/40">{attr.name}</div>
+                                    <div class="bento-flat rounded-xl p-2.5">
+                                        <div class="one-line text-xs text-(--theme-modal-text)/40">{attr.name}</div>
                                         {#if attr.desc}
                                             <div class="mt-0.5 text-sm font-black tabular-nums leading-relaxed">
                                                 {@html rd(attr.desc)}
@@ -803,32 +691,15 @@
                     {/if}
                     <!-- @desc 共鸣链区：C1~C6 描述 -->
                     {#if charData.chains.length > 0}
-                        <section class="border-t pt-4" style="border-color: var(--theme-divider-border);">
-                            <div class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <Icon
-                                    icon="mdi:link-variant"
-                                    class="size-4 shrink-0"
-                                    style="color: var(--theme-accent-text);"
-                                />
-                                <h3
-                                    data-jump="chain"
-                                    class="text-base font-black tracking-tight text-(--theme-modal-text)"
-                                >
-                                    共鸣链
-                                </h3>
-                            </div>
-                            <div class="space-y-3">
+                        <section class="bento p-4" style="--i: 8" data-jump="chain">
+                            <div class="flex flex-col gap-2">
                                 {#each charData.chains as chain, i (chain.name)}
-                                    <div
-                                        class="rounded-none border px-3 py-2"
-                                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                                    >
+                                    <div class="bento-flat rounded-xl px-3 py-2">
                                         <div class="flex items-center gap-2 text-sm font-black tracking-tight">
-                                            <span class="text-sm text-(--theme-modal-text)/40">C{i + 1}</span><span
-                                                >{chain.name}</span
-                                            >
+                                            <span class="shrink-0 text-xs text-(--theme-modal-text)/40">C{i + 1}</span>
+                                            <span class="one-line min-w-0 flex-1">{chain.name}</span>
                                         </div>
-                                        <div class="mt-1 text-sm text-(--theme-modal-text)/60 leading-relaxed">
+                                        <div class="mt-1 text-sm leading-relaxed text-(--theme-modal-text)/60">
                                             {@html rd(chain.desc)}
                                         </div>
                                     </div>
@@ -845,38 +716,26 @@
         </div>
     </div>
     {#if tabBarPosition === 'bottom'}
-        <!-- @desc 角色 tab 切换栏（带头像图标）：底部，透明底 + 上边框分隔。
-             容器查询两级收起：容器 = 本行内容盒 = 侧栏宽度 − px-5×2（侧栏可拖动 200~600 → 内容盒 160~560，与视口无关）：
-               ① ≥320px：头像 + 角色名；② <320px：隐藏名字只留头像（顺带把头像的 mr-1 归零）；
-               ③ <200px：纯图标（按钮内边距 px-3 → px-1.5）。
-             阈值依据：3 个「头像 + 4 字名字」按钮 Chromium 实测 280px（头像 16 + mr 4 + px-3 24 + 名字 56），
-             取 320px 留 40px 余量；<200px 只在侧栏拖到 200~239px 时才可达，是「特别紧凑」档。
-             名字一律 whitespace-nowrap：任何宽度都不换行。
-             调阈值：全局替换本行内的 @[320px] / @max-[320px]（名字档，2 处）、@max-[200px]（紧凑档，1 处）即可 -->
-        <div
-            class="@container flex shrink-0 gap-1 border-t px-5 py-2"
-            style="border-color: var(--theme-divider-border);"
-        >
+        <div class="@container bento-flat flex shrink-0 gap-1 overflow-x-auto rounded-xl p-1">
             {#each charNames as name, i (i)}
                 <button
+                    type="button"
+                    data-press=""
                     onclick={() => {
                         selectChar(i)
                     }}
                     class={[
-                        'rounded-none px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors @max-[200px]:px-1.5',
+                        'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-black whitespace-nowrap transition-colors @max-[200px]:px-1.5',
                         i === charIndex
-                            ? 'text-(--theme-accent-text)'
-                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-modal-text)/5'
+                            ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-focused)'
                     ].join(' ')}
-                    style={i === charIndex
-                        ? 'background: color-mix(in srgb, var(--theme-accent-bg) 15%, transparent);'
-                        : ''}
                 >
                     {#if img(charIcons[name])}<img
                             src={img(charIcons[name])}
-                            alt={name}
+                            alt=""
                             use:fallbackIcon={'/icons/placeholder-character.svg'}
-                            class="inline size-4 mr-1 rounded-full object-cover @max-[320px]:mr-0"
+                            class="inline size-5 shrink-0 rounded-full object-cover"
                         />{/if}<span class="whitespace-nowrap {img(charIcons[name]) ? 'hidden @[320px]:inline' : ''}"
                         >{name}</span
                     >
@@ -902,72 +761,44 @@
     >
         <div
             bind:this={ctxMenuEl}
-            class="animate-pop-in absolute min-w-36 rounded-none border bg-(--theme-modal-bg) py-1 backdrop-blur-lg"
-            style="border-color: var(--theme-divider-border); left: {ctxPos.x}px; top: {ctxPos.y}px; visibility: {ctxMeasured
+            class="animate-pop-in glass absolute min-w-40 rounded-xl border p-1.5"
+            style="left: {ctxPos.x}px; top: {ctxPos.y}px; visibility: {ctxMeasured
                 ? 'visible'
-                : 'hidden'};"
+                : 'hidden'}; background: color-mix(in srgb, var(--theme-modal-bg) 92%, transparent); border-color: var(--theme-divider-border);"
         >
-            <Button
-                data-press="none"
-                variant="text"
-                size="none"
-                bare
+            <button
+                type="button"
+                data-press=""
                 onclick={handleCopy}
-                backgroundImage="transparent"
-                class="w-full justify-start gap-2 px-3 py-1.5 text-sm text-left text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
-                ><Icon icon="mdi:content-copy" class="size-3.5 shrink-0" /> 复制</Button
+                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-card-bg-focused)"
             >
+                <Icon icon="mdi:content-copy" class="size-4 shrink-0" />
+                <span class="one-line">复制</span>
+            </button>
             {#if showCustomHitOption}
-                <div class="border-t my-1" style="border-color: var(--theme-divider-border);"></div>
-            {/if}
-            {#if showCustomHitOption}
-                <Button
-                    data-press="none"
-                    variant="text"
-                    size="none"
-                    bare
+                <button
+                    type="button"
+                    data-press=""
                     disabled={locked}
                     onclick={handleCreateCustomHit}
-                    backgroundImage="transparent"
-                    class="w-full justify-start gap-2 px-3 py-1.5 text-sm text-left text-(--theme-buff-yellow-text) transition-colors hover:bg-(--theme-modal-text)/5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                    title={locked ? '已锁定，无法创建自定义直伤' : undefined}
-                    ><Icon icon="mdi:plus-circle-outline" class="size-3.5 shrink-0" /> 创建自定义直伤</Button
+                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-buff-yellow-text) transition-colors hover:bg-(--theme-card-bg-focused) disabled:cursor-not-allowed disabled:opacity-40"
                 >
+                    <Icon icon="mdi:plus-circle-outline" class="size-4 shrink-0" />
+                    <span class="one-line">创建自定义直伤</span>
+                </button>
             {/if}
-            <div class="border-t my-1" style="border-color: var(--theme-divider-border);"></div>
-            <!-- ⛔ TEMP-HIDDEN（临时隐藏）：跳转到顶部/底部按钮，恢复时删掉本段注释标记即可
-            <Button
-                data-press="none"
-                variant="text"
-                size="none"
-                bare
-                onclick={handleScrollTop}
-                backgroundImage="transparent"
-                class="w-full justify-start gap-2 px-3 py-1.5 text-sm text-left text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
-                ><Icon icon="mdi:arrow-up-bold-outline" class="size-3.5 shrink-0" /> 跳转到顶部</Button
-            >
-            <Button
-                data-press="none"
-                variant="text"
-                size="none"
-                bare
-                onclick={handleScrollBottom}
-                backgroundImage="transparent"
-                class="w-full justify-start gap-2 px-3 py-1.5 text-sm text-left text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
-                ><Icon icon="mdi:arrow-down-bold-outline" class="size-3.5 shrink-0" /> 跳转到底部</Button
-            >
-            ⛔ TEMP-HIDDEN-END -->
-            <!-- ⛔ TEMP-HIDDEN（临时隐藏）：跳转到底部下方那条分割线（上方已有分割线，避免重复）
-            <div class="border-t my-1" style="border-color: var(--theme-divider-border);"></div>
-            ⛔ TEMP-HIDDEN-END -->
+            <div class="h-1"></div>
             <!-- @desc 快速跳转：武器 / 首位声骸 / 技能 / 固有属性 / 共鸣链 -->
             {#each [{ key: 'weapon', label: '跳转到武器', icon: 'mdi:sword' }, { key: 'echo', label: '跳转到首位声骸', icon: 'mdi:circle-double' }, { key: 'skill', label: '跳转到技能', icon: 'mdi:flash-outline' }, { key: 'innate', label: '跳转到固有属性', icon: 'mdi:star-four-points-outline' }, { key: 'chain', label: '跳转到共鸣链', icon: 'mdi:link-variant' }] as item (item.key)}
                 <button
-                    data-press="none"
+                    type="button"
+                    data-press=""
                     onclick={() => jumpToSection(item.key)}
-                    class="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
-                    ><Icon icon={item.icon} class="size-3.5 shrink-0" /> {item.label}</button
+                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-card-bg-focused)"
                 >
+                    <Icon icon={item.icon} class="size-4 shrink-0" />
+                    <span class="one-line">{item.label}</span>
+                </button>
             {/each}
         </div>
     </div>
@@ -987,7 +818,7 @@
     .tag-chip-icon {
         background-color: var(--tag-ink);
     }
-    @supports (color: oklch(from red l c h)) {
+    @supports (color: oklch(from currentColor l c h)) {
         .tag-chip {
             --tag-ink: oklch(from var(--tag-color) var(--theme-tag-ink-l, l) c h);
         }
@@ -1000,45 +831,45 @@
         font-weight: 700;
     }
     :global(.rich-color-highlight) {
-        color: var(--theme-accent-bg, #818cf8);
+        color: var(--theme-accent-bg);
         font-weight: 600;
     }
     :global(.rich-color-ice) {
-        color: var(--theme-element-冷凝, #888);
+        color: var(--theme-element-冷凝);
     }
     :global(.rich-color-fire) {
-        color: var(--theme-element-热熔, #888);
+        color: var(--theme-element-热熔);
     }
     :global(.rich-color-thunder) {
-        color: var(--theme-element-导电, #888);
+        color: var(--theme-element-导电);
     }
     :global(.rich-color-wind) {
-        color: var(--theme-element-气动, #888);
+        color: var(--theme-element-气动);
     }
     :global(.rich-color-light) {
-        color: var(--theme-element-衍射, #888);
+        color: var(--theme-element-衍射);
     }
     :global(.rich-color-dark) {
-        color: var(--theme-element-湮灭, #888);
+        color: var(--theme-element-湮灭);
     }
     :global(.rich-size-xl) {
         font-size: 1.125rem;
     }
     :global(.rich-size-xs) {
-        font-size: 0.625rem;
+        font-size: 0.875rem;
         opacity: 0.3;
     }
     :global(.rich-te) {
-        color: var(--theme-accent-bg, #818cf8);
-        border-bottom: 1px dashed var(--theme-accent-bg, #818cf8);
+        color: var(--theme-accent-bg);
+        border-bottom: 1px dashed var(--theme-accent-bg);
     }
     :global(.rich-highlight) {
-        background: color-mix(in srgb, var(--theme-accent-bg, #818cf8) 25%, transparent);
+        background: color-mix(in srgb, var(--theme-accent-bg) 25%, transparent);
         padding: 0 0.25em;
-        border-radius: 2px;
+        border-radius: var(--radius-xs);
     }
     :global(.rich-num) {
-        color: var(--theme-num, #ca8a04);
+        color: var(--theme-num);
     }
     :global(.hide-scrollbar) {
         scrollbar-width: none;

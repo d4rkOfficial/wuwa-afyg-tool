@@ -7,11 +7,10 @@
      */
     import { onMount, untrack } from 'svelte'
     import Icon from '@iconify/svelte'
-    import { CARD_SURFACE_STYLE } from '$lib/result/styles'
     import { COMPARISON_PALETTE } from '$lib/result/comparison'
     import { aggregateDirectDamageByType } from '$lib/calc/utils'
     import type { ResultEntry } from '$lib/calc/result.types'
-    import { joinStyle, mergeClass } from '$lib/utils/component-style'
+    import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
     import { cssVar, renderTypeCharts, type DoughnutChartInstance } from './chart-utils'
     import type { ShareItem } from './types'
@@ -60,34 +59,27 @@
 </script>
 
 <!-- ── 伤害占比：队伍 + 角色直伤类型 ── -->
-<section class={mergeClass(['rounded-none border', className])} style={joinStyle([CARD_SURFACE_STYLE, styleProp])}>
-    <div class="border-b px-4 py-3" style="border-color: var(--theme-divider-border);">
+<section class={mergeClass(['bento-flat overflow-hidden', className])} style={styleProp}>
+    <div class="p-4">
         <div class="flex items-center gap-2">
             <Icon icon="mdi:chart-pie" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h3 class="text-base font-black tracking-tight" style="color: var(--theme-modal-text);">伤害占比</h3>
-            <span class="text-[10px]" style="color: var(--theme-modal-text); opacity: 0.4;"
-                >（类型仅直伤，包括视为效应；多类型伤害独立成「a&b」组合类别）</span
-            >
+            <h3 class="text-lg font-black tracking-tight" style="color: var(--theme-modal-text);">伤害占比</h3>
         </div>
     </div>
-    <div class="p-4">
+    <div class="px-4 pb-4">
         <!-- 队伍占比：横向比例条 -->
-        <div
-            class="mb-4 rounded-none border px-4 py-3"
-            style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-modal-bg) 25%, transparent);"
-        >
-            <div class="mb-2 flex items-center justify-between text-[11px]" style="color: var(--theme-modal-text);">
-                <span class="font-black tracking-tight">队伍伤害占比</span>
-                <span class="tabular-nums" style="opacity: 0.5;">{Math.round(totalDamage).toLocaleString()}</span>
+        <div class="mb-4 rounded-(--radius-md) border p-4" style="border-color: var(--theme-card-border);">
+            <div class="mb-3 flex items-center justify-between text-sm" style="color: var(--theme-modal-text);">
+                <span class="one-line font-black tracking-tight">队伍伤害占比</span>
+                <span class="tabular-nums" style="opacity: 0.6;">{Math.round(totalDamage).toLocaleString()}</span>
             </div>
             <div
-                class="flex h-3 w-full overflow-hidden rounded-none"
+                class="flex h-4 w-full overflow-hidden rounded-full"
                 style="background: color-mix(in srgb, var(--theme-input-bg) 85%, transparent);"
             >
                 {#if totalDamage > 0}
                     {#each shareItems as item, i (item.key)}
                         {#if i > 0}
-                            <!-- 段间分割：取弹窗背景色（昼夜主题随 --theme-modal-bg 自动切换），使颜色交界清晰 -->
                             <div
                                 class="w-0.5 shrink-0"
                                 style="background: color-mix(in srgb, var(--theme-modal-bg) 92%, transparent);"
@@ -101,11 +93,11 @@
                     {/each}
                 {/if}
             </div>
-            <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
+            <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2">
                 {#each shareItems as item (item.key)}
-                    <div class="flex items-center gap-1.5 text-xs" style="color: var(--theme-modal-text);">
-                        <span class="size-2.5 rounded-none shrink-0" style="background: {item.color};"></span>
-                        <span class="truncate font-medium">{item.label}</span>
+                    <div class="flex items-center gap-1.5 text-sm" style="color: var(--theme-modal-text);">
+                        <span class="size-2.5 rounded-sm shrink-0" style="background: {item.color};"></span>
+                        <span class="one-line font-medium">{item.label}</span>
                         <span class="shrink-0 tabular-nums">
                             {Math.round(item.damage).toLocaleString()}
                             <span style="opacity: 0.5;">({((item.damage / totalDamage) * 100).toFixed(1)}%)</span>
@@ -117,44 +109,38 @@
 
         <!-- 三角色直伤类型占比，并排 -->
         {#if directDamageByType.length === 0}
-            <div class="py-6 text-center text-xs" style="color: var(--theme-modal-text); opacity: 0.4;">
+            <div class="py-8 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
                 暂无直伤数据
             </div>
         {:else}
             <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-                {#each directDamageByType as agg (agg.character)}
+                {#each directDamageByType as agg, index (agg.character)}
                     {@const el = charElements[agg.character]}
-                    {@const color = el ? cssVar(`--theme-element-${el}`, '#888') : '#888'}
+                    {@const color = el ? cssVar(`--theme-element-${el}`, '') : 'var(--theme-muted-text)'}
                     <div
-                        class="rounded-none border p-4"
-                        style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-modal-bg) 30%, transparent);"
+                        class="bento-flat overflow-hidden p-4"
+                        style="--i: {index}; border-color: color-mix(in srgb, {color} 45%, var(--theme-card-border));"
                     >
                         <div class="mb-2 flex items-center justify-between gap-2">
-                            <span class="flex items-center gap-1.5 text-xs font-black" style="color: {color};">
+                            <span class="flex items-center gap-1.5 text-sm font-black" style="color: {color};">
                                 <span class="size-2 rounded-full" style="background: {color};"></span>
                                 {agg.character}
                             </span>
-                            <span
-                                class="text-[10px] tabular-nums"
-                                style="color: var(--theme-modal-text); opacity: 0.5;"
-                            >
+                            <span class="text-xs tabular-nums" style="color: var(--theme-modal-text); opacity: 0.5;">
                                 {Math.round(agg.total).toLocaleString()}
                             </span>
                         </div>
                         <div class="mx-auto my-3 size-40">
                             <canvas use:registerTypeChartCanvas={agg.character} class="size-full"></canvas>
                         </div>
-                        <div class="space-y-1">
+                        <div class="space-y-1.5">
                             {#each agg.slices as s, ti (s.label)}
-                                <div
-                                    class="flex items-center gap-1.5 text-[10px]"
-                                    style="color: var(--theme-modal-text);"
-                                >
+                                <div class="flex items-center gap-1.5 text-sm" style="color: var(--theme-modal-text);">
                                     <span
                                         class="size-2 rounded-full shrink-0"
-                                        style="background: {COMPARISON_PALETTE[ti % COMPARISON_PALETTE.length]};"
+                                        style="background: var({COMPARISON_PALETTE[ti % COMPARISON_PALETTE.length]});"
                                     ></span>
-                                    <span class="truncate" title={s.label}>{s.label}</span>
+                                    <span class="one-line" title={s.label}>{s.label}</span>
                                     <span class="ml-auto shrink-0 tabular-nums" style="opacity: 0.6;">
                                         {s.pct.toFixed(1)}%
                                     </span>

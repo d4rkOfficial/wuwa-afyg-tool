@@ -35,20 +35,25 @@
     }: Props = $props()
 </script>
 
-<div class={mergeClass(['flex w-full items-center gap-2 pr-4', className || ''])} style={styleProp}>
+<div
+    class={mergeClass([
+        'flex min-h-11 w-full items-center gap-2 rounded-full border border-(--theme-card-border) bg-(--theme-input-bg) px-3 py-2 pr-4 transition-colors focus-within:border-(--theme-accent-bg)',
+        className || ''
+    ])}
+    style={styleProp}
+>
     <Icon icon="mdi:magnify" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
     <input
         bind:value
         {placeholder}
-        class="min-w-0 flex-1 bg-transparent text-sm outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/30"
+        class="min-w-0 flex-1 bg-transparent text-sm outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/30 focus-visible:shadow-none"
     />
     {#if value}
         <button
             onclick={() => (value = '')}
             data-sf="widget"
             data-sf-flat
-            class="rounded-none p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)/70"
-            style="--sf-base: var(--theme-input-bg)"
+            class="rounded-lg p-1 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)/70"
             aria-label={clearLabel}
         >
             <Icon icon="mdi:close" class="size-4" />

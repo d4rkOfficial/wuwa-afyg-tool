@@ -65,7 +65,7 @@ export const HEAD_PANE_ICON_PX = 14
 
 const CJK_RE = /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/
 
-/** @desc 文本估算宽度（px）：CJK 10、其它 5.5（对齐 `text-[10px]`），另加 `trackingPx` 字距 */
+/** @desc 文本估算宽度（px）：CJK 10、其它 5.5（对齐 `text-xs`），另加 `trackingPx` 字距 */
 export const headTextWidthPx = (text: string, trackingPx = 0): number => {
     let width = 0
     for (const ch of text) width += (CJK_RE.test(ch) ? 10 : 5.5) + trackingPx

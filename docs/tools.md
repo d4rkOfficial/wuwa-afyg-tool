@@ -1,6 +1,6 @@
 # 工具文档（AI 助手 / WS 远程接管共用）
 
-> 本文档由 [`scripts/generate-tools-doc.mjs`](../scripts/generate-tools-doc.mjs) 从工具源码自动生成，共 **172** 个工具。
+> 本文档由 [`scripts/generate-tools-doc.mjs`](../scripts/generate-tools-doc.mjs) 从工具源码自动生成，共 **151** 个工具。
 > 新增/修改工具后请重跑：`node scripts/generate-tools-doc.mjs`
 
 AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与执行引擎。
@@ -14,46 +14,34 @@ AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与
 
 ## 危险工具
 
-| #   | 工具                             |
-| --- | -------------------------------- |
-| 1   | `generate_buff_set_entity_buffs` |
-| 2   | `generate_project_buff_confs`    |
-| 3   | `sync_buff_set_from_share`       |
-| 4   | `update_buff_set_entity_buffs`   |
-| 5   | `create_buff_set_folder`         |
-| 6   | `rename_buff_set_folder`         |
-| 7   | `delete_buff_set_folder`         |
-| 8   | `move_buff_set_buff_to_folder`   |
-| 9   | `reorder_buff_set_folder`        |
-| 10  | `delete_buff_set_entity`         |
-| 11  | `clear_buff_set`                 |
-| 12  | `create_buff_folder`             |
-| 13  | `rename_buff_folder`             |
-| 14  | `delete_buff_folder`             |
-| 15  | `move_buff_tree_node`            |
-| 16  | `reorder_buff_folder`            |
-| 17  | `delete_buff_conf`               |
-| 18  | `remove_buff_conf_zone`          |
-| 19  | `remove_substat`                 |
-| 20  | `kuro_login_with_token`          |
-| 21  | `kuro_logout`                    |
-| 22  | `archive_project`                |
-| 23  | `delete_project`                 |
-| 24  | `update_skill`                   |
-| 25  | `delete_skill`                   |
-| 26  | `save_substat_plan`              |
-| 27  | `delete_substat_plan`            |
-| 28  | `reset_standard_substat_plan`    |
-| 29  | `sync_substat_plans_from_share`  |
-| 30  | `sync_substat_plans_from_kuro`   |
-| 31  | `update_custom_hit`              |
-| 32  | `remove_custom_hit`              |
-| 33  | `unbind_damage_hit`              |
-| 34  | `update_damage_hit`              |
-| 35  | `remove_damage_from_target`      |
-| 36  | `remove_op_block`                |
-| 37  | `format_timeline`                |
-| 38  | `remove_ref_line`                |
+| #   | 工具                            |
+| --- | ------------------------------- |
+| 1   | `create_buff_folder`            |
+| 2   | `rename_buff_folder`            |
+| 3   | `delete_buff_folder`            |
+| 4   | `move_buff_tree_node`           |
+| 5   | `reorder_buff_folder`           |
+| 6   | `delete_buff_conf`              |
+| 7   | `remove_buff_conf_zone`         |
+| 8   | `remove_substat`                |
+| 9   | `kuro_login_with_token`         |
+| 10  | `kuro_logout`                   |
+| 11  | `archive_project`               |
+| 12  | `delete_project`                |
+| 13  | `update_skill`                  |
+| 14  | `delete_skill`                  |
+| 15  | `save_substat_plan`             |
+| 16  | `delete_substat_plan`           |
+| 17  | `sync_substat_plans_from_share` |
+| 18  | `sync_substat_plans_from_kuro`  |
+| 19  | `update_custom_hit`             |
+| 20  | `remove_custom_hit`             |
+| 21  | `unbind_damage_hit`             |
+| 22  | `update_damage_hit`             |
+| 23  | `remove_damage_from_target`     |
+| 24  | `remove_op_block`               |
+| 25  | `format_timeline`               |
+| 26  | `remove_ref_line`               |
 
 ## AI 助手自身（上下文 / 用量 / 运行情况）
 
@@ -131,187 +119,6 @@ _无参数_
 | `description` | 否     | string | 为什么问这些（可选，显示在标题下方），简要说明背景即可                                                       |
 | `questions`   | **是** | array  | 问题组，按顺序逐题提问，最多 20 题（与 Schema 的 maxItems 一致，便于模型预判规模）。每题一个对象，见 items。 |
 
-## Buff 生成
-
-### `list_entities`
-
-列出某类游戏实体的全部名称（character=角色 / weapon=武器 / echo=声骸 / 1set-5set=声骸套装件数）。用于定位实体名，供 get_entity_info 查询详情或生成 Buff。
-
-| 参数         | 必填   | 类型   | 说明     |
-| ------------ | ------ | ------ | -------- |
-| `entityType` | **是** | string | 实体类型 |
-
-### `search_entities`
-
-按关键词模糊搜索游戏实体名称（角色/武器/声骸/套装任意类型），用于定位准确名称后再查详情。
-
-| 参数         | 必填   | 类型   | 说明                   |
-| ------------ | ------ | ------ | ---------------------- |
-| `query`      | **是** | string | 搜索关键词（中文片段） |
-| `entityType` | 否     | string | 可选：只搜该类型       |
-
-### `get_entity_info`
-
-查询实体的官方游戏数据详情：角色（技能/共鸣链（俗称命座）/固有属性）、武器（效果）、声骸（技能）、套装（各件数加成）。用于向用户说明实体机制、核对生成内容，或判断该实体适合生成哪些 Buff。
-
-| 参数         | 必填   | 类型   | 说明                                                      |
-| ------------ | ------ | ------ | --------------------------------------------------------- |
-| `entityType` | **是** | string | 实体类型                                                  |
-| `entityName` | **是** | string | 实体名称（中文，用 list_entities / search_entities 定位） |
-
-### `generate_buff_set_entity_buffs`
-
-> **危险工具**：执行后不可轻易撤销
-
-为本地 Buff 集中的指定实体（character/weapon/echo/1set-5set）生成 Buff 并写入主页的本地 Buff 集；仅在用户明确要求维护 Buff 集时使用，不用于给工程配 Buff（整体覆写该实体，来源变为自定义）。该工具会自动查询实体官方详情（角色技能/共鸣链/武器效果等）并提取 Buff，无需先调用其它查询工具；生成前若未定义命名规则会先询问用户。
-
-| 参数         | 必填   | 类型   | 说明             |
-| ------------ | ------ | ------ | ---------------- |
-| `entityType` | **是** | string | 实体类型         |
-| `entityName` | **是** | string | 实体名称（中文） |
-
-### `generate_project_buff_confs`
-
-> **危险工具**：执行后不可轻易撤销
-
-为当前工程队伍中的实体（角色/武器/首位声骸/触发套装）逐个生成工程 Buff 配置并导入当前工程拉表（含归属绑定）。该工具会自动查询各实体官方详情并提取 Buff，无需先调用其它查询工具。默认遍历全队，可用 slot（1-3）或 entityType 过滤。生成前若未定义命名规则会先询问用户。
-
-| 参数         | 必填 | 类型   | 说明                      |
-| ------------ | ---- | ------ | ------------------------- |
-| `slot`       | 否   | number | 可选：只处理该槽位（1-3） |
-| `entityType` | 否   | string | 可选：只处理该实体类型    |
-
-## Buff 集
-
-### `sync_buff_set_from_share`
-
-> **危险工具**：执行后不可轻易撤销
-
-从工坊同步最新 Buff 集到主页的本地 Buff 集。注意：会整体覆盖“来自工坊”的实体，且工坊中已下线的实体将被移除（自定义实体不受影响）。
-
-_无参数_
-
-### `list_buff_set_entities`
-
-列出本地 Buff 集的实体（仅管理主页数据，不修改工程 Buff 配置；可按类型过滤）：实体名、类型、来源（share/custom）、Buff 数量。
-
-| 参数         | 必填 | 类型   | 说明                                  |
-| ------------ | ---- | ------ | ------------------------------------- |
-| `entityType` | 否   | string | 可选：character/weapon/echo/1set-5set |
-
-### `get_buff_set_entity_buffs`
-
-查看本地 Buff 集中指定实体的全部 Buff 详情（不读取工程 Buff 配置；名称、作用范围、生效条件、乘区与数值、引用）。
-
-| 参数         | 必填   | 类型   | 说明                                             |
-| ------------ | ------ | ------ | ------------------------------------------------ |
-| `entityType` | **是** | string | 实体类型：character/weapon/echo/1set-5set        |
-| `entityName` | **是** | string | 实体名称（中文，用 list_buff_set_entities 定位） |
-
-### `update_buff_set_entity_buffs`
-
-> **危险工具**：执行后不可轻易撤销
-
-整体覆写主页的本地 Buff 集中指定实体的 Buff 列表；仅在用户明确要求维护 Buff 集时使用，不用于给工程配 Buff（该实体来源变为 custom）。buffName 必须是全名（文件夹A\buff名，根 Buff 直接写短名）；folders 可传空文件夹/排序。buffs 结构：[{"buffName":"文件夹A\\buff名","scope":"self\|self_except\|team_only\|team\|effect_only","exclusive":false,"rules":[...可选],"zones":[...]}]。scope 语义：self=自己 / self_except=自己除外 / team_only=全队（仅三名角色，不含效应）/ team=通用（三名角色 + 效应）/ effect_only=效应专属。rules 是 Buff 级门槛（全部 AND，**同一种 kind 只能有一条**），库内允许 kind：chain（min 0-6）、refinement（min 1-5）、damageNameRegex（pattern）、zoneCompare（charIdx 只有 0=本角色 / -1=出伤者，zone 取 atk/hp/def/recharge/offTuneBuildupRate/critRate/critDmg，op 取 ge/gt/eq/le/lt）、enemyType（types 数组，多选：BOSS/精英怪/小怪）。
-
-| 参数         | 必填   | 类型   | 说明                                                            |
-| ------------ | ------ | ------ | --------------------------------------------------------------- |
-| `entityType` | **是** | string | 实体类型：character/weapon/echo/1set-5set                       |
-| `entityName` | **是** | string | 实体名称（中文）                                                |
-| `buffs`      | **是** | array  | 完整 Buff 列表（整体覆写，buffName 为全名，格式见工具描述）     |
-| `folders`    | 否     | array  | 可选：一级文件夹列表 [{name, sortOrder}]，用于保留空文件夹/排序 |
-
-### `list_buff_set_folders`
-
-列出本地 Buff 集某实体的一级文件夹（含空文件夹与排序）。
-
-| 参数         | 必填   | 类型   | 说明                                      |
-| ------------ | ------ | ------ | ----------------------------------------- |
-| `entityType` | **是** | string | 实体类型：character/weapon/echo/1set-5set |
-| `entityName` | **是** | string | 实体名称                                  |
-
-### `create_buff_set_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-在本地自定义 Buff 集实体中新建一级文件夹（工坊来源实体只读）。
-
-| 参数         | 必填   | 类型   | 说明                   |
-| ------------ | ------ | ------ | ---------------------- |
-| `entityType` | **是** | string | 实体类型               |
-| `entityName` | **是** | string | 实体名称               |
-| `name`       | **是** | string | 文件夹短名（不能含 \） |
-
-### `rename_buff_set_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-重命名本地自定义 Buff 集实体的文件夹；成员 Buff 的全名前缀会级联更新。
-
-| 参数         | 必填   | 类型   | 说明                     |
-| ------------ | ------ | ------ | ------------------------ |
-| `entityType` | **是** | string | 实体类型                 |
-| `entityName` | **是** | string | 实体名称                 |
-| `oldName`    | **是** | string | 原文件夹短名             |
-| `name`       | **是** | string | 新文件夹短名（不能含 \） |
-
-### `delete_buff_set_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除本地自定义 Buff 集实体的一级文件夹；成员 Buff 移回根目录，不删除 Buff。
-
-| 参数         | 必填   | 类型   | 说明       |
-| ------------ | ------ | ------ | ---------- |
-| `entityType` | **是** | string | 实体类型   |
-| `entityName` | **是** | string | 实体名称   |
-| `name`       | **是** | string | 文件夹短名 |
-
-### `move_buff_set_buff_to_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-把本地自定义 Buff 集实体的一条 Buff 移入一级文件夹（folder 省略/空 = 移回根）；短名不变，全名前缀级联更新。
-
-| 参数         | 必填   | 类型   | 说明                    |
-| ------------ | ------ | ------ | ----------------------- |
-| `entityType` | **是** | string | 实体类型                |
-| `entityName` | **是** | string | 实体名称                |
-| `buffName`   | **是** | string | 当前 Buff 全名          |
-| `folder`     | 否     | string | 目标文件夹短名；空 = 根 |
-
-### `reorder_buff_set_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-把本地自定义 Buff 集实体的一级文件夹上移/下移一位（delta=-1/1）。
-
-| 参数         | 必填   | 类型   | 说明             |
-| ------------ | ------ | ------ | ---------------- |
-| `entityType` | **是** | string | 实体类型         |
-| `entityName` | **是** | string | 实体名称         |
-| `name`       | **是** | string | 文件夹短名       |
-| `delta`      | **是** | number | -1 上移 / 1 下移 |
-
-### `delete_buff_set_entity`
-
-> **危险工具**：执行后不可轻易撤销
-
-从本地 Buff 集删除指定实体（不可恢复）。
-
-| 参数         | 必填   | 类型   | 说明                                      |
-| ------------ | ------ | ------ | ----------------------------------------- |
-| `entityType` | **是** | string | 实体类型：character/weapon/echo/1set-5set |
-| `entityName` | **是** | string | 要删除的实体名称（中文）                  |
-
-### `clear_buff_set`
-
-> **危险工具**：执行后不可轻易撤销
-
-清空整个本地 Buff 集（所有实体与 Buff，不可恢复）。
-
-_无参数_
-
 ## buff-tree
 
 ### `list_buff_tree`
@@ -379,7 +186,7 @@ _无参数_
 
 ### `get_damage_entries`
 
-获取当前工程的伤害条目（拉表）：**按条目在时间轴上的顺序**逐条给出「**序号** / 归属角色 / 显示名 / **倍率** / 属性 / 伤害类型 / 已绑 Buff 名 / **稳定条目 id**」。行首方括号里的数字就是序号，增删改（bind_buff_conf_to_entry / set_entry_damage_types / toggle_damage_type / rename_damage_entry / get_damage_entry_buff_sources）填它。行尾 id 与 get_result_summary 的 entryId 同源，可用来在「伤害条目 ↔ 倍率 ↔ 计算结果」之间可靠关联；乘区与引用明细用 get_buff_conf_detail / get_damage_entry_buff_sources 按需查。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。
+获取当前工程的伤害条目（拉表）：**按条目在时间轴上的顺序**逐条给出「**序号** / 归属角色 / 显示名 / **倍率** / 属性 / 伤害类型 / 已绑 Buff 名 / **稳定条目 id**」。行首方括号里的数字就是序号，增删改（bind_buff_conf_to_entry / rename_damage_entry / get_damage_entry_buff_sources）填它。行尾 id 与 get_result_summary 的 entryId 同源，可用来在「伤害条目 ↔ 倍率 ↔ 计算结果」之间可靠关联；乘区与引用明细用 get_buff_conf_detail / get_damage_entry_buff_sources 按需查。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。
 
 | 参数        | 必填 | 类型                  | 说明                                                                      |
 | ----------- | ---- | --------------------- | ------------------------------------------------------------------------- |
@@ -458,24 +265,6 @@ _无参数_
 | ---------- | ------ | ------ | ------------------ |
 | `entry`    | **是** | number | 伤害条目序号       |
 | `buffConf` | **是** | number | 工程 Buff 配置序号 |
-
-### `set_entry_damage_types`
-
-设置指定伤害条目的伤害类型列表（覆盖，按**序号**）。取值：普攻伤害/重击伤害/共鸣技能伤害/共鸣解放伤害/声骸技能伤害/变奏技能伤害/延奏技能伤害/协同攻击伤害/效应伤害/处决/其它类型伤害。
-
-| 参数          | 必填   | 类型   | 说明                                             |
-| ------------- | ------ | ------ | ------------------------------------------------ |
-| `entry`       | **是** | number | 伤害条目序号（见 get_damage_entries 的「[NN]」） |
-| `damageTypes` | **是** | array  | 伤害类型列表（可空 = 清空）                      |
-
-### `toggle_damage_type`
-
-切换指定伤害条目的单个伤害类型（加上或移除，按**序号**）。已勾选的会被移除 —— 要「确保勾上」请先用 get_damage_entries 看当前类型。
-
-| 参数         | 必填   | 类型   | 说明                                             |
-| ------------ | ------ | ------ | ------------------------------------------------ |
-| `entry`      | **是** | number | 伤害条目序号（见 get_damage_entries 的「[NN]」） |
-| `damageType` | **是** | string | 伤害类型（如 共鸣技能伤害）                      |
 
 ### `get_condition_profile`
 
@@ -755,18 +544,18 @@ _无参数_
 
 ### `get_panels_state`
 
-查看当前所有弹窗面板的开关状态（工程 Buff 配置/速查/主页 Buff 集/设置/配置同步/排轴页按键图标/工坊/角色详情配置/从 Buff 集导入工程 Buff 配置等）。
+查看当前所有弹窗面板的开关状态（速查/图鉴/设置/配置同步/排轴页按键图标/工坊/角色详情配置/从 Buff 集导入工程 Buff 配置等）。
 
 _无参数_
 
 ### `open_panel`
 
-打开或关闭指定弹窗面板：buff-set=主页 Buff 集（打开时先返回主页）；buff-conf=当前工程拉表的工程 Buff 配置；buff-conf-import=从 Buff 集导入工程 Buff 配置。两者是不同入口，用户说“打开 Buff 集”时用 buff-set，含义不清时先用 ask_user 确认。其它 panel 取 get_panels_state 返回的 name（quick-lookup/substat-library/settings/config-sync/keymap-editor/workshop/character-detail/damage-list 等）；open 默认 true。
+打开或关闭指定弹窗面板：buff-conf-import=从 Buff 集导入工程 Buff 配置。其它 panel 取 get_panels_state 返回的 name（quick-lookup/codex/substat-library/settings/config-sync/keymap-editor/workshop/character-detail/damage-list 等）；open 默认 true。
 
-| 参数    | 必填   | 类型    | 说明                                                                                                          |
-| ------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------- |
-| `panel` | **是** | string  | buff-set=主页 Buff 集；buff-conf=工程 Buff 配置；buff-conf-import=导入工程 Buff 配置；其它见 get_panels_state |
-| `open`  | 否     | boolean | 打开(true)/关闭(false)，默认 true                                                                             |
+| 参数    | 必填   | 类型    | 说明                                                         |
+| ------- | ------ | ------- | ------------------------------------------------------------ |
+| `panel` | **是** | string  | buff-conf-import=导入工程 Buff 配置；其它见 get_panels_state |
+| `open`  | 否     | boolean | 打开(true)/关闭(false)，默认 true                            |
 
 ## 工程
 
@@ -924,22 +713,12 @@ _无参数_
 
 ### `set_setting`
 
-修改允许 AI 控制的设置。key 白名单：theme_mode(dark/light)、theme_accent_hue(default=青色/orange=橘红/orangeyellow=橙黄/magenta=品红/cyan=青色别名/indigo=靛蓝/green=墨绿/mono=黑白 或 0-360 整数)、theme_background_image(http(s)/data:image 地址或空串清除；白天/黑夜各一张，写法为地址或 {mode:"light"\|"dark", url}，缺省写当前主题那张)、theme_bg_image_effect(对象 {blur?:0-32, mask?:-200全黑~~0原图~~200极白, mode?:"light"\|"dark"}，按昼夜分别保存)、appearance_reset(值可空，或 "light"/"dark"/"白天"/"黑夜" 指定昼夜；恢复该昼夜的区域质感与背景图效果默认值)、surface_style(对象 {surface:"card\|modal\|sidebar\|content\|toolbar\|widget", opacity?:0-100（不透明度）, blur?:0-32, depth?:0-100(昼更白/夜更黑), reset?:true, mode?:"light"\|"dark"}，按昼夜分别保存；card=卡片（卡片类容器：声骸/套装/方案卡、结果页伤害行、拉表（分类/分段平铺）的行与单元格）；modal=弹窗（所有弹窗外壳（设置、工坊、各类 picker、确认框）的面板本体）；sidebar=侧边栏（工程列表侧边栏，含其顶部标题栏与列表项）；content=主内容区（欢迎页、队伍配置、排轴、拉表、词条/环境配置、结果页各自的主内容区底色）；toolbar=工具栏（顶部工具栏、底部工具栏、底部悬浮工具栏、阶段页签栏）；widget=小部件（小控件，可出现在任意容器内部（故与上面五项正交）：卡片式小块及其行/格、图标按钮、picker 卡、声骸槽卡、词条卡、操作块、属性/抗性输入框等。成片逐行/逐格元素请叠加 data-sf-flat，避免每个元素都重算一次背景模糊。注：开关与滑块用语义色、下拉与菜单项走 --theme-context-menu-* 组件命名空间，均不归本区域）)、calc_view(categorized 分类平铺/segmented 分段平铺)、simplify_toolbar、simplify_context_menu、confirm_deletes(删除前二次确认)、sidebar_actions(侧边栏新建/导入按钮开关)、modal_close_position(top-left/top-right 弹窗关闭按钮位置)、toast_position(top-right/none/top-left/top-center/bottom-center/bottom-left/bottom-right)、multi_entry_expand(结果页是否允许同时展开多个伤害条目，默认 false=同时只展开一个)、lock_watermark(排轴锁定水印开关)、lock_watermark_text(水印文本，最长 24 字，空串=回落「已锁定」)、gpu_accel、reload_on_result_refresh、reload_on_profile_change、data_provider(数据源 id 或 default=重置)、clear_cache(list/info/image/all)、ai_enabled(布尔)、ai_danger_mode(ask/ask_once/trust)、ai_persona_prompt(文本或空串=恢复默认)。按键图标/快捷键位/AI 配置文件/工坊实例请用专用工具 set_keymap_entry/set_shortcut/manage_ai_profile/manage_workshop，归档管理用 archive_project/unarchive_project/delete_project；Buff 命名规则与黑话词典是内置技能卡，正文用技能工具（list_skills / use_skill）查看、由用户在设置里编辑。
+修改允许 AI 控制的设置。key 白名单：theme_mode(dark/light)、theme_accent(对象 {column:"red\|orange\|yellow\|green\|cyan\|blue\|purple\|mono", row:"bauhaus\|vivid\|material\|watercolor\|morandi"}，或直接给 column)、theme_background_image(http(s)/data:image 地址或空串恢复默认水彩；写法为地址或 {mode:"light"\|"dark", url})、theme_background_source(default 水彩/none 无背景，可带 mode)、theme_bg_image_effect(对象 {blur?:0-32, mask?:-200全黑~~0原图~~200极白, mode?:"light"\|"dark"})、appearance_reset(值可空，或 "light"/"dark"/"白天"/"黑夜"；恢复该昼夜默认水彩背景)、calc_view(categorized 分类平铺/segmented 分段平铺)、simplify_toolbar、simplify_context_menu、confirm_deletes(删除前二次确认)、sidebar_actions(侧边栏新建/导入按钮开关)、modal_close_position(top-left/top-right 弹窗关闭按钮位置)、toast_position(top-right/none/top-left/top-center/bottom-center/bottom-left/bottom-right)、multi_entry_expand(结果页是否允许同时展开多个伤害条目，默认 false=同时只展开一个)、lock_watermark(排轴锁定水印开关)、lock_watermark_text(水印文本，最长 24 字，空串=回落「已锁定」)、gpu_accel、reload_on_result_refresh、reload_on_profile_change、clear_cache(list/info/image/all)、ai_danger_mode(ask/ask_once/trust)、ai_persona_prompt(文本或空串=恢复默认)。按键图标/快捷键位/AI 配置文件/工坊实例请用专用工具 set_keymap_entry/set_shortcut/manage_ai_profile，归档管理用 archive_project/unarchive_project/delete_project；Buff 命名规则与黑话词典是内置技能卡，正文用技能工具（list_skills / use_skill）查看、由用户在设置里编辑。
 
 | 参数    | 必填   | 类型                      | 说明                           |
 | ------- | ------ | ------------------------- | ------------------------------ |
 | `key`   | **是** | string                    | 设置项 key（见描述中的白名单） |
 | `value` | **是** | string / number / boolean | 目标值                         |
-
-### `manage_workshop`
-
-管理工坊实例：switch=切换到指定实例（传 id）、add=添加实例（传 url）、remove=删除实例（传 id，至少保留 1 个）、reset=恢复默认实例列表。返回当前实例列表与选中 id。
-
-| 参数     | 必填   | 类型                                    | 说明                        |
-| -------- | ------ | --------------------------------------- | --------------------------- |
-| `action` | **是** | string（switch / add / remove / reset） | 操作类型                    |
-| `id`     | 否     | string                                  | 实例 id（switch/remove 用） |
-| `url`    | 否     | string                                  | 实例地址（add 用）          |
 
 ### `get_keymap`
 
@@ -1077,7 +856,7 @@ _无参数_
 
 ### `get_substat_plan`
 
-查看某个声骸词条方案的完整 5 槽位明细（cost、主词条、第二主词条、副词条）。不传 name 时返回该角色的标准14词条（自动生成/工坊/本地修改都算）。
+查看某个声骸词条方案的完整 5 槽位明细（cost、主词条、第二主词条、副词条）。不传 name 时返回该角色的标准14词条（工坊下发）。
 
 | 参数        | 必填   | 类型    | 说明                          |
 | ----------- | ------ | ------- | ----------------------------- |
@@ -1089,14 +868,13 @@ _无参数_
 
 > **危险工具**：执行后不可轻易撤销
 
-新建或覆盖一条声骸词条方案（覆盖会先弹确认框）。standard=true 时写的是该角色的标准14词条，要求副词条恰好 14 条；自定义方案要求 5 个槽位、cost 取值 1/3/4 且合计 ≤12、每槽副词条 ≤5 且不重复。slots 里主词条可写字符串（如 "暴击率"，数值自动取满级），副词条可写 "暴击率" 或 {type:"暴击率",value:7.5}（数值自动吸附到合法档位）。
+新建或覆盖一条**自定义**声骸词条方案（覆盖会先弹确认框）。要求 5 个槽位、cost 取值 1/3/4 且合计 ≤12、每槽副词条 ≤5 且不重复。标准 14 词条由工坊维护，不能用本工具写入。slots 里主词条可写字符串（如 "暴击率"，数值自动取满级），副词条可写 "暴击率" 或 {type:"暴击率",value:7.5}（数值自动吸附到合法档位）。
 
-| 参数        | 必填   | 类型    | 说明                                                 |
-| ----------- | ------ | ------- | ---------------------------------------------------- |
-| `character` | **是** | string  | 角色名                                               |
-| `name`      | 否     | string  | 方案名（standard=true 时忽略，固定为「标准14词条」） |
-| `standard`  | 否     | boolean | 可选：true 表示写标准14词条                          |
-| `slots`     | **是** | array   | 5 个声骸槽位                                         |
+| 参数        | 必填   | 类型   | 说明         |
+| ----------- | ------ | ------ | ------------ |
+| `character` | **是** | string | 角色名       |
+| `name`      | **是** | string | 自定义方案名 |
+| `slots`     | **是** | array  | 5 个声骸槽位 |
 
 ### `rename_substat_plan`
 
@@ -1112,7 +890,7 @@ _无参数_
 
 > **危险工具**：执行后不可轻易撤销
 
-删除一条自定义声骸词条方案（不可恢复；标准14词条不能删除，需要清掉改动请用 reset_standard_substat_plan）。
+删除一条自定义声骸词条方案（不可恢复）。标准 14 词条由工坊维护，不能删除。
 
 | 参数        | 必填   | 类型   | 说明   |
 | ----------- | ------ | ------ | ------ |
@@ -1121,7 +899,7 @@ _无参数_
 
 ### `apply_substat_plan`
 
-把某条声骸词条方案套用到当前配队里的该角色（替换其 5 个声骸词条）。不传 name 时套用标准14词条；该角色不在配队中会报错。
+把某条声骸词条方案套用到当前编队里的该角色（替换其 5 个声骸词条）。不传 name 时套用标准14词条；该角色不在编队中会报错。
 
 | 参数        | 必填   | 类型    | 说明                          |
 | ----------- | ------ | ------- | ----------------------------- |
@@ -1131,29 +909,19 @@ _无参数_
 
 ### `export_substat_plan`
 
-把当前配队中某角色**正在使用的 5 个声骸与副词条**快照成一条自定义词条方案（用于「先存快照 → 改配装/套用其它方案 → 对比 → 回滚」）。默认生成不重名的时间戳方案名；显式传 name 且已存在同名方案时必须传 overwrite=true 才会覆盖。回滚用 apply_substat_plan 套用该快照。
+把当前编队中某角色**正在使用的 5 个声骸与副词条**快照成一条自定义词条方案（用于「先存快照 → 改配装/套用其它方案 → 对比 → 回滚」）。默认生成不重名的时间戳方案名；显式传 name 且已存在同名方案时必须传 overwrite=true 才会覆盖。回滚用 apply_substat_plan 套用该快照。
 
 | 参数        | 必填   | 类型    | 说明                                         |
 | ----------- | ------ | ------- | -------------------------------------------- |
-| `character` | **是** | string  | 角色名（须在当前配队中）                     |
+| `character` | **是** | string  | 角色名（须在当前编队中）                     |
 | `name`      | 否     | string  | 可选：快照方案名；省略则自动生成时间戳名     |
 | `overwrite` | 否     | boolean | 可选：同名方案已存在时是否覆盖（默认 false） |
-
-### `reset_standard_substat_plan`
-
-> **危险工具**：执行后不可轻易撤销
-
-重置某角色的标准14词条：清掉本地修改/工坊同步的版本，回落到「工坊同步」或按角色数据自动生成。
-
-| 参数        | 必填   | 类型   | 说明   |
-| ----------- | ------ | ------ | ------ |
-| `character` | **是** | string | 角色名 |
 
 ### `sync_substat_plans_from_share`
 
 > **危险工具**：执行后不可轻易撤销
 
-从工坊同步全部角色的标准14词条集（只覆盖工坊来源的方案，本地修改与自定义方案不受影响；工坊已下线的会移除）。
+拉取工坊已入库的全部标准14词条集（未入库的角色在打开词条集时按角色生成）。
 
 _无参数_
 
@@ -1269,15 +1037,16 @@ _无参数_
 
 为当前队伍中的角色创建一条**自定义倍率**（自定义直伤）。固定值与百分比至少填一个（>0）；pctUnit 为 攻击% / 生命% / 防御% / 偏谐系数 / 效应系数；element 为 物理/冷凝/热熔/导电/气动/衍射/湮灭。创建后可用 get_char_skills 看到它，再用 bind_damage_to_block 绑定到操作块。
 
-| 参数        | 必填   | 类型                                                     | 说明                                           |
-| ----------- | ------ | -------------------------------------------------------- | ---------------------------------------------- |
-| `character` | **是** | string                                                   | 角色名（须在当前队伍中）                       |
-| `name`      | **是** | string                                                   | 倍率名（同角色内唯一，例如「自定义重击」）     |
-| `flatValue` | 否     | number                                                   | 固定值（默认 0；与 pctValue 至少一个 >0）      |
-| `pctValue`  | 否     | number                                                   | 百分比数值（默认 0；与 flatValue 至少一个 >0） |
-| `pctUnit`   | 否     | string（...PCT_UNITS）                                   | 百分比单位（默认 攻击%）                       |
-| `element`   | 否     | string（物理 / 冷凝 / 热熔 / 导电 / 气动 / 衍射 / 湮灭） | 伤害属性（默认 物理）                          |
-| `hits`      | 否     | number                                                   | 段数（默认 1，整数 1-999）                     |
+| 参数          | 必填   | 类型                                                     | 说明                                           |
+| ------------- | ------ | -------------------------------------------------------- | ---------------------------------------------- |
+| `character`   | **是** | string                                                   | 角色名（须在当前队伍中）                       |
+| `name`        | **是** | string                                                   | 倍率名（同角色内唯一，例如「自定义重击」）     |
+| `flatValue`   | 否     | number                                                   | 固定值（默认 0；与 pctValue 至少一个 >0）      |
+| `pctValue`    | 否     | number                                                   | 百分比数值（默认 0；与 flatValue 至少一个 >0） |
+| `pctUnit`     | 否     | string（...PCT_UNITS）                                   | 百分比单位（默认 攻击%）                       |
+| `element`     | 否     | string（物理 / 冷凝 / 热熔 / 导电 / 气动 / 衍射 / 湮灭） | 伤害属性（默认 物理）                          |
+| `hits`        | 否     | number                                                   | 段数（默认 1，整数 1-999）                     |
+| `damageTypes` | **是** | array                                                    | 伤害类型（至少 1 个；取值同 DAMAGE_TYPES）     |
 
 ### `update_custom_hit`
 
@@ -1285,16 +1054,17 @@ _无参数_
 
 修改一条自定义倍率（按角色 + 当前倍率名定位）。可改 newName（改名，仍须同角色内唯一）、flatValue、pctValue、pctUnit、element、hits；未提供的字段保持原值。修改后至少仍保留一个 >0 的固定值 / 百分比。
 
-| 参数        | 必填   | 类型                                                     | 说明                       |
-| ----------- | ------ | -------------------------------------------------------- | -------------------------- |
-| `character` | **是** | string                                                   | 角色名（须在当前队伍中）   |
-| `hitName`   | **是** | string                                                   | 要修改的自定义倍率当前名称 |
-| `newName`   | 否     | string                                                   | 可选：改成的新名称         |
-| `flatValue` | 否     | number                                                   | 新的固定值                 |
-| `pctValue`  | 否     | number                                                   | 新的百分比数值             |
-| `pctUnit`   | 否     | string（...PCT_UNITS）                                   | 新的百分比单位             |
-| `element`   | 否     | string（物理 / 冷凝 / 热熔 / 导电 / 气动 / 衍射 / 湮灭） | 新的伤害属性               |
-| `hits`      | 否     | number                                                   | 新的段数（整数 1-999）     |
+| 参数          | 必填   | 类型                                                     | 说明                       |
+| ------------- | ------ | -------------------------------------------------------- | -------------------------- |
+| `character`   | **是** | string                                                   | 角色名（须在当前队伍中）   |
+| `hitName`     | **是** | string                                                   | 要修改的自定义倍率当前名称 |
+| `newName`     | 否     | string                                                   | 可选：改成的新名称         |
+| `flatValue`   | 否     | number                                                   | 新的固定值                 |
+| `pctValue`    | 否     | number                                                   | 新的百分比数值             |
+| `pctUnit`     | 否     | string（...PCT_UNITS）                                   | 新的百分比单位             |
+| `element`     | 否     | string（物理 / 冷凝 / 热熔 / 导电 / 气动 / 衍射 / 湮灭） | 新的伤害属性               |
+| `hits`        | 否     | number                                                   | 新的段数（整数 1-999）     |
+| `damageTypes` | 否     | array                                                    | 新的伤害类型（至少 1 个）  |
 
 ### `remove_custom_hit`
 
@@ -1505,11 +1275,11 @@ _无参数_
 
 ### `switch_view`
 
-切换当前视图（阶段）：team=队伍配置、timeline=排轴、calculation=拉表、config=配装、result=结果页。切换后用户会看到相应界面。
+切换当前视图（阶段）：team=编队、timeline=排轴、buff=增益、calculation=拉表、config=配置、result=结果页。切换后用户会看到相应界面。
 
-| 参数   | 必填   | 类型                                                      | 说明     |
-| ------ | ------ | --------------------------------------------------------- | -------- |
-| `view` | **是** | string（team / timeline / calculation / config / result） | 目标视图 |
+| 参数   | 必填   | 类型                                                             | 说明     |
+| ------ | ------ | ---------------------------------------------------------------- | -------- |
+| `view` | **是** | string（team / timeline / buff / calculation / config / result） | 目标视图 |
 
 ## AI 助手 · 联网
 

@@ -547,6 +547,13 @@
     /** @desc ── 行/列高亮（左键单击首列/表头触发，行列互斥；再点同目标取消，表格外点击清除）──
      *  行高亮=行级 opacity 压暗其他行；列高亮=单层遮罩压暗非高亮列（仅 1~2 个矩形，不用逐单元格 opacity） */
     let highlight = $state<{ gi: number; kind: 'row' | 'col'; index: number } | null>(null)
+    let expandedBands = $state<Set<string>>(new Set())
+    const toggleBand = (key: string) => {
+        const next = new Set(expandedBands)
+        if (next.has(key)) next.delete(key)
+        else next.add(key)
+        expandedBands = next
+    }
 
     function clickRowHeader(gi: number, ri: number) {
         highlight =
@@ -920,22 +927,21 @@
 />
 
 <!-- @desc 平铺表根容器：顶部伤害源页签（不滚动）+ 下方表格滚动区 -->
-<div class="flex h-full flex-col {className}" style={styleProp}>
+<div class="bento-flat flex h-full flex-col {className}" style={styleProp}>
     <!-- @desc 伤害源切换：页签 = 每个角色的「直伤」「非直伤」各一个 + 「其它」，空表页签不显示；
          一次只选一个来源（分类平铺只渲染那张子表，分段平铺只有该来源的行可勾 Buff） -->
     {#if sourceTabs.length > 1}
         <div
-            class="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--theme-divider-border) px-3 py-2"
+            class="glass mx-2 mt-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-(--radius-lg) px-2 py-2"
             data-sf="toolbar"
-            data-sf-flat
         >
             {#each sourceTabs as tab (tab.key)}
                 <button
                     class={[
-                        'flex cursor-pointer items-center gap-1.5 rounded-none border px-2.5 py-1 text-xs font-black tracking-tight transition-colors',
+                        'flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-black tracking-tight transition-colors',
                         activeSource === tab.key
                             ? 'border-current'
-                            : 'border-transparent text-(--theme-modal-text)/40 hover:border-(--theme-divider-border) hover:text-(--theme-modal-text)/70'
+                            : 'border-(--theme-divider-border) text-(--theme-modal-text)/45 hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)/75'
                     ].join(' ')}
                     style={activeSource === tab.key
                         ? `background: color-mix(in srgb, ${tab.element} 18%, transparent); color: ${tab.element};`
@@ -957,11 +963,11 @@
                         >
                     {:else}
                         <span
-                            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10 text-[10px]"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10 text-xs"
                             >{tab.char?.charAt(0) ?? '?'}</span
                         >
                     {/if}
-                    <span>{tab.label}</span>
+                    <span class="one-line">{tab.label}</span>
                 </button>
             {/each}
         </div>
@@ -1004,42 +1010,44 @@
             ></div>
         {/if}
         {#if damageEntries.length === 0}
-            <EmptyState size="lg" class="flex items-center justify-center">暂无伤害数据</EmptyState>
+            <div class="flex min-h-48 items-center justify-center p-6">
+                <EmptyState size="lg" class="bento-flat w-full max-w-md px-6">暂无伤害数据</EmptyState>
+            </div>
         {:else if tables.length === 0}
-            <EmptyState size="lg" class="flex items-center justify-center">该伤害源暂无伤害条目</EmptyState>
+            <div class="flex min-h-48 items-center justify-center p-6">
+                <EmptyState size="lg" class="bento-flat w-full max-w-md px-6">该伤害源暂无伤害条目</EmptyState>
+            </div>
         {/if}
         <!-- @desc 逐表渲染：分类平铺 = 选中来源那一张；分段平铺 = 每个时间段一张（表宽由表头内容决定） -->
         {#each tables as table, ti (table.key)}
             {@const charElement = table.element ? (getCalcElementMap()[table.element] ?? '') : ''}
             {@const layout = tableLayouts[ti]}
-            <div class="mx-3 my-3.5" data-group-wrap={ti}>
+            <div class="mx-2 my-3" data-group-wrap={ti}>
                 <!-- 列表（表体）底色跟随「卡片」透明度/深度；data-sf-flat 只取底色不用毛玻璃（逐格元素避免逐元素重算模糊） -->
                 <table
-                    class="w-auto text-xs shadow-(--theme-card-shadow)"
+                    class="w-auto text-sm shadow-(--theme-card-shadow)"
                     data-sf="card"
                     data-sf-flat
                     data-group-table={ti}
-                    style="--sf-base: var(--theme-modal-bg); border-collapse: separate; border-spacing: 0; border-right: 1px solid var(--theme-divider-border); border-bottom: 1px solid var(--theme-divider-border); border-left: 1px solid var(--theme-divider-border);"
+                    style="--sf-base: var(--theme-modal-bg); border-collapse: separate; border-spacing: 0;"
                 >
                     <!-- 标题块与全局 buff 折叠行放入 caption：宽度自动跟随表头（表格宽度） -->
                     <!-- 条带底纹与分隔线铺满表宽（strip 不动），里面的标题文字块单独 `sticky left-0`：
                          横向滚动时标题不跟着跑掉。sticky 要有滑动余量 —— 文字块必须比 caption 窄
                          （用 `w-max` 按内容自适应），否则和 caption 同宽会被顶住而失效（实测）。 -->
                     <caption
-                        class="border-b border-(--theme-divider-border) text-left"
+                        class="text-left"
                         data-sf="card"
                         data-sf-flat
                         style="--sf-base: var(--theme-modal-bg); box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--theme-modal-text) 4%, transparent);"
                     >
-                        <div class="sticky left-0 z-10 flex w-max items-center gap-2 px-3 py-2">
+                        <div class="sticky left-0 z-10 flex w-max items-center gap-2 px-4 py-3">
                             <span
-                                class="text-sm font-black tracking-tight"
+                                class="text-lg font-black tracking-tight"
                                 style={charElement
-                                    ? `color: var(--theme-element-${charElement}, #888);`
+                                    ? `color: var(--theme-element-${charElement});`
                                     : 'color: var(--theme-modal-text);'}>{table.title}</span
                             >
-                            <span class="text-xs text-(--theme-modal-text)/60">· {table.subtitle}</span>
-                            <span class="text-[10px] text-(--theme-modal-text)/40">{table.rows.length} 条</span>
                         </div>
                     </caption>
                     <!-- 表头：顶级/中层文件夹按路径前缀 colspan 合并，最后一行为每列 Buff 短名；简略态跳过文件夹横条 -->
@@ -1059,20 +1067,25 @@
                                         class="sticky {headerTopClass(
                                             rowIdx,
                                             effectiveDepth
-                                        )} z-30 h-12 overflow-hidden border-b border-(--theme-divider-border) p-0 text-center {cell.sepClass}"
-                                        style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg);"
+                                        )} z-30 h-12 cursor-pointer overflow-hidden p-0 text-center {cell.sepClass}"
+                                        style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg);{expandedBands.has(
+                                            `band:${rowIdx}:${cell.key}`
+                                        )
+                                            ? ` min-width: ${bandLabelMaxWidth(layout.widths, cell.start, cell.span) * 1.6}px;`
+                                            : ''}"
                                         colspan={cell.span}
+                                        onclick={() => toggleBand(`band:${rowIdx}:${cell.key}`)}
                                     >
                                         {#if cell.label}
                                             <!-- 上限 = 该横条覆盖的那几列宽度之和：表格是 `w-auto` 自动布局，
                                                  `max-content` 会把整组列撑宽，故必须给长文本一个包住它的上限。 -->
                                             <span
-                                                class="line-clamp-3 max-w-full break-words px-1.5 py-1 text-center text-[10px] font-black leading-3 tracking-[0.1em] text-(--theme-modal-text)/70"
-                                                style="max-width: {bandLabelMaxWidth(
-                                                    layout.widths,
-                                                    cell.start,
-                                                    cell.span
-                                                )}px;"
+                                                class={expandedBands.has(`band:${rowIdx}:${cell.key}`)
+                                                    ? 'line-clamp-2 max-w-full break-words px-1.5 py-1 text-center text-xs font-black leading-3 tracking-[0.1em] text-(--theme-modal-text)/80'
+                                                    : 'line-clamp-1 max-w-full break-words px-1.5 py-1 text-center text-xs font-black leading-3 tracking-[0.1em] text-(--theme-modal-text)/70'}
+                                                style="max-width: {expandedBands.has(`band:${rowIdx}:${cell.key}`)
+                                                    ? bandLabelMaxWidth(layout.widths, cell.start, cell.span) * 1.6
+                                                    : bandLabelMaxWidth(layout.widths, cell.start, cell.span)}px;"
                                                 title={cell.label}>{cell.label}</span
                                             >
                                         {/if}
@@ -1104,13 +1117,24 @@
                                     class="sticky {headerTopClass(
                                         layout.bands.length,
                                         effectiveDepth
-                                    )} z-30 h-8 min-w-[108px] cursor-pointer select-none border-b border-(--theme-divider-border) p-0 align-middle {layout
-                                        .seps[colPos] ?? ''}"
+                                    )} z-30 h-8 min-w-[108px] cursor-pointer select-none p-0 align-middle {layout.seps[
+                                        colPos
+                                    ] ?? ''}"
                                     style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg); width: {layout
-                                        .widths[colPos] ?? HEAD_COL_MIN_PX}px;"
+                                        .widths[colPos] ?? HEAD_COL_MIN_PX}px;{expandedBands.has(`col:${ti}:${hc.ci}`)
+                                        ? ` min-width: ${
+                                              headNameMaxWidth(
+                                                  layout.widths[colPos] ?? HEAD_COL_MIN_PX,
+                                                  !!hc.paneSource
+                                              ) * 1.6
+                                          }px;`
+                                        : ''}"
                                     class:spread-head-hl={colHighlighted}
                                     title={headTitle}
-                                    onclick={() => clickColHeader(ti, hc.ci)}
+                                    onclick={() => {
+                                        toggleBand(`col:${ti}:${hc.ci}`)
+                                        clickColHeader(ti, hc.ci)
+                                    }}
                                     oncontextmenu={(e) => onColHeaderContextMenu(e, ti, hc.ci)}
                                 >
                                     <span
@@ -1133,11 +1157,18 @@
                                              列宽由 `columnWidthsOf` 按名字长度算好，故这里只需把文字上限钉在「列宽 − 内边距 − 图标」，
                                              免得 `max-content` 再把列撑宽；超长仍由 `line-clamp` 收尾（完整名字在 `title` 里）。 -->
                                         <span
-                                            class="line-clamp-2 min-w-0 break-words text-center text-[10px] font-medium leading-3 text-(--theme-modal-text)/60"
-                                            style="max-width: {headNameMaxWidth(
-                                                layout.widths[colPos] ?? HEAD_COL_MIN_PX,
-                                                !!hc.paneSource
-                                            )}px;"
+                                            class={expandedBands.has(`col:${ti}:${hc.ci}`)
+                                                ? 'line-clamp-2 min-w-0 break-words text-center text-xs font-medium leading-3 text-(--theme-modal-text)/70'
+                                                : 'line-clamp-1 min-w-0 break-words text-center text-xs font-medium leading-3 text-(--theme-modal-text)/60'}
+                                            style="max-width: {expandedBands.has(`col:${ti}:${hc.ci}`)
+                                                ? headNameMaxWidth(
+                                                      layout.widths[colPos] ?? HEAD_COL_MIN_PX,
+                                                      !!hc.paneSource
+                                                  ) * 1.6
+                                                : headNameMaxWidth(
+                                                      layout.widths[colPos] ?? HEAD_COL_MIN_PX,
+                                                      !!hc.paneSource
+                                                  )}px;"
                                             title={hc.title}>{buffLeafName(columns[hc.ci]?.name ?? hc.label)}</span
                                         >
                                     </span>
@@ -1167,11 +1198,11 @@
                                     data-rowhead={ri}
                                     data-sf="card"
                                     data-sf-layer
-                                    class="sticky left-0 z-20 select-none border-r border-b border-(--theme-divider-border) px-3 py-1.5 {row.editable
+                                    class="spread-frozen-edge sticky left-0 z-20 select-none px-3 py-2.5 {row.editable
                                         ? 'cursor-pointer'
                                         : 'cursor-default'}"
                                     class:spread-rowhead-muted={!row.editable}
-                                    style="--sf-base: var(--theme-modal-bg);"
+                                    style="--sf-base: var(--theme-modal-bg); border-radius: 0;"
                                     class:spread-frozen-hl={rowHighlighted}
                                     title={rowHeadTitle(
                                         row.entry.displayName,
@@ -1183,7 +1214,7 @@
                                 >
                                     <div class="flex w-full items-center gap-1.5 py-0.5 text-left">
                                         <span
-                                            class="truncate text-(--theme-modal-text)"
+                                            class="min-w-0 truncate text-sm font-black text-(--theme-modal-text)"
                                             style="color: {row.editable
                                                 ? `var(--theme-element-${row.entry.damageElement}, var(--theme-modal-text))`
                                                 : 'var(--theme-modal-text)'};">{row.entry.displayName}</span
@@ -1197,10 +1228,6 @@
                                         onclick={(e) => e.stopPropagation()}
                                     >
                                         {#if row.editable}
-                                            <span
-                                                class="text-[10px] font-black leading-tight text-(--theme-modal-text)/70"
-                                                >伤害类型：</span
-                                            >
                                             <!-- 去重后渲染：既有工程数据 / 外部导入的伤害类型数组可能带重复项，重复 key 会抛 each_key_duplicate -->
                                             {#each [...new Set(entryDamageTypeMap[row.entry.id] ?? [])] as dt (dt)}
                                                 <Tag style="background: var(--theme-input-bg);"
@@ -1210,17 +1237,13 @@
                                             {#if (entryDamageTypeMap[row.entry.id] ?? []).length === 0}
                                                 {@const inferred = inferredDamageTypeMap[row.entry.id] ?? []}
                                                 {#if inferred.length > 0}
-                                                    <span class="text-[10px] leading-tight text-(--theme-modal-text)/35"
+                                                    <span class="text-xs leading-tight text-(--theme-modal-text)/35"
                                                         >{inferredDamageTypeText(inferred)}</span
                                                     >
                                                 {/if}
                                             {/if}
                                         {:else}
-                                            <span
-                                                class="text-[10px] font-black leading-tight text-(--theme-modal-text)/70"
-                                                >伤害源：</span
-                                            >
-                                            <span class="text-[10px] leading-tight text-(--theme-modal-text)"
+                                            <span class="text-xs leading-tight text-(--theme-modal-text)"
                                                 >{row.entry.character || '—'}</span
                                             >
                                         {/if}
@@ -1242,8 +1265,7 @@
                                               : head?.titleOff}
                                     {@const unmet = !!cell && cell.enabled && !rulesMetOf(columns[ci], row.entry)}
                                     <td
-                                        class="w-[108px] min-w-[108px] border-b border-(--theme-divider-border) p-0 text-center {layout
-                                            .seps[colPos] ?? ''}"
+                                        class="w-[108px] min-w-[108px] p-0 text-center {layout.seps[colPos] ?? ''}"
                                         class:spread-cell-hl={colHighlighted}
                                         data-group={ti}
                                         data-row={ri}
@@ -1251,11 +1273,11 @@
                                     >
                                         {#if !row.editable}
                                             <!-- 分段平铺：非选中来源的行，右侧**绝对留白**（不显示图标/勾选，连禁止图标都不给） -->
-                                            <span class="block h-7 w-full"></span>
+                                            <span class="block h-10 w-full"></span>
                                         {:else if !cell.enabled}
                                             <!-- 受作用域 / 伤害类型 / 属性条件限制：灰色叉图标（尺寸与打勾 / 空心圆一致），且点不动 -->
                                             <span
-                                                class="flex min-h-7 w-full items-center justify-center px-1 py-1"
+                                                class="flex min-h-10 w-full items-center justify-center px-1 py-2"
                                                 title={cellTitle}
                                             >
                                                 <Icon
@@ -1269,7 +1291,7 @@
                                             <button
                                                 onclick={() => toggleCell(row, cell.buffId)}
                                                 title={cellTitle}
-                                                class="flex min-h-7 w-full cursor-pointer items-center justify-center px-1 py-1 transition-colors hover:bg-(--theme-modal-text)/10"
+                                                class="flex min-h-10 w-full cursor-pointer items-center justify-center px-1 py-2 transition-colors hover:bg-(--theme-modal-text)/10"
                                             >
                                                 {#if on && !unmet}
                                                     <!-- 已勾选 + 达门槛：加粗打勾（图标不随行列高亮换成 buff 名，名字看表头即可） -->
@@ -1319,7 +1341,7 @@
         data-sf="toolbar"
         data-sf-under="card"
         data-sf-layer
-        class="sticky left-0 top-0 z-(--z-sticky) w-52 min-w-52 border-r border-(--theme-divider-border) px-3 text-left text-[10px] font-black tracking-[0.12em] text-(--theme-modal-text)/50"
+        class="spread-frozen-edge sticky left-0 top-0 z-(--z-sticky) w-52 min-w-52 px-3 text-left text-xs font-black tracking-[0.12em] text-(--theme-modal-text)/50"
         style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg);"
         {rowspan}
     ></th>
@@ -1329,6 +1351,28 @@
     /* 根容器：高亮用色（供单元格/行头/表头复用，避免逐元素拼内联样式） */
     .spread-root {
         --spread-hl: color-mix(in srgb, var(--theme-accent-bg) 20%, transparent);
+    }
+    /* 表格外框：整表是一张卡片，行/列分隔交给底色层级与留白 */
+    [data-group-table] {
+        border: 1px solid var(--theme-card-border);
+        border-radius: var(--radius-lg);
+    }
+    [data-group-table] caption {
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+    [data-group-table] tbody tr:last-child > td:first-child {
+        border-bottom-left-radius: var(--radius-lg);
+    }
+    [data-group-table] tbody tr:last-child > td:last-child {
+        border-bottom-right-radius: var(--radius-lg);
+    }
+    /* 冻结首列：柔影替代右描边，横向滚动时仍能看出卡片层级 */
+    .spread-frozen-edge {
+        box-shadow: 14px 0 24px -24px color-mix(in srgb, var(--theme-modal-text) 55%, transparent);
+    }
+    /* 行间不用描边：偶行叠一层半透明底（行列高亮仍由更高优先级的类覆盖） */
+    :where([data-group-table]) tbody tr:nth-child(even) {
+        background-color: color-mix(in srgb, var(--theme-modal-text) 3%, transparent);
     }
     /* 底色交给区域系统（data-sf）：列表=card（表体逐格用 flat）；表头=toolbar 叠 card 底、首列行头=card 毛玻璃；
        此处只放高亮/分隔线等叠加效果 */
@@ -1350,7 +1394,8 @@
     .spread-frozen-hl {
         box-shadow:
             inset 3px 0 0 var(--theme-accent-bg),
-            inset 0 0 0 9999px var(--spread-hl);
+            inset 0 0 0 9999px var(--spread-hl),
+            14px 0 24px -24px color-mix(in srgb, var(--theme-modal-text) 55%, transparent);
     }
     .spread-head-hl {
         box-shadow:

@@ -3,6 +3,7 @@
     import { enemyDefenseForLevel, RESISTANCE_KEYS } from '$lib/project/config.consts'
     import { getElementIcons } from '$lib/api/data-cache'
     import Icon from '@iconify/svelte'
+    import { mergeClass } from '$lib/utils/component-style'
 
     let config = $derived(getConfig())
 
@@ -34,8 +35,14 @@
     }
 
     function elementColor(el: string): string {
-        return `var(--theme-element-${el}, #888)`
+        return `var(--theme-element-${el})`
     }
+
+    const TYPE_OPTIONS = [
+        { value: 'BOSS', icon: 'mdi:skull' },
+        { value: '精英怪', icon: 'mdi:sword' },
+        { value: '小怪', icon: 'mdi:bug' }
+    ] as const
 
     const STEP = 5
 
@@ -59,84 +66,76 @@
     }
 </script>
 
-<div class="space-y-4">
-    <!-- Enemy card (type + level + defense) -->
-    <div
-        data-sf="widget"
-        data-sf-flat
-        class="rounded-none border p-3.5"
-        style="--sf-base: var(--theme-input-bg); border-color: var(--theme-divider-border);"
-    >
-        <span class="mb-3 flex items-center gap-2 text-xs font-black tracking-tight text-(--theme-modal-text)/70">
-            <Icon icon="mdi:skull" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            怪物属性
-        </span>
+<div class="grid gap-3">
+    <section class="bento p-4" style="--i: 0">
+        <div class="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+            <div class="grid grid-cols-3 gap-2">
+                {#each TYPE_OPTIONS as item (item.value)}
+                    <button
+                        type="button"
+                        data-press=""
+                        onclick={() => handleTypeChange(item.value)}
+                        aria-label={item.value}
+                        class={mergeClass([
+                            'bento-flat flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl p-2 text-xs font-black transition-colors',
+                            config.enemy.type === item.value
+                                ? 'border-(--theme-accent-bg) bg-[color-mix(in_srgb,var(--theme-accent-bg)_12%,transparent)] text-(--theme-accent-text)'
+                                : 'text-(--theme-card-text)/55 hover:border-(--theme-accent-bg) hover:text-(--theme-card-text)'
+                        ])}
+                    >
+                        <Icon icon={item.icon} class="size-6 shrink-0" />
+                        <span class="one-line w-full text-center">{item.value}</span>
+                    </button>
+                {/each}
+            </div>
 
-        <div class="flex items-center gap-1 min-w-0">
-            {#each ['BOSS', '精英怪', '小怪'] as t (t)}
-                {@const icon = t === 'BOSS' ? 'mdi:skull' : t === '精英怪' ? 'mdi:sword' : 'mdi:bug'}
-                <button
-                    onclick={() => handleTypeChange(t as 'BOSS' | '精英怪' | '小怪')}
-                    class={[
-                        'rounded-none border text-[10px] font-black transition-colors flex flex-col items-center justify-center gap-0.5 w-12 aspect-square',
-                        config.enemy.type === t
-                            ? 'border-(--theme-accent-bg) bg-[color-mix(in_srgb,var(--theme-accent-bg)_12%,transparent)] text-(--theme-accent-text)'
-                            : 'border-(--theme-divider-border) bg-(--theme-input-bg) text-(--theme-modal-text)/60 hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)'
-                    ].join(' ')}
-                >
-                    <Icon {icon} class="size-4 shrink-0" />
-                    {t}
-                </button>
-            {/each}
-
-            <!-- Divider -->
-            <div
-                class="border-l border-dashed self-stretch mx-2"
-                style="border-color: var(--theme-divider-border);"
-            ></div>
-
-            <!-- Right: level + defense -->
-            <div class="flex flex-col gap-2 min-w-0 flex-1">
-                <!-- Level -->
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] text-(--theme-modal-text)/50 shrink-0 w-6">等级</span>
-                    <div class="relative">
-                        <input
-                            type="number"
-                            value={config.enemy.level}
-                            min="0"
-                            max="150"
-                            oninput={(e) => handleLevelChange(parseInt((e.target as HTMLInputElement).value) || 0)}
-                            disabled={config.enemy.defenseLocked}
-                            class="w-28 h-6 rounded-none border px-2 text-xs font-black text-right tabular-nums text-(--theme-modal-text) outline-none"
-                            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                            class:opacity-70={config.enemy.defenseLocked}
-                        />
-                    </div>
-                    <div class="flex items-center gap-1.5">
+            <div class="grid gap-2">
+                <div class="bento-flat flex flex-wrap items-center gap-2 rounded-xl p-2.5">
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--theme-input-bg) text-(--theme-accent-text)"
+                    >
+                        <Icon icon="mdi:speedometer" class="size-5" />
+                    </span>
+                    <input
+                        type="number"
+                        value={config.enemy.level}
+                        min="0"
+                        max="150"
+                        aria-label="等级"
+                        oninput={(e) => handleLevelChange(parseInt((e.target as HTMLInputElement).value) || 0)}
+                        disabled={config.enemy.defenseLocked}
+                        class="w-16 bg-transparent text-xl font-black tabular-nums text-(--theme-card-text) outline-none disabled:opacity-50"
+                    />
+                    <div class="ml-auto flex flex-wrap justify-end gap-1">
                         {#each LEVEL_PRESETS as lv (lv)}
                             <button
+                                type="button"
+                                data-press=""
                                 onclick={() => handleLevelChange(lv)}
                                 disabled={config.enemy.defenseLocked}
-                                class={[
-                                    'min-w-7 h-6 rounded-none border text-xs font-black transition-colors',
+                                class={mergeClass([
+                                    'h-8 min-w-9 rounded-lg border px-1.5 text-xs font-black tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-30',
                                     config.enemy.level === lv
                                         ? 'border-(--theme-accent-bg) bg-[color-mix(in_srgb,var(--theme-accent-bg)_12%,transparent)] text-(--theme-accent-text)'
-                                        : 'border-(--theme-divider-border) bg-(--theme-input-bg) text-(--theme-modal-text)/50 hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)'
-                                ].join(' ')}>{lv}</button
+                                        : 'border-(--theme-card-border) bg-(--theme-input-bg) text-(--theme-card-text)/50 hover:border-(--theme-accent-bg) hover:text-(--theme-card-text)'
+                                ])}>{lv}</button
                             >
                         {/each}
                     </div>
                 </div>
 
-                <!-- Defense -->
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] text-(--theme-modal-text)/50 shrink-0 w-6">防御</span>
+                <div class="bento-flat flex items-center gap-2 rounded-xl p-2.5">
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--theme-input-bg) text-(--theme-accent-text)"
+                    >
+                        <Icon icon="mdi:shield-check-outline" class="size-5" />
+                    </span>
                     <input
                         type="number"
                         value={config.enemy.defense}
                         min="0"
                         max="5000"
+                        aria-label="防御"
                         oninput={(e) => {
                             updateEnemy(
                                 'defense',
@@ -145,104 +144,81 @@
                             updateEnemy('defenseLocked', true)
                         }}
                         disabled={config.enemy.defenseLocked}
-                        class="w-28 h-6 rounded-none border px-2 text-xs font-black text-right tabular-nums text-(--theme-modal-text) outline-none"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                        class:opacity-70={config.enemy.defenseLocked}
+                        class="w-24 bg-transparent text-xl font-black tabular-nums text-(--theme-card-text) outline-none disabled:opacity-50"
                     />
+                    {#if config.enemy.defenseLocked}
+                        <Icon icon="mdi:lock-outline" class="ml-auto size-4 shrink-0 text-(--theme-card-text)/30" />
+                    {/if}
                 </div>
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Resistances card -->
-    <div
-        data-sf="widget"
-        data-sf-flat
-        class="rounded-none border p-3.5"
-        style="--sf-base: var(--theme-input-bg); border-color: var(--theme-divider-border);"
-    >
-        <div class="mb-3 flex items-center justify-between gap-2">
-            <span class="text-xs font-black tracking-tight text-(--theme-modal-text)/70">抗性</span>
-            <div
-                class="flex gap-1 rounded-none border p-0.5"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+    <section class="bento p-4" style="--i: 1">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+            <span
+                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--theme-input-bg) text-(--theme-accent-text)"
             >
+                <Icon icon="mdi:shield-alert-outline" class="size-5" />
+            </span>
+            <div class="ml-auto flex flex-wrap items-center gap-1 rounded-xl bg-(--theme-input-bg) p-1">
                 {#each RESISTANCE_PRESETS as p (p)}
                     <button
+                        type="button"
+                        data-press=""
                         onclick={() => applyResistancePreset(p)}
-                        class={[
-                            'rounded-none border px-2 py-0.5 text-[10px] font-black transition-colors',
+                        aria-label="{p}% 全抗"
+                        class={mergeClass([
+                            'rounded-lg border px-2.5 py-1 text-xs font-black tabular-nums transition-colors',
                             activeResistPreset === p
                                 ? 'border-(--theme-accent-bg) bg-[color-mix(in_srgb,var(--theme-accent-bg)_12%,transparent)] text-(--theme-accent-text)'
-                                : 'border-transparent text-(--theme-modal-text)/50 hover:border-(--theme-divider-border) hover:text-(--theme-modal-text)'
-                        ].join(' ')}
+                                : 'border-transparent text-(--theme-card-text)/50 hover:border-(--theme-card-border) hover:text-(--theme-card-text)'
+                        ])}
                     >
-                        {p}%全抗
+                        {p}%
                     </button>
                 {/each}
-                <span
-                    class={[
-                        'rounded-none border px-2 py-0.5 text-[10px] font-black',
-                        activeResistPreset === null
-                            ? 'border-(--theme-accent-bg) bg-[color-mix(in_srgb,var(--theme-accent-bg)_12%,transparent)] text-(--theme-accent-text)'
-                            : 'border-transparent text-(--theme-modal-text)/50'
-                    ].join(' ')}>自定义</span
-                >
             </div>
         </div>
-        <div class="flex flex-wrap justify-center gap-2.5">
+
+        <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {#each sortedResistanceKeys as el (el)}
                 {@const val = config.enemy.resistances[el]}
                 {@const color = elementColor(el)}
-                <!-- @desc reduced-motion 兜底：本卡的过渡/hover 抬升来自 Tailwind 工具类（不是内联 style），
-                     所以 Tailwind 的 motion-reduce: 变体对内联过渡无效这条结论**不适用于此**（同为 utilities 层、变体靠后 → 生效）。
-                     刻意不用 [data-sf="widget"] 当 reduce 钩子：该 key 全项目 49 处，属面杀伤。 -->
                 <div
-                    class="relative w-[calc(25%-7.5px)] min-w-28 overflow-hidden rounded-none border p-2.5 transition-all duration-(--motion-base) hover:-translate-y-px hover:border-(--card-color) motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    class="relative overflow-hidden rounded-xl border p-3 transition-colors"
                     style="--card-color: {color}; background: linear-gradient(135deg, color-mix(in srgb, {color} 14%, transparent) 0%, transparent 65%), radial-gradient(ellipse at 85% 8%, color-mix(in srgb, {color} 12%, transparent) 0%, transparent 55%); border-color: color-mix(in srgb, {color} 18%, transparent);"
                 >
-                    <!-- 顶部高光线（元素色，弱） -->
-                    <div
-                        class="pointer-events-none absolute inset-x-2 top-0 h-px bg-linear-to-r from-transparent via-[color-mix(in_srgb,var(--card-color)_20%,transparent)] to-transparent"
-                    ></div>
-                    <!-- 大数值水印（遮罩层，放大带 %，百分号缩小靠下） -->
-                    <div
-                        class="pointer-events-none absolute inset-y-0 right-2 flex select-none items-center overflow-hidden"
+                    <span
+                        aria-hidden="true"
+                        class="pointer-events-none absolute -right-1 bottom-0 select-none text-6xl font-black leading-none opacity-10 tabular-nums"
+                        style="color: {color};">{val}<span class="text-xl">%</span></span
                     >
-                        <span class="text-7xl font-black leading-none opacity-10 tabular-nums" style="color: {color};"
-                            >{val}</span
-                        ><span class="self-end pb-1 text-2xl font-black opacity-10" style="color: {color};">%</span>
-                    </div>
-                    <!-- 顶行：图标徽章 + 名称 -->
-                    <div class="relative flex items-center gap-1.5">
+
+                    <div class="relative z-1 flex items-center gap-2">
                         <span
-                            class="flex size-7 shrink-0 items-center justify-center rounded-none text-[10px] font-black"
+                            class="flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-black"
                             style="background: color-mix(in srgb, {color} 12%, transparent); color: {color};"
                         >
                             {#if elementIcons[el]}
-                                <img
-                                    src={elementIcons[el]}
-                                    alt={el}
-                                    draggable="false"
-                                    class="size-4.5 object-contain"
-                                />
+                                <img src={elementIcons[el]} alt="" draggable="false" class="size-5 object-contain" />
                             {:else}
                                 <span>{el.charAt(0)}</span>
                             {/if}
                         </span>
-                        <span class="min-w-0 flex-1 truncate text-sm font-black" style="color: {color};">{el}</span>
+                        <span class="one-line min-w-0 flex-1 text-sm font-black" style="color: {color};">{el}</span>
                     </div>
-                    <!-- 底行：输入（左对齐属性色）+ 横排步进 -->
-                    <div class="relative mt-2 flex items-stretch gap-1">
+
+                    <div class="relative z-1 mt-2.5 flex items-center gap-1.5">
                         <div
-                            class="flex min-w-0 flex-1 items-center rounded-none border transition-colors focus-within:border-(--card-color)"
-                            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                            class="flex min-w-0 flex-1 items-center rounded-lg border border-(--theme-card-border) bg-(--theme-input-bg) px-2 py-1 transition-colors focus-within:border-(--card-color)"
                         >
                             <input
                                 type="number"
                                 value={val}
                                 min="-100"
                                 max="100"
+                                aria-label="{el} 抗性"
                                 oninput={(e) =>
                                     updateResistance(
                                         el,
@@ -251,70 +227,82 @@
                                             Math.max(-100, parseInt((e.target as HTMLInputElement).value) || 0)
                                         )
                                     )}
-                                class="w-full min-w-0 bg-transparent px-1.5 py-1 text-sm font-black text-left tabular-nums outline-none"
+                                class="w-full min-w-0 bg-transparent text-base font-black text-left tabular-nums outline-none"
                                 style="color: {color};"
                             />
-                            <span class="shrink-0 pr-1 text-[10px] text-(--theme-modal-text)/25">%</span>
+                            <span class="shrink-0 pl-1 text-xs text-(--theme-card-text)/30">%</span>
                         </div>
-                        <div class="flex items-stretch gap-px rounded-none bg-(--theme-input-bg) p-px">
+                        <div class="flex shrink-0 items-center gap-1">
                             <button
+                                type="button"
+                                data-press=""
                                 onclick={() => updateResistance(el, Math.min(100, val + STEP))}
-                                class="rounded-none px-1.5 text-(--theme-modal-text)/25 transition-colors hover:bg-(--theme-modal-text)/5 hover:text-[color-mix(in_srgb,var(--card-color)_80%,transparent)]"
+                                aria-label="增加抗性"
+                                class="flex size-7 items-center justify-center rounded-lg border border-(--theme-card-border) bg-(--theme-input-bg) text-(--theme-card-text)/40 transition-colors hover:text-(--theme-card-text)"
                             >
-                                <Icon icon="mdi:plus" class="size-3.5" />
+                                <Icon icon="mdi:plus" class="size-4" />
                             </button>
                             <button
+                                type="button"
+                                data-press=""
                                 onclick={() => updateResistance(el, Math.max(-100, val - STEP))}
-                                class="rounded-none px-1.5 text-(--theme-modal-text)/25 transition-colors hover:bg-(--theme-modal-text)/5 hover:text-[color-mix(in_srgb,var(--card-color)_80%,transparent)]"
+                                aria-label="降低抗性"
+                                class="flex size-7 items-center justify-center rounded-lg border border-(--theme-card-border) bg-(--theme-input-bg) text-(--theme-card-text)/40 transition-colors hover:text-(--theme-card-text)"
                             >
-                                <Icon icon="mdi:minus" class="size-3.5" />
+                                <Icon icon="mdi:minus" class="size-4" />
                             </button>
                         </div>
                     </div>
                 </div>
             {/each}
         </div>
-    </div>
+    </section>
 
-    <!-- Damage reduction card -->
-    <div
-        data-sf="widget"
-        data-sf-flat
-        class="rounded-none border p-3.5"
-        style="--sf-base: var(--theme-input-bg); border-color: var(--theme-divider-border);"
-    >
-        <div class="flex items-center gap-2">
-            <span class="text-xs font-black tracking-tight text-(--theme-modal-text)/70">免伤率</span>
-            <div class="flex items-center gap-1 ml-auto">
+    <section class="bento p-4" style="--i: 2">
+        <div class="flex flex-wrap items-center gap-3">
+            <span
+                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--theme-input-bg) text-(--theme-accent-text)"
+            >
+                <Icon icon="mdi:shield-alert-outline" class="size-5" />
+            </span>
+            <div class="flex items-baseline gap-1">
                 <input
                     type="number"
                     value={config.enemy.dmgReduction}
                     min="0"
                     max="100"
+                    aria-label="免伤率"
                     oninput={(e) =>
                         updateEnemy(
                             'dmgReduction',
                             Math.min(100, Math.max(0, parseInt((e.target as HTMLInputElement).value) || 0))
                         )}
-                    class="w-16 rounded-none border px-2 py-1 text-xs font-black text-right tabular-nums text-(--theme-modal-text) outline-none"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                    class="w-24 bg-transparent text-right text-3xl font-black tabular-nums text-(--theme-card-text) outline-none"
                 />
-                <span class="text-[10px] text-(--theme-modal-text)/30 w-3">%</span>
+                <span class="text-lg font-black text-(--theme-card-text)/35">%</span>
+            </div>
+            <div class="ml-auto flex items-center gap-1.5">
                 <button
+                    type="button"
+                    data-press=""
                     onclick={() =>
                         updateEnemy('dmgReduction', Math.min(100, Math.max(0, config.enemy.dmgReduction - STEP)))}
-                    class="rounded-none p-0.5 text-(--theme-modal-text)/20 transition-colors hover:text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5"
+                    aria-label="降低免伤率"
+                    class="flex size-9 items-center justify-center rounded-xl border border-(--theme-card-border) bg-(--theme-input-bg) text-(--theme-card-text)/40 transition-colors hover:text-(--theme-card-text)"
                 >
-                    <Icon icon="mdi:minus" class="size-3.5" />
+                    <Icon icon="mdi:minus" class="size-4" />
                 </button>
                 <button
+                    type="button"
+                    data-press=""
                     onclick={() =>
                         updateEnemy('dmgReduction', Math.min(100, Math.max(0, config.enemy.dmgReduction + STEP)))}
-                    class="rounded-none p-0.5 text-(--theme-modal-text)/20 transition-colors hover:text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5"
+                    aria-label="增加免伤率"
+                    class="flex size-9 items-center justify-center rounded-xl border border-(--theme-card-border) bg-(--theme-input-bg) text-(--theme-card-text)/40 transition-colors hover:text-(--theme-card-text)"
                 >
-                    <Icon icon="mdi:plus" class="size-3.5" />
+                    <Icon icon="mdi:plus" class="size-4" />
                 </button>
             </div>
         </div>
-    </div>
+    </section>
 </div>

@@ -16,33 +16,32 @@
     let { open, existingTypes, onpick, onclose, class: className, style: styleProp }: Props = $props()
 </script>
 
-<Modal {open} {onclose} backdropClose class={className} style={styleProp}>
+<Modal {open} {onclose} backdropClose class="w-96 max-w-[92vw] {className}" style={styleProp}>
     {#snippet title()}
         <Icon icon="mdi:tune-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span>选择副词条</span>
+        <span class="one-line text-lg font-black">选择副词条</span>
     {/snippet}
-    <div class="theme-scrollbar space-y-0.5 max-h-56 overflow-y-auto">
+    <div class="theme-scrollbar max-h-72 space-y-1 overflow-y-auto p-0.5">
         {#each SUBSTAT_OPTIONS as opt (opt.label)}
             {@const exists = existingTypes.includes(opt.label)}
             <button
+                type="button"
+                data-press=""
                 onclick={() => {
                     if (!exists) onpick(opt.label)
                 }}
                 disabled={exists}
-                data-sf="widget"
-                data-sf-flat
                 class={[
-                    'flex w-full items-center gap-2 rounded-none border px-3 py-2 text-xs text-left transition-colors',
+                    'bento-flat flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors',
                     exists
-                        ? 'border-(--theme-divider-border) text-(--theme-modal-text)/20 cursor-not-allowed'
-                        : 'border-(--theme-divider-border) text-(--theme-modal-text) hover:border-(--theme-accent-bg)'
+                        ? 'cursor-not-allowed text-(--theme-modal-text)/20'
+                        : 'text-(--theme-modal-text) hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)'
                 ].join(' ')}
-                style="--sf-base: var(--theme-input-bg)"
             >
-                <span class="flex-1 font-black">{opt.label}</span>
-                <span class="text-[10px] font-black text-(--theme-modal-text)/40">{opt.unit}</span>
+                <span class="one-line min-w-0 flex-1 font-black">{opt.label}</span>
+                <span class="one-line shrink-0 text-xs font-black text-(--theme-modal-text)/40">{opt.unit}</span>
                 {#if exists}
-                    <Icon icon="mdi:check" class="size-3 shrink-0 text-(--theme-accent-text)" />
+                    <Icon icon="mdi:check" class="size-4 shrink-0 text-(--theme-accent-text)" />
                 {/if}
             </button>
         {/each}

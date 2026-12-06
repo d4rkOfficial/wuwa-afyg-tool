@@ -3,22 +3,22 @@
 // 仅「自定义主题创建/删除」需用户手动操作。
 import { defineTool } from './registry'
 import {
-    getActiveId,
-    getAppearance,
-    getOverrides,
-    getSurfaceStyle,
-    setActiveTheme,
-    setBgImageEffect,
-    resetAppearance,
-    setSurfaceStyle,
-    updateOverride,
-    defaultSurfaceStyle,
-    SURFACE_KEYS,
-    SURFACE_LABELS,
-    BG_MASK_MIN,
     BG_MASK_MAX,
-    type SurfaceKey,
-    type SurfaceStyle,
+    BG_MASK_MIN,
+    PALETTE_COLUMNS,
+    PALETTE_ROWS,
+    getAccent,
+    getActiveId,
+    getBackground,
+    getBackgroundImage,
+    resetBackground,
+    setAccent,
+    setActiveTheme,
+    setBackgroundImage,
+    setBackgroundSource,
+    setBgImageEffect,
+    type AccentColumn,
+    type PaletteRow,
     type ThemeMode
 } from '$lib/theme'
 import { getCalcViewMode, normalizeCalcViewMode, setCalcViewMode } from '$lib/data/calc-view.svelte'
@@ -32,20 +32,7 @@ import {
     setReloadOnProfileChange,
     setReloadOnResultRefresh
 } from '$lib/data/render-prefs.svelte'
-import {
-    addWorkshop,
-    getActiveWorkshopId,
-    getWorkshopInstances,
-    removeWorkshop,
-    resetWorkshop,
-    setActiveWorkshop
-} from '$lib/data/workshop.svelte'
-import {
-    getActiveProviderId,
-    getProviderOptions,
-    resetActiveProvider,
-    setActiveProvider
-} from '$lib/data/provider-prefs.svelte'
+import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
 import { clearCache, clearCacheCategory, countCacheCategory, type CacheCategory } from '$lib/api/data-cache'
 import { getKeyMapEntries, resetKeyMap, updateKeyMapEntry } from '$lib/data/keymap.svelte'
 import {
@@ -68,7 +55,7 @@ import {
     updateProfile,
     type AiProfile
 } from '$lib/ai/config.svelte'
-import { getGenPrefs, isAiEnabled, updateGenPrefs, type DangerMode } from '$lib/data/ai-prefs.svelte'
+import { getGenPrefs, updateGenPrefs, type DangerMode } from '$lib/data/ai-prefs.svelte'
 import {
     DEFAULT_LOCK_WATERMARK_TEXT,
     LOCK_WATERMARK_TEXT_MAX,
@@ -138,54 +125,40 @@ const KEY_APPLYERS: Record<string, { label: string; apply: (v: unknown) => Promi
             return mode
         }
     },
-    theme_accent_hue: {
-        label: '主色调',
+    theme_accent: {
+        label: '主色调（列 + 行）',
         apply: async (v) => {
-            const nameMap: Record<string, number | 'mono' | null> = {
-                default: 190, // 默认 = 青色
-                orange: 28,
-                orangeyellow: 90, // 橙黄（偏黄）
-                magenta: 345, // 品红（偏粉）
-                cyan: 190, // 青色别名（与默认同色）
-                indigo: null, // 靛蓝 = 主题内置色
-                green: 150,
-                mono: 'mono'
-            }
-            let hue: number | 'mono' | null
-            if (v === null) {
-                hue = null
-            } else if (typeof v === 'string' && v in nameMap) {
-                hue = nameMap[v]!
-            } else {
-                hue = toNum(v, 'theme_accent_hue')
-                if (!Number.isInteger(hue) || hue! < 0 || hue! > 360)
-                    throw new Error(
-                        'theme_accent_hue 须为 0-360 的整数，或 default/orange/orangeyellow/magenta/cyan/indigo/green/mono'
-                    )
-            }
-            await updateOverride('accentHue', hue)
-            return hue
+            const obj = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+            const columnRaw = str(obj.column ?? v) as AccentColumn
+            const rowRaw = str(obj.row ?? 'material') as PaletteRow
+            if (columnRaw && !PALETTE_COLUMNS.includes(columnRaw))
+                throw new Error(`theme_accent.column 须为 ${PALETTE_COLUMNS.join('/')}`)
+            if (!PALETTE_ROWS.includes(rowRaw)) throw new Error(`theme_accent.row 须为 ${PALETTE_ROWS.join('/')}`)
+            await setAccent({ column: columnRaw || getAccent().column, row: rowRaw })
+            const now = getAccent()
+            return { column: now.column, row: now.row }
         }
     },
     theme_background_image: {
         label: '背景图',
         apply: async (v) => {
-            // 两种写法：直接给图片地址（写入当前主题那张），或 { mode: 'light'|'dark', url } 指定昼夜
             const obj = v && typeof v === 'object' ? (v as Record<string, unknown>) : null
             const url = str(obj ? obj.url : v)
             if (url && !/^(https?:\/\/|data:image\/)/i.test(url))
-                throw new Error('主题背景图须为 http(s):// 图片地址、data:image 数据，或空字符串（清除）')
-            const MODES: Record<string, 'light' | 'dark'> = {
-                light: 'light',
-                dark: 'dark',
-                白天: 'light',
-                黑夜: 'dark'
-            }
-            const modeRaw = str(obj?.mode).toLowerCase()
-            if (modeRaw && !MODES[modeRaw]) throw new Error('背景图的 mode 只能是 light/dark（白天/黑夜）')
-            const mode: 'light' | 'dark' = modeRaw ? MODES[modeRaw]! : getActiveId() === 'light' ? 'light' : 'dark'
-            await updateOverride(mode === 'light' ? 'backgroundImageLight' : 'backgroundImage', url)
-            return { mode: mode === 'light' ? '白天' : '黑夜', value: url ? '已设置' : '已清除' }
+                throw new Error('主题背景图须为 http(s):// 图片地址、data:image 数据，或空字符串（恢复默认水彩）')
+            const mode = resolveMode(obj?.mode)
+            await setBackgroundImage(url, mode)
+            return { mode: mode === 'light' ? '白天' : '黑夜', source: url ? 'custom' : 'default' }
+        }
+    },
+    theme_background_source: {
+        label: '背景来源',
+        apply: async (v) => {
+            const source = str(v)
+            if (source !== 'default' && source !== 'none') throw new Error('theme_background_source 须为 default/none')
+            const mode = resolveMode((v as { mode?: unknown })?.mode)
+            await setBackgroundSource(source, mode)
+            return { mode: mode === 'light' ? '白天' : '黑夜', source }
         }
     },
     theme_bg_image_effect: {
@@ -193,57 +166,24 @@ const KEY_APPLYERS: Record<string, { label: string; apply: (v: unknown) => Promi
         apply: async (v) => {
             const obj = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
             const mode = resolveMode(obj.mode)
-            const patch: { bgImageBlur?: number; bgImageMask?: number } = {}
-            if (obj.blur !== undefined) patch.bgImageBlur = clampNum(obj.blur, 'theme_bg_image_effect.blur', 0, 32)
+            const patch: { blur?: number; mask?: number } = {}
+            if (obj.blur !== undefined) patch.blur = clampNum(obj.blur, 'theme_bg_image_effect.blur', 0, 32)
             if (obj.mask !== undefined)
-                patch.bgImageMask = clampNum(obj.mask, 'theme_bg_image_effect.mask', BG_MASK_MIN, BG_MASK_MAX)
+                patch.mask = clampNum(obj.mask, 'theme_bg_image_effect.mask', BG_MASK_MIN, BG_MASK_MAX)
             if (!Object.keys(patch).length)
                 throw new Error(`须提供 blur（0-32）或 mask（${BG_MASK_MIN} 全黑 ~ 0 原图 ~ ${BG_MASK_MAX} 极白）`)
             await setBgImageEffect(patch, mode)
-            const now = getAppearance(mode)
-            return { mode: mode === 'light' ? '白天' : '黑夜', blur: now.bgImageBlur, mask: now.bgImageMask }
+            const now = getBackground(mode)
+            return { mode: mode === 'light' ? '白天' : '黑夜', blur: now.blur, mask: now.mask }
         }
     },
     appearance_reset: {
-        label: '恢复默认外观（当前昼夜）',
+        label: '恢复默认背景（当前昼夜）',
         apply: async (v) => {
             const mode = resolveMode(v)
-            await resetAppearance(mode)
-            const now = getAppearance(mode)
-            return {
-                mode: mode === 'light' ? '白天' : '黑夜',
-                bgImageBlur: now.bgImageBlur,
-                bgImageMask: now.bgImageMask,
-                surfaces: Object.fromEntries(SURFACE_KEYS.map((k) => [SURFACE_LABELS[k], now.surfaces[k]]))
-            }
-        }
-    },
-    surface_style: {
-        label: '区域质感（不透明度/毛玻璃/背景深度）',
-        apply: async (v) => {
-            const obj = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
-            const key = str(obj.surface) as SurfaceKey
-            if (!SURFACE_KEYS.includes(key))
-                throw new Error(`surface 须为 ${SURFACE_KEYS.map((k) => `${k}（${SURFACE_LABELS[k]}）`).join(' / ')}`)
-            const mode = resolveMode(obj.mode)
-            if (obj.reset === true) {
-                await setSurfaceStyle(key, defaultSurfaceStyle(key, mode), mode)
-            } else {
-                const patch: Partial<SurfaceStyle> = {}
-                if (obj.opacity !== undefined) patch.opacity = clampNum(obj.opacity, 'surface_style.opacity', 0, 100)
-                if (obj.blur !== undefined) patch.blur = clampNum(obj.blur, 'surface_style.blur', 0, 32)
-                if (obj.depth !== undefined) patch.depth = clampNum(obj.depth, 'surface_style.depth', 0, 100)
-                if (!Object.keys(patch).length)
-                    throw new Error(
-                        '须提供 opacity（0-100）/ blur（0-32）/ depth（0-100），或用 reset=true 恢复该类默认'
-                    )
-                await setSurfaceStyle(key, patch, mode)
-            }
-            return {
-                surface: SURFACE_LABELS[key],
-                mode: mode === 'light' ? '白天' : '黑夜',
-                ...getSurfaceStyle(key, mode)
-            }
+            await resetBackground(mode)
+            const now = getBackground(mode)
+            return { mode: mode === 'light' ? '白天' : '黑夜', source: now.source, blur: now.blur, mask: now.mask }
         }
     },
     // ── 交互相关 ──
@@ -374,22 +314,6 @@ const KEY_APPLYERS: Record<string, { label: string; apply: (v: unknown) => Promi
             return b
         }
     },
-    // ── 连接配置 ──
-    data_provider: {
-        label: '上游数据源',
-        apply: async (v) => {
-            const id = str(v)
-            if (id === 'default' || id === 'reset') {
-                resetActiveProvider()
-            } else {
-                if (!getProviderOptions().some((o) => o.id === id))
-                    throw new Error(`未知数据源 ${id}，可用 get_settings_state 查看可选项`)
-                if (!setActiveProvider(id)) throw new Error(`数据源 ${id} 切换失败`)
-            }
-            clearCache()
-            return getActiveProviderId()
-        }
-    },
     // ── 缓存清理 ──
     clear_cache: {
         label: '缓存清理',
@@ -413,14 +337,6 @@ const KEY_APPLYERS: Record<string, { label: string; apply: (v: unknown) => Promi
         }
     },
     // ── 助手设置 ──
-    ai_enabled: {
-        label: 'AI 助手开关',
-        apply: async (v) => {
-            const b = toBool(v, 'ai_enabled')
-            await updateGenPrefs({ enabled: b })
-            return b
-        }
-    },
     ai_danger_mode: {
         label: '危险操作确认策略',
         apply: async (v) => {
@@ -452,22 +368,24 @@ defineTool('get_settings_state', {
         '读取当前设置状态——覆盖「设置」弹窗全部可配置项：外观主题、按键图标、交互（含锁定水印）、性能、工坊、连接配置（数据源）、缓存、助手设置。具体子项可用专用工具查询（get_keymap/get_shortcuts/get_ai_profiles/get_cache_counts）。',
     parameters: { type: 'object', properties: {} },
     handler: async () => {
-        const overrides = getOverrides()
-        const appearanceNow = getAppearance()
+        const accentNow = getAccent()
+        const backgroundNow = getBackground()
         const prefs = getGenPrefs()
         return {
             theme: {
                 mode: getActiveId(),
-                accentHue: overrides.accentHue,
-                backgroundImage: overrides.backgroundImage ? '已设置' : '未设置',
-                backgroundImageLight: overrides.backgroundImageLight ? '已设置' : '未设置',
-                hint: '背景图效果与区域质感按昼夜分别保存；下列 appearance 为当前生效主题那一套，另一套用 mode 参数指定后可读改',
-                appearance: {
+                accent: {
+                    column: accentNow.column,
+                    row: accentNow.row,
+                    columns: PALETTE_COLUMNS,
+                    rows: PALETTE_ROWS
+                },
+                background: {
                     mode: getActiveId() === 'light' ? '白天' : '黑夜',
-                    bgImageBlur: appearanceNow.bgImageBlur,
-                    bgImageMask: appearanceNow.bgImageMask,
-                    surfaces: Object.fromEntries(SURFACE_KEYS.map((k) => [SURFACE_LABELS[k], getSurfaceStyle(k)])),
-                    surfaceKeys: SURFACE_KEYS.map((k) => `${k}（${SURFACE_LABELS[k]}）`)
+                    source: backgroundNow.source,
+                    image: backgroundNow.source === 'custom' && getBackgroundImage() ? '已设置' : '未设置',
+                    blur: backgroundNow.blur,
+                    mask: backgroundNow.mask
                 }
             },
             interaction: {
@@ -502,10 +420,6 @@ defineTool('get_settings_state', {
                 reloadOnResultRefresh: getReloadOnResultRefresh(),
                 reloadOnProfileChange: getReloadOnProfileChange()
             },
-            connection: {
-                dataProviderId: getActiveProviderId(),
-                dataProviderOptions: getProviderOptions()
-            },
             cache: {
                 counts: {
                     list: await countCacheCategory('list'),
@@ -515,8 +429,6 @@ defineTool('get_settings_state', {
                 hint: '用 set_setting key=clear_cache 清理（值 list/info/image/all）'
             },
             ai: {
-                enabled: isAiEnabled(),
-                enabledPref: prefs.enabled,
                 dangerMode: prefs.dangerMode,
                 personaPrompt: prefs.systemPrompt ? '已自定义' : '默认',
                 skillHint: '命名规则 / 黑话词典已是内置技能卡，用 list_skills / use_skill 查看（设置里可编辑正文）',
@@ -531,7 +443,7 @@ defineTool('get_settings_state', {
                 count: getShortcuts().length,
                 hint: '用 get_shortcuts 查看详情，set_shortcut 修改或 reset=true 恢复默认'
             },
-            workshop: { activeId: getActiveWorkshopId(), instances: getWorkshopInstances() },
+            workshop: { url: DEFAULT_WORKSHOP_BASE },
             modifiableKeys: Object.entries(KEY_APPLYERS).map(([key, def]) => `${key}（${def.label}）`),
             hint: '可用 set_setting 修改上述 key；工坊实例操作请用 manage_workshop；AI 配置文件操作请用 manage_ai_profile。'
         }
@@ -539,14 +451,11 @@ defineTool('get_settings_state', {
 })
 
 /**
- * @desc `surface_style` 的说明片段，必须与 `$lib/theme` 的 `SURFACE_GROUPS[*].hint` 保持一致。
- * 之所以内联为字面量而不拼接 `SURFACE_DOC`：`scripts/generate-tools-doc.mjs` 的 `pickString`
- * 只取第一个 `'...'` 字面量，拼接会导致生成的 `docs/tools.md` 被静默截断。
- * 一致性由 `pnpm run check:surfaces` 断言（hint 改动未同步此处即失败）。
+ * @desc 设置白名单说明。生成 docs/tools.md 时只读取第一个字符串字面量，故保持单段。
  */
 defineTool('set_setting', {
     description:
-        '修改允许 AI 控制的设置。key 白名单：theme_mode(dark/light)、theme_accent_hue(default=青色/orange=橘红/orangeyellow=橙黄/magenta=品红/cyan=青色别名/indigo=靛蓝/green=墨绿/mono=黑白 或 0-360 整数)、theme_background_image(http(s)/data:image 地址或空串清除；白天/黑夜各一张，写法为地址或 {mode:"light"|"dark", url}，缺省写当前主题那张)、theme_bg_image_effect(对象 {blur?:0-32, mask?:-200全黑~0原图~200极白, mode?:"light"|"dark"}，按昼夜分别保存)、appearance_reset(值可空，或 "light"/"dark"/"白天"/"黑夜" 指定昼夜；恢复该昼夜的区域质感与背景图效果默认值)、surface_style(对象 {surface:"card|modal|sidebar|content|toolbar|widget", opacity?:0-100（不透明度）, blur?:0-32, depth?:0-100(昼更白/夜更黑), reset?:true, mode?:"light"|"dark"}，按昼夜分别保存；card=卡片（卡片类容器：声骸/套装/方案卡、结果页伤害行、拉表（分类/分段平铺）的行与单元格）；modal=弹窗（所有弹窗外壳（设置、工坊、各类 picker、确认框）的面板本体）；sidebar=侧边栏（工程列表侧边栏，含其顶部标题栏与列表项）；content=主内容区（欢迎页、队伍配置、排轴、拉表、词条/环境配置、结果页各自的主内容区底色）；toolbar=工具栏（顶部工具栏、底部工具栏、底部悬浮工具栏、阶段页签栏）；widget=小部件（小控件，可出现在任意容器内部（故与上面五项正交）：卡片式小块及其行/格、图标按钮、picker 卡、声骸槽卡、词条卡、操作块、属性/抗性输入框等。成片逐行/逐格元素请叠加 data-sf-flat，避免每个元素都重算一次背景模糊。注：开关与滑块用语义色、下拉与菜单项走 --theme-context-menu-* 组件命名空间，均不归本区域）)、calc_view(categorized 分类平铺/segmented 分段平铺)、simplify_toolbar、simplify_context_menu、confirm_deletes(删除前二次确认)、sidebar_actions(侧边栏新建/导入按钮开关)、modal_close_position(top-left/top-right 弹窗关闭按钮位置)、toast_position(top-right/none/top-left/top-center/bottom-center/bottom-left/bottom-right)、multi_entry_expand(结果页是否允许同时展开多个伤害条目，默认 false=同时只展开一个)、lock_watermark(排轴锁定水印开关)、lock_watermark_text(水印文本，最长 24 字，空串=回落「已锁定」)、gpu_accel、reload_on_result_refresh、reload_on_profile_change、data_provider(数据源 id 或 default=重置)、clear_cache(list/info/image/all)、ai_enabled(布尔)、ai_danger_mode(ask/ask_once/trust)、ai_persona_prompt(文本或空串=恢复默认)。按键图标/快捷键位/AI 配置文件/工坊实例请用专用工具 set_keymap_entry/set_shortcut/manage_ai_profile/manage_workshop，归档管理用 archive_project/unarchive_project/delete_project；Buff 命名规则与黑话词典是内置技能卡，正文用技能工具（list_skills / use_skill）查看、由用户在设置里编辑。',
+        '修改允许 AI 控制的设置。key 白名单：theme_mode(dark/light)、theme_accent(对象 {column:"red|orange|yellow|green|cyan|blue|purple|mono", row:"bauhaus|vivid|material|watercolor|morandi"}，或直接给 column)、theme_background_image(http(s)/data:image 地址或空串恢复默认水彩；写法为地址或 {mode:"light"|"dark", url})、theme_background_source(default 水彩/none 无背景，可带 mode)、theme_bg_image_effect(对象 {blur?:0-32, mask?:-200全黑~0原图~200极白, mode?:"light"|"dark"})、appearance_reset(值可空，或 "light"/"dark"/"白天"/"黑夜"；恢复该昼夜默认水彩背景)、calc_view(categorized 分类平铺/segmented 分段平铺)、simplify_toolbar、simplify_context_menu、confirm_deletes(删除前二次确认)、sidebar_actions(侧边栏新建/导入按钮开关)、modal_close_position(top-left/top-right 弹窗关闭按钮位置)、toast_position(top-right/none/top-left/top-center/bottom-center/bottom-left/bottom-right)、multi_entry_expand(结果页是否允许同时展开多个伤害条目，默认 false=同时只展开一个)、lock_watermark(排轴锁定水印开关)、lock_watermark_text(水印文本，最长 24 字，空串=回落「已锁定」)、gpu_accel、reload_on_result_refresh、reload_on_profile_change、clear_cache(list/info/image/all)、ai_danger_mode(ask/ask_once/trust)、ai_persona_prompt(文本或空串=恢复默认)。按键图标/快捷键位/AI 配置文件/工坊实例请用专用工具 set_keymap_entry/set_shortcut/manage_ai_profile，归档管理用 archive_project/unarchive_project/delete_project；Buff 命名规则与黑话词典是内置技能卡，正文用技能工具（list_skills / use_skill）查看、由用户在设置里编辑。',
     parameters: {
         type: 'object',
         properties: {
@@ -565,46 +474,6 @@ defineTool('set_setting', {
         }
         const applied = await def.apply(args.value)
         return { key, label: def.label, applied }
-    }
-})
-
-defineTool('manage_workshop', {
-    description:
-        '管理工坊实例：switch=切换到指定实例（传 id）、add=添加实例（传 url）、remove=删除实例（传 id，至少保留 1 个）、reset=恢复默认实例列表。返回当前实例列表与选中 id。',
-    parameters: {
-        type: 'object',
-        properties: {
-            action: { type: 'string', enum: ['switch', 'add', 'remove', 'reset'], description: '操作类型' },
-            id: { type: 'string', description: '实例 id（switch/remove 用）' },
-            url: { type: 'string', description: '实例地址（add 用）' }
-        },
-        required: ['action']
-    },
-    handler: async (args) => {
-        const action = str(args.action)
-        const id = str(args.id)
-        const url = str(args.url)
-        if (action === 'switch') {
-            if (!id) throw new Error('switch 需要传 id')
-            if (!getWorkshopInstances().some((i) => i.id === id))
-                throw new Error(`实例 ${id} 不存在，可用 get_settings_state 查看可用 id`)
-            await setActiveWorkshop(id)
-        } else if (action === 'add') {
-            if (!url) throw new Error('add 需要传 url')
-            const ok = await addWorkshop(url)
-            if (!ok) throw new Error('地址无效或已存在（须为 http(s):// 地址）')
-        } else if (action === 'remove') {
-            if (!id) throw new Error('remove 需要传 id')
-            const instances = getWorkshopInstances()
-            if (!instances.some((i) => i.id === id)) throw new Error(`实例 ${id} 不存在`)
-            if (instances.length <= 1) throw new Error('至少保留 1 个工坊实例')
-            await removeWorkshop(id)
-        } else if (action === 'reset') {
-            await resetWorkshop()
-        } else {
-            throw new Error('action 须为 switch/add/remove/reset')
-        }
-        return { action, activeId: getActiveWorkshopId(), instances: getWorkshopInstances() }
     }
 })
 

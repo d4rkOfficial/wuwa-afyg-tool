@@ -1,10 +1,9 @@
 import { browser } from '$app/environment'
 import { DATA_CDN_CACHE_NAME } from './consts'
-import { fetchApiJson } from './local-api'
-import { getCurrentProviderId as getProviderId, providerQuery } from './provider'
+import { gameFetch } from './client'
 import type { Character, Weapon, Echo, EchoSetItem, CharacterInfo, WeaponInfo, EchoInfo, EchoSetInfo } from './types'
 
-const PREFIX = 'wuwa-afyg:v2:'
+const PREFIX = 'wuwa-afyg:v4:'
 const LIST_TTL = 7 * 24 * 60 * 60 * 1000
 const INFO_TTL = 7 * 24 * 60 * 60 * 1000
 /** 角色/武器/声骸/套装图标：名字与 URL 基本不随版本变化，尽量长留 */
@@ -12,29 +11,12 @@ const ICON_TTL = 30 * 24 * 60 * 60 * 1000
 /** tag 图标映射会随新标签增长，保持较短 TTL 以便自动补全新标签 */
 const TAG_ICON_TTL = 24 * 60 * 60 * 1000
 
-const DEFAULT_PROVIDER = 'nanoka'
+const WORKSHOP_SCOPE = 'workshop'
 
-/** 当前上游作用域（默认 nanoka）。用于让缓存命名空间与上游绑定。 */
-function providerScope(): string {
-    const id = getProviderId()
-    return id === DEFAULT_PROVIDER ? '' : `${id}/`
-}
+/** @desc 数据接口基址恒为默认工坊；保留函数是为了兼容旧调用方，不再接受外部覆盖 */
+export const setApiBase = (_base: string): void => {}
 
-/** @desc 数据接口基址：空 = 同源（默认）；fast-calc 在静态/跨域 iframe 里可指到工具箱主站 */
-let apiBase = ''
-
-export const setApiBase = (base: string): void => {
-    apiBase = base.trim().replace(/\/+$/, '')
-}
-
-export const getApiBase = (): string => apiBase
-
-/** 在本地 API 路径后附加 ?provider= 查询参数（仅非默认上游时）。 */
-function withProviderUrl(path: string): string {
-    // 无服务端的独立静态包：接口在浏览器内就地解析（见 $lib/api/local-api），apiBase 无意义
-    const base = __OFFLINE_BUILD__ ? '' : apiBase
-    return base + path + providerQuery()
-}
+export const getApiBase = (): string => ''
 
 const memoryCache = new Map<string, unknown>()
 const inFlight = new Map<string, Promise<unknown>>()
@@ -51,7 +33,7 @@ export const ensurePersistentStorage = (): Promise<boolean> => {
 }
 
 function cacheKey(cat: string, entity: string, name?: string): string {
-    return `${PREFIX}${providerScope()}${cat}:${entity}${name ? `:${name}` : ''}`
+    return `${PREFIX}${cat}:${entity}${name ? `:${name}` : ''}`
 }
 
 // ── IndexedDB 持久缓存：结构化克隆（免大 JSON 反复 stringify/parse），localStorage 仅作回退/迁移 ──
@@ -161,7 +143,7 @@ function setLocal(k: string, data: unknown): void {
     })
 }
 
-async function fetchJSON<T>(url: string, cacheK: string, ttl: number): Promise<T> {
+async function fetchJSON<T>(path: string, cacheK: string, ttl: number): Promise<T> {
     if (memoryCache.has(cacheK)) return memoryCache.get(cacheK) as T
     const cached = await getLocal<T>(cacheK, ttl)
     if (cached) {
@@ -171,7 +153,7 @@ async function fetchJSON<T>(url: string, cacheK: string, ttl: number): Promise<T
     if (inFlight.has(cacheK)) return inFlight.get(cacheK) as Promise<T>
 
     const promise = (async () => {
-        const data = await fetchApiJson<T>(url)
+        const data = await gameFetch<T>(path)
         memoryCache.set(cacheK, data)
         setLocal(cacheK, data)
         return data
@@ -185,8 +167,23 @@ async function fetchJSON<T>(url: string, cacheK: string, ttl: number): Promise<T
     }
 }
 
+interface ListResponse<T> {
+    items: T[]
+}
+
+interface InfoResponse<T> {
+    info: T
+    icon?: string
+    portrait?: string
+    recommendedWeapons?: string[]
+}
+
+interface ImagesResponse {
+    images: Record<string, Record<string, string>>
+}
+
 async function fetchBatchIcons(entity: string): Promise<Record<string, string>> {
-    const k = cacheKey('batch-icons', entity)
+    const k = cacheKey('batch-images', entity)
     if (memoryCache.has(k)) return memoryCache.get(k) as Record<string, string>
     const ttl = entity === 'tags' ? TAG_ICON_TTL : ICON_TTL
     const cached = await getLocal<Record<string, string>>(k, ttl)
@@ -197,12 +194,12 @@ async function fetchBatchIcons(entity: string): Promise<Record<string, string>> 
     if (inFlight.has(k)) return inFlight.get(k) as Promise<Record<string, string>>
 
     const promise = (async () => {
-        const url = withProviderUrl(`/api/v1/batch-icons/${entity}`)
-        const data = await fetchApiJson<Record<string, string>>(url)
-        memoryCache.set(k, data)
-        setLocal(k, data)
-        warmImageCache(Object.values(data))
-        return data
+        const data = await gameFetch<ImagesResponse>(`/batch-images?entity=${encodeURIComponent(entity)}`)
+        const map = data.images[entity] ?? {}
+        memoryCache.set(k, map)
+        setLocal(k, map)
+        warmImageCache(Object.values(map))
+        return map
     })()
 
     inFlight.set(k, promise)
@@ -310,19 +307,25 @@ const UI_BTN_ICONS: Record<string, string> = {
 // ── Lists ──
 
 export function getCharacterList(): Promise<Character[]> {
-    return fetchJSON<Character[]>(withProviderUrl('/api/v1/list/character'), cacheKey('list', 'character'), LIST_TTL)
+    return fetchJSON<ListResponse<Character>>('/list/character', cacheKey('list', 'character'), LIST_TTL).then(
+        (data) => data.items
+    )
 }
 
 export function getWeaponList(): Promise<Weapon[]> {
-    return fetchJSON<Weapon[]>(withProviderUrl('/api/v1/list/weapon'), cacheKey('list', 'weapon'), LIST_TTL)
+    return fetchJSON<ListResponse<Weapon>>('/list/weapon', cacheKey('list', 'weapon'), LIST_TTL).then(
+        (data) => data.items
+    )
 }
 
 export function getEchoList(): Promise<Echo[]> {
-    return fetchJSON<Echo[]>(withProviderUrl('/api/v1/list/echo'), cacheKey('list', 'echo'), LIST_TTL)
+    return fetchJSON<ListResponse<Echo>>('/list/echo', cacheKey('list', 'echo'), LIST_TTL).then((data) => data.items)
 }
 
 export function getEchoSetList(): Promise<EchoSetItem[]> {
-    return fetchJSON<EchoSetItem[]>(withProviderUrl('/api/v1/list/echo-set'), cacheKey('list', 'echo-set'), LIST_TTL)
+    return fetchJSON<ListResponse<EchoSetItem>>('/list/echo-set', cacheKey('list', 'echo-set'), LIST_TTL).then(
+        (data) => data.items
+    )
 }
 
 // ── Icons ──
@@ -341,6 +344,11 @@ export function getEchoIcons(): Promise<Record<string, string>> {
 
 export function getEchoSetIcons(): Promise<Record<string, string>> {
     return fetchBatchIcons('echo-set')
+}
+
+/** @desc 角色立绘：名称 → 图片 URL */
+export function getCharacterPortraits(): Promise<Record<string, string>> {
+    return fetchBatchIcons('character-portrait')
 }
 
 /** @desc 角色 tag 图标：短标识（SP_RoleLabelI8）→ 完整 URL */
@@ -362,45 +370,50 @@ export function getUiBtnIcons(): Promise<Record<string, string>> {
 
 // ── Info ──
 
-export function getCharacterInfo(name: string): Promise<CharacterInfo> {
-    return fetchJSON<CharacterInfo>(
-        withProviderUrl(`/api/v3/info/character/${encodeURIComponent(name)}`),
-        cacheKey('info', 'character-v3', name),
+interface CharacterPayload {
+    info: CharacterInfo
+    recommendedWeapons: string[]
+}
+
+function getCharacterPayload(name: string): Promise<CharacterPayload> {
+    return fetchJSON<InfoResponse<CharacterInfo>>(
+        `/info/character/${encodeURIComponent(name)}`,
+        cacheKey('info', 'character', name),
         INFO_TTL
-    )
+    ).then((data) => ({ info: data.info, recommendedWeapons: data.recommendedWeapons ?? [] }))
+}
+
+export function getCharacterInfo(name: string): Promise<CharacterInfo> {
+    return getCharacterPayload(name).then((data) => data.info)
 }
 
 export function getWeaponInfo(name: string): Promise<WeaponInfo> {
-    return fetchJSON<WeaponInfo>(
-        withProviderUrl(`/api/v1/info/weapon/${encodeURIComponent(name)}`),
+    return fetchJSON<InfoResponse<WeaponInfo>>(
+        `/info/weapon/${encodeURIComponent(name)}`,
         cacheKey('info', 'weapon', name),
         INFO_TTL
-    )
+    ).then((data) => data.info)
 }
 
 export function getEchoInfo(name: string): Promise<EchoInfo> {
-    return fetchJSON<EchoInfo>(
-        withProviderUrl(`/api/v1/info/echo/${encodeURIComponent(name)}`),
+    return fetchJSON<InfoResponse<EchoInfo>>(
+        `/info/echo/${encodeURIComponent(name)}`,
         cacheKey('info', 'echo', name),
         INFO_TTL
-    )
+    ).then((data) => data.info)
 }
 
 export function getEchoSetInfo(name: string): Promise<EchoSetInfo> {
-    return fetchJSON<EchoSetInfo>(
-        withProviderUrl(`/api/v1/info/echo-set/${encodeURIComponent(name)}`),
+    return fetchJSON<InfoResponse<EchoSetInfo>>(
+        `/info/echo-set/${encodeURIComponent(name)}`,
         cacheKey('info', 'echo-set', name),
         INFO_TTL
-    )
+    ).then((data) => data.info)
 }
 
 /** @desc 角色推荐武器名列表（官方推荐顺序，首项通常为最佳选择） */
 export function getRecommendedWeapons(characterName: string): Promise<string[]> {
-    return fetchJSON<string[]>(
-        withProviderUrl(`/api/v1/recommend-weapon/${encodeURIComponent(characterName)}`),
-        cacheKey('info', 'recommend-weapon', characterName),
-        INFO_TTL
-    )
+    return getCharacterPayload(characterName).then((data) => data.recommendedWeapons)
 }
 
 // ── Cache management ──
@@ -430,9 +443,9 @@ export interface CacheEntry {
     /** 完整缓存键，删除时原样回传 */
     key: string
     category: CacheCategory
-    /** 上游数据源 id（默认源为 nanoka） */
+    /** 数据来源：固定 workshop */
     provider: string
-    /** 实体名：列表/图像为 character·weapon·echo…，详情为 character-v3·weapon… */
+    /** 实体名：列表/图像为 character·weapon·echo…，详情为 character·weapon… */
     entity: string
     /** 详情类缓存的条目名（列表/图像类为 null） */
     name: string | null
@@ -441,23 +454,17 @@ export interface CacheEntry {
 const CATEGORY_OF_PREFIX: Record<string, CacheCategory> = {
     list: 'list',
     info: 'info',
-    'batch-icons': 'image'
+    'batch-images': 'image'
 }
 
-/** @desc 解析缓存键 `wuwa-afyg:v2:[provider/]cat:entity[:name]`，非本命名空间返回 null */
+/** @desc 解析缓存键 `wuwa-afyg:v4:cat:entity[:name]`，非本命名空间返回 null */
 const parseCacheKey = (key: string): Omit<CacheEntry, 'key'> | null => {
     if (!key.startsWith(PREFIX)) return null
-    let rest = key.slice(PREFIX.length)
-    let provider = DEFAULT_PROVIDER
-    const slash = rest.indexOf('/')
-    if (slash >= 0) {
-        provider = rest.slice(0, slash)
-        rest = rest.slice(slash + 1)
-    }
+    const rest = key.slice(PREFIX.length)
     const [cat, entity = '', ...tail] = rest.split(':')
     const category = CATEGORY_OF_PREFIX[cat]
     if (!category) return null
-    return { category, provider, entity, name: tail.length ? tail.join(':') : null }
+    return { category, provider: WORKSHOP_SCOPE, entity, name: tail.length ? tail.join(':') : null }
 }
 
 /** @desc 汇总全部缓存键（IDB 持久层 + localStorage 回退层，去重） */
@@ -479,12 +486,7 @@ export async function listCacheEntries(kind?: CacheCategory): Promise<CacheEntry
         const parsed = parseCacheKey(key)
         if (parsed && (!kind || parsed.category === kind)) entries.push({ key, ...parsed })
     }
-    return entries.sort(
-        (a, b) =>
-            a.entity.localeCompare(b.entity) ||
-            a.provider.localeCompare(b.provider) ||
-            (a.name ?? '').localeCompare(b.name ?? '')
-    )
+    return entries.sort((a, b) => a.entity.localeCompare(b.entity) || (a.name ?? '').localeCompare(b.name ?? ''))
 }
 
 /** @desc 图像类条目额外清掉其映射到的浏览器图像缓存条目 */
@@ -510,7 +512,7 @@ export async function deleteCacheEntry(key: string): Promise<void> {
     await idbDelete(key)
 }
 
-/** @desc 分类清理接口数据缓存（含全部上游来源，仅限 wuwa-afyg:v2: 命名空间，不影响用户工程/预设） */
+/** @desc 分类清理接口数据缓存（仅限 wuwa-afyg:v4: 命名空间，不影响用户工程/预设） */
 export async function clearCacheCategory(kind: CacheCategory): Promise<void> {
     const entries = await listCacheEntries(kind)
     await Promise.all(entries.map((e) => deleteCacheEntry(e.key)))
@@ -520,7 +522,7 @@ export async function clearCacheCategory(kind: CacheCategory): Promise<void> {
     }
 }
 
-/** @desc 统计某类缓存的条目数（跨全部上游来源） */
+/** @desc 统计某类缓存的条目数 */
 export async function countCacheCategory(kind: CacheCategory): Promise<number> {
     return (await listCacheEntries(kind)).length
 }

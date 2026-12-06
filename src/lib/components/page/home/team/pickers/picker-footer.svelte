@@ -37,8 +37,8 @@
 <div class={wrapClass} style={styleProp}>
     <button
         onclick={onconfirm}
-        class="inline-flex items-center gap-1.5 rounded-none px-4 py-1.5 text-xs font-black tracking-tight transition-all hover:brightness-125"
-        style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #ffffff);"
+        class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-black tracking-tight transition-all hover:brightness-125"
+        style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
     >
         <Icon icon="mdi:check" class="size-4" />
         {#if label}

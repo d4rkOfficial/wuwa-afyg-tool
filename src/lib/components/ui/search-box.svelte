@@ -38,7 +38,7 @@
 
 <div
     class={mergeClass([
-        'flex items-center gap-2 rounded-none border px-3 py-1.5 text-sm',
+        'flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm',
         'bg-(--theme-search-box-bg) text-(--theme-search-box-text)',
         'focus-within:bg-(--theme-search-box-bg-focused) focus-within:text-(--theme-search-box-text-focused)',
         'border-(--theme-divider-border) focus-within:border-(--theme-accent-bg)/50 hover:border-(--theme-accent-bg)/30',
@@ -67,7 +67,7 @@
              该缺陷需在 layout.css 的基础规则里补 `opacity`（本任务禁止改该文件）。 -->
         <button
             onclick={handleClear}
-            class="shrink-0 rounded-none p-0.5 opacity-50 hover:opacity-100 active:opacity-70"
+            class="shrink-0 rounded-sm p-0.5 opacity-50 hover:opacity-100 active:opacity-70"
             aria-label="Clear"
         >
             <Icon icon="mdi:close" />

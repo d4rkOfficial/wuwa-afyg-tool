@@ -10,23 +10,6 @@
 /** @desc 白天把标签色压到的 OKLCh 明度（CSS 变量 --theme-tag-ink-l 的值） */
 export const TAG_INK_LIGHT_L = '42%'
 
-/** @desc 白天各表面的最亮/最暗端（用于护栏单测，取白天主题的弹窗/侧栏/排轴底色） */
-export const LIGHT_SURFACES = ['#ffffff', '#f1f5f9', '#f8fafc'] as const
-
-/** @desc 黑夜主底色（黑夜不压色，原色需在此之上已达标） */
-export const DARK_SURFACE = '#0e0e10'
-
-/** @desc 上游 39 个标签去重后的全部颜色取值（见 provider/nanoka 的 tag.color） */
-export const UPSTREAM_TAG_COLORS = [
-    '#ff8441',
-    '#ff4040',
-    '#77ffb7',
-    '#ffde73',
-    '#77adff',
-    '#ff7777',
-    '#dd77ff'
-] as const
-
 export interface Oklch {
     /** @desc 明度 0-1 */
     l: number

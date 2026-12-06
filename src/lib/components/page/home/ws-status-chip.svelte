@@ -21,23 +21,20 @@
         status === 'connected'
             ? 'var(--theme-accent-text)'
             : status === 'error'
-              ? '#ef4444'
+              ? 'var(--theme-danger-text)'
               : 'color-mix(in srgb, var(--theme-modal-text) 60%, transparent)'
     )
     let dot = $derived(
         status === 'connected'
             ? 'var(--theme-accent-bg)'
             : status === 'error'
-              ? '#ef4444'
+              ? 'var(--theme-danger-text)'
               : 'color-mix(in srgb, var(--theme-modal-text) 40%, transparent)'
     )
 </script>
 
 <span
-    class={mergeClass([
-        'inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-[10px] font-black',
-        className
-    ])}
+    class={mergeClass(['inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-black', className])}
     style={joinStyle([
         `border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-accent-bg) 15%, transparent); color: ${tone}`,
         styleProp

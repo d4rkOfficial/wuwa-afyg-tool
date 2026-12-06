@@ -144,23 +144,14 @@ describe('shell-page 衬线遮罩层契约', () => {
         assert.ok(STYLE.includes('-webkit-text-stroke'), '缺少描边（仿 welcome 页大标题）')
     })
 
-    it('配色只有黑白（不跟随主题出现蓝/紫强调色）', () => {
+    it('配色只有系统纸色（不跟随主题出现蓝/紫强调色）', () => {
         const themeVars = [...STYLE.matchAll(/var\((--theme-[\w-]+)/g)].map((m) => m[1])
         assert.deepEqual(themeVars, [], `遮罩层不应引用主题变量：${themeVars.join(', ')}`)
-        const colors = [...STYLE.matchAll(/#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)/g)].map((m) => m[0])
-        assert.ok(colors.length > 0, '未解析到颜色字面量')
-        const offenders = colors.filter((c) => {
-            const hex = c.match(/^#([0-9a-fA-F]{6})$/)
-            if (hex) return !['000000', 'ffffff'].includes(hex[1].toLowerCase())
-            const rgb = c.match(/rgba?\(([^)]*)\)/)
-            if (!rgb) return true
-            const parts = rgb[1].split(',').map((s) => s.trim())
-            return !(parts[0] === parts[1] && parts[1] === parts[2])
-        })
-        assert.deepEqual(offenders, [], `出现非黑白颜色：${offenders.join(', ')}`)
+        assert.ok(STYLE.includes('CanvasText'), '缺少系统前景色')
+        assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(STYLE), '不应出现十六进制或 rgba 色值')
     })
 
-    it('品牌图标保留 favicon-mono.svg 的原始配色（不单色化）', () => {
+    it('品牌图标使用 currentColor（跟随系统前景色）', () => {
         const asset = readFileSync('src/lib/assets/favicon-mono.svg', 'utf8')
         const assetPaths = [...asset.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1].replace(/\s+/g, ''))
         assert.ok(assetPaths.length > 0, 'favicon-mono.svg 未解析到路径')
@@ -171,10 +162,7 @@ describe('shell-page 衬线遮罩层契约', () => {
         // 图标是 favicon 的前 N 条轮廓路径（末尾那条内圈细节在高对比小尺寸下是噪点，故不内联）
         assert.ok(markPaths.length > 0 && markPaths.length <= assetPaths.length)
         assert.deepEqual(markPaths, assetPaths.slice(0, markPaths.length), '品牌图标与 favicon 路径不一致')
-
-        const fills = [...markTag.matchAll(/fill="([^"]+)"/g)].map((m) => m[1])
-        assert.equal(fills.length, markPaths.length, '每条路径都应保留自己的 fill')
-        assert.ok(!markTag.includes('currentColor'), '品牌图标不应使用 currentColor')
+        assert.ok(markTag.includes('fill="currentColor"'), '品牌图标应使用 currentColor')
     })
 
     it('允许手机捏合缩放（viewport 未设禁令、未拦 touch-action）', () => {

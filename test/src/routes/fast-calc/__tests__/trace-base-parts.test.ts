@@ -64,10 +64,10 @@ describe('fast-calc 三个 h2 级标题', () => {
     })
 })
 
-describe('fast-calc 纯白独立页', () => {
-    it('html 也要用白底（全站给 html 设了深色主题底，露出时会看到黑边）', () => {
+describe('fast-calc 独立纸张页', () => {
+    it('html 也要用系统纸色（全站给 html 设了深色主题底，露出时会看到黑边）', () => {
         const styleBlock = SOURCE.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? ''
-        assert.match(styleBlock, /:global\(html:root\) \{[\s\S]*?background: #fff/)
+        assert.match(styleBlock, /:global\(html:root\) \{[\s\S]*?background: Canvas/)
         assert.match(styleBlock, /:global\(html:root\) \{[\s\S]*?color-scheme: light/)
     })
 })

@@ -1,4 +1,4 @@
-import type { BuffInstance, CalcState } from '$lib/calc/calculation.types'
+import type { BuffInstance, BuffTreeState } from '$lib/calc/calculation.types'
 import type { ConfigState } from '$lib/calc/config.types'
 import type { TimelineData } from '$lib/calc/timeline.types'
 
@@ -35,6 +35,8 @@ export interface CustomHit {
     pctValue: number
     pctUnit: string
     element: string
+    /** @desc 自定义倍率的伤害类型（至少 1 个，排轴时必选） */
+    damageTypes: string[]
     /** @desc 段数（从多段倍率取段时写入；绑定到操作块时作为默认 ×N） */
     hits?: number
 }
@@ -45,17 +47,30 @@ export interface PhaseStateV2<T> {
     data: T | null
 }
 
-/** @desc 新工程结构的四阶段容器：四阶段数据的唯一真源（`phases[phase].data` 只是视图） */
+/** @desc 增益阶段数据：工程内的 Buff 实例与文件夹树 */
+export interface BuffConfigState {
+    buffSets: BuffInstance[]
+    buffTree?: BuffTreeState
+}
+
+/** @desc 拉表阶段数据：条目绑定与显示名（伤害表本身由时间线派生） */
+export interface CalcTableState {
+    damageEntryBuffSetIds: Record<string, string[]>
+    damageEntryDisplayNames?: Record<string, string>
+}
+
+/** @desc 新工程结构的五阶段容器：各阶段数据的唯一真源（`phases[phase].data` 只是视图） */
 export interface EncounterState {
     teamLocked: boolean
     timeline: PhaseStateV2<TimelineData>
-    calculation: PhaseStateV2<CalcState>
+    buff: PhaseStateV2<BuffConfigState>
+    calculation: PhaseStateV2<CalcTableState>
     config: PhaseStateV2<ConfigState>
 }
 
-// ── 新工程结构（version 10：作用能力位生效，不可挂条件的组合在归一化时清掉）──
+// ── 新工程结构（version 11：拉表拆分为增益 + 拉表）──
 
-export const PROJECT_VERSION = 10
+export const PROJECT_VERSION = 11
 
 export interface ProjectV2 {
     version: number
@@ -85,6 +100,7 @@ export interface Project extends ProjectV2 {
     phases: {
         team: PhaseState
         timeline: PhaseState
+        buff: PhaseState
         calculation: PhaseState
         config: PhaseState
     }

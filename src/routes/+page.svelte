@@ -36,19 +36,17 @@
     } from '$lib/data/share.svelte'
     import { pushProjectSwitch, pushPhaseChange } from '$lib/ai/change-queue.svelte'
     import type { PhaseKey } from '$lib/types/project'
+    import type { CharSlot } from '$lib/types/project'
+    import { markProjectOpened } from '$lib/data/recent-projects.svelte'
     import type { TimelineData } from '$lib/calc/timeline.types'
     import type { CalcState } from '$lib/calc/calculation.types'
+    import type { BuffConfigState, CalcTableState } from '$lib/types/project'
     import type { ConfigState } from '$lib/calc/config.types'
     import { PHASE_LABELS } from '$lib/consts/game-terms'
     import { addToast, removeToast } from '$lib/data/toast.svelte'
     import { preloadCharElements } from '$lib/data/char-elements.svelte'
     import { loadCustomHits } from '$lib/project/timeline.store.svelte'
-    import {
-        setShowDamageTypeModal,
-        getShowDamageTypeModal,
-        setProfileChangeListener,
-        getCalcState
-    } from '$lib/project/calculation.store.svelte'
+    import { setProfileChangeListener, getCalcState } from '$lib/project/calculation.store.svelte'
     import { getReloadOnResultRefresh, getReloadOnProfileChange } from '$lib/data/render-prefs.svelte'
     import { setWsHost } from '$lib/ws-remote/ws-remote.svelte'
     import { registerHashAction, runHashActions } from '$lib/utils/hash-actions.svelte'
@@ -59,34 +57,35 @@
         getEffectiveLockWatermarkText
     } from '$lib/data/interaction-prefs.svelte'
     import ProjectSidebar from '$lib/components/page/home/project-sidebar.svelte'
+    import ProjectCreateModal from '$lib/components/page/home/project-create-modal.svelte'
     import WorkshopModal from '$lib/components/page/home/workshop/workshop-modal.svelte'
     import SubstatLibraryModal from '$lib/components/page/home/config/substat-library-modal.svelte'
-    import DamageTypeModal from '$lib/components/page/home/calculation/damage-type-modal.svelte'
     import ShareModal from '$lib/components/page/home/share-modal.svelte'
+    import CodexModal from '$lib/components/page/home/codex/codex-modal.svelte'
     import {
         getSubstatLibraryOpen,
         openSubstatLibrary,
         setSubstatLibraryOpen
     } from '$lib/data/substat-library-ui.svelte'
-    import BuffLibraryModal from '$lib/components/page/home/calculation/buff-library-modal.svelte'
     import SettingsModal from '$lib/components/page/home/settings/settings-modal.svelte'
     import ConfigSyncModal from '$lib/components/page/home/settings/config-sync-modal.svelte'
     import KeymapEditorModal from '$lib/components/page/home/settings/keymap-editor-modal.svelte'
     import CharacterDetailModal from '$lib/components/page/home/config/character-detail-modal.svelte'
-    import AiAssistant from '$lib/components/page/home/settings/ai-assistant.svelte'
     import TeamConfig from '$lib/components/page/home/team/team-config.svelte'
     import Timeline from '$lib/components/page/home/timeline/timeline.svelte'
     import Calculation from '$lib/components/page/home/calculation/calculation.svelte'
+    import BuffPhase from '$lib/components/page/home/buff/buff-phase.svelte'
     import Config from '$lib/components/page/home/config/config.svelte'
     import Result from '$lib/components/page/home/result/result.svelte'
     import PhaseTabs from '$lib/components/page/home/phase-tabs.svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import ConfirmDeleteModal from '$lib/components/ui/confirm-delete-modal.svelte'
-    import Icon from '@iconify/svelte'
+    import Loading from '$lib/components/ui/loading.svelte'
     import WelcomeScreen from '$lib/components/page/home/welcome-screen.svelte'
     import Toolbar from '$lib/components/page/home/toolbar.svelte'
     import WorkshopFrameModal from '$lib/components/page/home/workshop/workshop-frame-modal.svelte'
     import { CLONE_SELECTION_DEFAULTS, SIDEBAR_MAX_EXPANDED, SIDEBAR_SHORT_EXPANDED } from './consts'
+    import { doorIn, doorOut } from '$lib/utils/motion'
     import {
         bootstrapRouteStores,
         reloadActiveProjectStores,
@@ -105,14 +104,13 @@
     let showNewModal = $state(false)
     let newName = $state('')
     let showResult = $state(false)
-    let showBuffLibrary = $state(false)
+    /** @desc 图鉴弹窗（实体 info + 相关 Buff，只读） */
+    let showCodex = $state(false)
     let showSettings = $state(false)
     /** @desc 独立「配置同步」弹窗（入口在设置标题栏；也可由 AI/WS 的 open_panel 打开） */
     let showConfigSync = $state(false)
     /** @desc 独立「排轴页按键图标」编辑弹窗（入口在 交互相关 → 界面显示） */
     let showKeymapEditor = $state(false)
-    /** @desc 「编辑伤害类型」弹窗开关（底部工具栏按钮 / AI、WS 面板工具共用，状态在 calculation store 里） */
-    let showDamageTypeModal = $derived(getShowDamageTypeModal())
     let showWorkshopFrame = $state(false)
     /** @desc 工坊 iframe 弹窗的目标路径（空 = 工坊首页；如 /share/xxx = 详情页） */
     let workshopFramePath = $state('')
@@ -156,7 +154,32 @@
         })
     })
 
-    let sidebarWidth = $state(240)
+    let sidebarWidth = $state(300)
+    let sidebarActivityTick = $state(0)
+    let sidebarIdleTimer: ReturnType<typeof setTimeout> | null = null
+    const bumpSidebarActivity = () => (sidebarActivityTick += 1)
+
+    $effect(() => {
+        sidebarActivityTick
+        sidebarWidth
+        sidebarLookupOpen
+        sidebarAiOpen
+        if (sidebarIdleTimer) {
+            clearTimeout(sidebarIdleTimer)
+            sidebarIdleTimer = null
+        }
+        if (!activeProject || sidebarWidth <= 144 || sidebarLookupOpen || sidebarAiOpen) return
+        sidebarIdleTimer = setTimeout(() => {
+            sidebarWidth = 60
+            sidebarIdleTimer = null
+        }, 30_000)
+        return () => {
+            if (sidebarIdleTimer) {
+                clearTimeout(sidebarIdleTimer)
+                sidebarIdleTimer = null
+            }
+        }
+    })
     let sidebarDragging = $state(false)
     let sidebarDividerHover = $state(false)
 
@@ -166,7 +189,7 @@
         let pending: number | null = null
         let target = sidebarWidth
         const onMove = (e: MouseEvent) => {
-            target = e.clientX <= 144 ? 52 : Math.max(200, Math.min(600, e.clientX))
+            target = e.clientX <= 144 ? 60 : Math.max(200, Math.min(600, e.clientX))
             if (pending !== null) return
             pending = requestAnimationFrame(() => {
                 pending = null
@@ -196,31 +219,39 @@
     // ── 简化底部工具栏：fixed 圆角矩形，仅水平拖动，磁吸侧栏右缘 / 屏幕右缘（拖拽状态机见 toolbar.svelte）──
     const simplifyToolbar = $derived(getSimplifyToolbar())
 
-    const sidebarWide = $derived(sidebarWidth >= SIDEBAR_MAX_EXPANDED - 1)
-    function toggleSidebarWidth() {
-        sidebarWidth = sidebarWide ? SIDEBAR_SHORT_EXPANDED : SIDEBAR_MAX_EXPANDED
-    }
-
     let sidebarLookupOpen = $state(false)
+    let sidebarAiOpen = $state(false)
 
     $effect(() => {
         // 无活动工程：侧边栏速查收起（顶部 toggle 按钮也依赖活动工程隐藏）
         if (!activeProject && sidebarLookupOpen) sidebarLookupOpen = false
     })
 
-    // 速查开/关时联动侧栏宽度：开启→自动延展到最长；关闭→若几乎最宽则自动收窄
-    let prevSidebarLookupOpen = false
+    const toggleSidebarLookup = () => {
+        sidebarAiOpen = false
+        sidebarLookupOpen = !sidebarLookupOpen
+    }
+
+    const toggleSidebarAi = () => {
+        sidebarLookupOpen = false
+        sidebarAiOpen = !sidebarAiOpen
+    }
+
+    const expandSidebar = () => {
+        sidebarWidth = SIDEBAR_SHORT_EXPANDED
+    }
+
+    // 速查 / AI 开/关时联动侧栏宽度：开启→自动延展到最长；关闭→若几乎最宽则自动收窄
+    let prevSidebarPanelOpen = false
     $effect(() => {
-        const nowOpen = sidebarLookupOpen
-        if (nowOpen === prevSidebarLookupOpen) return
+        const nowOpen = sidebarLookupOpen || sidebarAiOpen
+        if (nowOpen === prevSidebarPanelOpen) return
         if (nowOpen) {
-            // 开启速查：侧栏未至最长档则延展
             if (sidebarWidth < SIDEBAR_MAX_EXPANDED - 1) sidebarWidth = SIDEBAR_MAX_EXPANDED
         } else {
-            // 关闭速查：侧栏几乎最宽（容差 24px）则收窄回较短档
             if (sidebarWidth >= SIDEBAR_MAX_EXPANDED - 24) sidebarWidth = SIDEBAR_SHORT_EXPANDED
         }
-        prevSidebarLookupOpen = nowOpen
+        prevSidebarPanelOpen = nowOpen
     })
     let showCharDetail = $state(false)
     let resultRefreshKey = $state(0)
@@ -241,6 +272,7 @@
     let importInput = $state<HTMLInputElement | undefined>()
 
     let activePhase = $state<PhaseKey>('team')
+    let viewKey = $derived(showResult ? 'result' : activePhase)
 
     // 注册本地弹窗状态供 AI 查看/开关（同步 onMount，卸载时注销）
     onMount(() => {
@@ -262,9 +294,8 @@
         })
         const panels: Array<[string, string, () => boolean, (v: boolean) => void]> = [
             ['quick-lookup', '速查', () => sidebarLookupOpen, (v) => (sidebarLookupOpen = v)],
-            ['buff-set', 'Buff 集', () => showBuffLibrary, (v) => (showBuffLibrary = v)],
+            ['codex', '图鉴', () => showCodex, (v) => (showCodex = v)],
             ['substat-library', '快速词条方案', () => getSubstatLibraryOpen(), (v) => setSubstatLibraryOpen(v)],
-            ['damage-type', '编辑伤害类型', () => getShowDamageTypeModal(), (v) => setShowDamageTypeModal(v)],
             ['settings', '设置', () => showSettings, (v) => (showSettings = v)],
             ['config-sync', '配置同步', () => showConfigSync, (v) => (showConfigSync = v)],
             ['keymap-editor', '排轴页按键图标', () => showKeymapEditor, (v) => (showKeymapEditor = v)],
@@ -315,6 +346,19 @@
     let activeId = $derived(getActiveId())
     let activeProject = $derived(getActiveProject())
 
+    /** @desc 增益 + 拉表两份阶段快照合成计算 store 的运行时状态（伤害表由时间线派生） */
+    let activeCalcState = $derived.by((): CalcState | null => {
+        if (!activeProject) return null
+        const buff = activeProject.phases.buff.data as BuffConfigState | null
+        const table = activeProject.phases.calculation.data as CalcTableState | null
+        return {
+            buffSets: buff?.buffSets ?? [],
+            ...(buff?.buffTree ? { buffTree: buff.buffTree } : {}),
+            damageEntryBuffSetIds: table?.damageEntryBuffSetIds ?? {},
+            ...(table?.damageEntryDisplayNames ? { damageEntryDisplayNames: table.damageEntryDisplayNames } : {})
+        }
+    })
+
     $effect(() => {
         if (activeProject) loadCustomHits(activeProject.customSkillHits ?? {})
     })
@@ -326,9 +370,24 @@
         }
     })
 
-    function handleCreate(name: string) {
-        if (!name.trim()) return
-        createProject(name.trim())
+    const emptySlot = (character: string): CharSlot => ({
+        character,
+        weapon: null,
+        triggerSets: [],
+        echoes: [
+            { name: null, cost: 0 },
+            { name: null, cost: 0 },
+            { name: null, cost: 0 },
+            { name: null, cost: 0 },
+            { name: null, cost: 0 }
+        ]
+    })
+
+    async function handleCreate(name: string, characters: [string, string, string]) {
+        if (!name.trim() || characters.some((character) => !character)) return
+        await createProject(name.trim())
+        await updateTeam(characters.map((character) => emptySlot(character)) as [CharSlot, CharSlot, CharSlot])
+        markProjectOpened(getActiveId())
         showNewModal = false
         newName = ''
         initForActiveProject()
@@ -438,6 +497,7 @@
             p.id,
             p.team,
             p.encounter.timeline.data ? JSON.stringify(p.encounter.timeline.data).length : 0,
+            p.encounter.buff.data ? JSON.stringify(p.encounter.buff.data) : null,
             p.encounter.calculation.data ? JSON.stringify(p.encounter.calculation.data) : null,
             p.encounter.config.data ? JSON.stringify(p.encounter.config.data) : null
         ])
@@ -450,6 +510,7 @@
     })
 
     function handleSelectProject(id: string) {
+        markProjectOpened(id)
         setActiveProject(id)
         const next = projects.find((pr) => pr.id === id)
         if (next) pushProjectSwitch(next.name, next.id)
@@ -497,17 +558,6 @@
             initForActiveProject()
         }
         addToast(`工程「${p.name}」已归档`, 'success')
-    }
-
-    /** @desc 关闭「编辑伤害类型」弹窗并回写工程 */
-    function handleCloseDamageTypeModal() {
-        setShowDamageTypeModal(false)
-        void updateCalculation(getCalcState())
-    }
-
-    /** @desc 伤害类型改动后回写工程（弹窗内每次点选/同步都调用） */
-    function handlePersistDamageTypes() {
-        void updateCalculation(getCalcState())
     }
 
     function initForActiveProject() {
@@ -646,16 +696,28 @@
     }
 </script>
 
-<div class="flex h-dvh overflow-hidden bg-(--theme-layout-bg) text-(--theme-layout-text)">
+<div class="flex h-dvh gap-0 overflow-hidden bg-transparent py-0 pr-3 pl-0 text-(--theme-layout-text)">
     <ProjectSidebar
         {projects}
         {activeId}
         width={sidebarWidth}
         dragging={sidebarDragging}
         {sidebarLookupOpen}
-        {sidebarWide}
-        onToggleSidebarLookup={() => (sidebarLookupOpen = !sidebarLookupOpen)}
-        onToggleSidebarWidth={toggleSidebarWidth}
+        {sidebarAiOpen}
+        onToggleSidebarLookup={toggleSidebarLookup}
+        onToggleSidebarAi={toggleSidebarAi}
+        onExpandSidebar={expandSidebar}
+        onactivity={bumpSidebarActivity}
+        viewPhase={showResult ? 'result' : activePhase}
+        viewShowResult={showResult}
+        onRequestView={(phase) => {
+            if (phase === 'result') {
+                showResult = true
+            } else {
+                activePhase = phase as PhaseKey
+                showResult = false
+            }
+        }}
         team={activeProject?.team}
         locked={phaseLocked}
         oncreate={() => {
@@ -676,7 +738,7 @@
     <button
         data-press="none"
         aria-label="调整侧栏宽度"
-        class="shrink-0 w-1 cursor-col-resize"
+        class="my-3 w-1.5 shrink-0 cursor-col-resize rounded-full"
         style="background: {sidebarDragging
             ? 'var(--theme-accent-bg)'
             : sidebarDividerHover
@@ -690,7 +752,7 @@
         onmouseleave={() => (sidebarDividerHover = false)}
         onmousedown={(e) => {
             e.preventDefault()
-            if (sidebarWidth === 52) {
+            if (sidebarWidth === 60) {
                 // 先以展开态渲染一帧（宽度过渡动画生效），下一帧再进入拖拽态
                 sidebarWidth = 200
                 requestAnimationFrame(() => {
@@ -701,19 +763,17 @@
             sidebarDragging = true
         }}
         ondblclick={() => {
-            if (sidebarWidth !== 52) sidebarWidth = 52
+            if (sidebarWidth !== 60) sidebarWidth = 60
         }}
     ></button>
     <input type="file" accept=".json" class="hidden" bind:this={importInput} onchange={handleImport} />
 
-    <div class="flex flex-1 flex-col overflow-hidden">
+    <div class="my-3 ml-3 flex min-w-0 flex-1 flex-col gap-3 overflow-hidden">
         {#if !activeProject}
             <WelcomeScreen
-                onWorkshopFrame={() => {
-                    workshopFramePath = ''
-                    showWorkshopFrame = true
-                }}
-                onBuffLibrary={() => (showBuffLibrary = true)}
+                {projects}
+                onselect={handleSelectProject}
+                onCodex={() => (showCodex = true)}
                 onSubstatLibrary={() => openSubstatLibrary(null, 'home')}
                 onsettings={() => (showSettings = true)}
                 oncreate={() => {
@@ -740,66 +800,69 @@
 
             <div class="flex-1 overflow-hidden relative">
                 {#if phaseLoading}
-                    <!-- 阶段切换加载反馈：遮罩 + spinner（不拦截交互） -->
-                    <div
-                        class="absolute inset-0 z-30 flex items-center justify-center pointer-events-none select-none"
-                        style="background: color-mix(in srgb, var(--theme-timeline-bg) 45%, transparent);"
-                    >
-                        <!-- spinner 外面套一层将会进合成层的包裹层：主线程被页面初始化占住时，转圈仍由合成器驱动 -->
-                        <span class="inline-flex animate-spin" style="will-change: transform;">
-                            <Icon icon="mdi:loading" class="size-7" style="color: var(--theme-accent-text);" />
-                        </span>
-                    </div>
+                    <Loading overlay />
                 {/if}
                 {#if phaseContentReady}
-                    {#key activeProject?.id}
-                        {#if showResult}
-                            <div class="h-full animate-shrink-in">
-                                <Result
-                                    team={activeProject.team}
-                                    calcState={activeProject.phases.calculation.data as CalcState | null}
-                                    configState={activeProject.phases.config.data as ConfigState | null}
-                                    refreshKey={resultRefreshKey}
-                                />
+                    {#key `${activeProject?.id}:${viewKey}`}
+                        <div class="door-leaf absolute inset-0 overflow-hidden rounded-2xl" in:doorIn out:doorOut>
+                            <div class="h-full">
+                                {#if showResult}
+                                    <div class="h-full">
+                                        <Result
+                                            team={activeProject.team}
+                                            calcState={activeCalcState}
+                                            configState={activeProject.phases.config.data as ConfigState | null}
+                                            refreshKey={resultRefreshKey}
+                                        />
+                                    </div>
+                                {:else if activePhase === 'team'}
+                                    <div class="h-full">
+                                        <TeamConfig
+                                            team={activeProject.team}
+                                            onupdate={handleUpdateTeam}
+                                            onreset={handleResetTeam}
+                                            locked={teamPhaseLocked}
+                                        />
+                                    </div>
+                                {:else if activePhase === 'timeline'}
+                                    <div class="h-full">
+                                        <Timeline
+                                            team={activeProject.team}
+                                            locked={phaseLocked}
+                                            data={activeProject.phases.timeline.data as TimelineData | null}
+                                            onupdate={updateTimeline}
+                                        />
+                                    </div>
+                                {:else if activePhase === 'buff'}
+                                    <div class="h-full">
+                                        <BuffPhase
+                                            team={activeProject.team}
+                                            locked={phaseLocked}
+                                            onpersist={() => updateCalculation(getCalcState())}
+                                        />
+                                    </div>
+                                {:else if activePhase === 'calculation'}
+                                    <div class="h-full">
+                                        <Calculation
+                                            team={activeProject.team}
+                                            timelineData={activeProject.phases.timeline.data as TimelineData | null}
+                                            calcState={activeCalcState}
+                                            locked={phaseLocked}
+                                            onupdate={(state) => updateCalculation(state)}
+                                        />
+                                    </div>
+                                {:else}
+                                    <div class="h-full">
+                                        <Config
+                                            team={activeProject.team}
+                                            data={activeProject.phases.config.data as ConfigState | null}
+                                            locked={phaseLocked}
+                                            onupdate={(state) => updateConfig(state)}
+                                        />
+                                    </div>
+                                {/if}
                             </div>
-                        {:else if activePhase === 'team'}
-                            <div class="h-full animate-shrink-in">
-                                <TeamConfig
-                                    team={activeProject.team}
-                                    onupdate={handleUpdateTeam}
-                                    onreset={handleResetTeam}
-                                    locked={teamPhaseLocked}
-                                />
-                            </div>
-                        {:else if activePhase === 'timeline'}
-                            <div class="h-full animate-shrink-in">
-                                <Timeline
-                                    team={activeProject.team}
-                                    locked={phaseLocked}
-                                    data={activeProject.phases.timeline.data as TimelineData | null}
-                                    onupdate={updateTimeline}
-                                />
-                            </div>
-                        {:else if activePhase === 'calculation'}
-                            <div class="h-full animate-shrink-in">
-                                <Calculation
-                                    team={activeProject.team}
-                                    timelineData={activeProject.phases.timeline.data as TimelineData | null}
-                                    calcState={activeProject.phases.calculation.data as CalcState | null}
-                                    locked={phaseLocked}
-                                    onupdate={(state) => updateCalculation(state)}
-                                />
-                            </div>
-                        {:else}
-                            <div class="h-full animate-shrink-in">
-                                <Config
-                                    team={activeProject.team}
-                                    data={activeProject.phases.config.data as ConfigState | null}
-                                    locked={phaseLocked}
-                                    onupdate={(state) => updateConfig(state)}
-                                />
-                            </div>
-                        {/if}
+                        </div>
                     {/key}
                 {/if}
                 {#if !showResult && phaseLocked && getLockWatermark()}
@@ -861,27 +924,20 @@
     }}
 />
 
-<BuffLibraryModal open={showBuffLibrary} onclose={() => (showBuffLibrary = false)} />
-
 <!-- @desc 工程临时分享弹窗：两条链接 + 双二维码 + 过期倒计时，侧栏右键与归档区共用 -->
 <ShareModal open={shareDialogRef.open} snapshot={shareDialogRef.snapshot} onclose={closeShareDialog} />
 
-<SubstatLibraryModal />
+<!-- @desc 图鉴：实体 info + 相关 Buff（只读） -->
+<CodexModal open={showCodex} onclose={() => (showCodex = false)} />
 
-<!-- @desc 编辑伤害类型弹窗：与词条集一样挂在页面顶层（底部工具栏按钮打开） -->
-<DamageTypeModal
-    open={showDamageTypeModal}
-    locked={phaseLocked}
-    onclose={handleCloseDamageTypeModal}
-    onpersist={handlePersistDamageTypes}
-/>
+<SubstatLibraryModal />
 
 {#if activeProject}
     <CharacterDetailModal
         open={showCharDetail}
         team={activeProject.team}
         configState={activeProject.phases.config.data as ConfigState | null}
-        calcState={activeProject.phases.calculation.data as CalcState | null}
+        calcState={activeCalcState}
         onclose={() => (showCharDetail = false)}
         onTeamUpdate={(next) => handleUpdateTeam(next)}
         onProfileReload={() => {
@@ -901,19 +957,6 @@
 
 <KeymapEditorModal open={showKeymapEditor} onclose={() => (showKeymapEditor = false)} />
 
-<AiAssistant
-    viewPhase={activePhase}
-    viewShowResult={showResult}
-    onRequestView={(phase) => {
-        if (phase === 'result') {
-            showResult = true
-        } else {
-            activePhase = phase as PhaseKey
-            showResult = false
-        }
-    }}
-/>
-
 <WorkshopFrameModal
     open={showWorkshopFrame}
     onclose={() => (showWorkshopFrame = false)}
@@ -932,32 +975,7 @@
 />
 
 <!-- New Project Modal -->
-{#if showNewModal}
-    <Modal open={true} onclose={() => (showNewModal = false)}>
-        {#snippet title()}
-            新建工程
-        {/snippet}
-        <div class="space-y-4">
-            <div>
-                <label for="project-name" class="mb-1 block text-[10px] text-(--theme-modal-text)/40">工程名称</label>
-                <input
-                    id="project-name"
-                    bind:value={newName}
-                    placeholder="输入工程名称"
-                    class="w-full rounded-none border border-(--theme-divider-border) px-3 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50 theme-glass-surface"
-                    style="background: var(--theme-search-box-bg); color: var(--theme-search-box-text)"
-                    onkeydown={(e) => e.key === 'Enter' && handleCreate(newName)}
-                />
-            </div>
-            {@render modalFooter(
-                !newName.trim(),
-                '确认',
-                () => (showNewModal = false),
-                () => handleCreate(newName)
-            )}
-        </div>
-    </Modal>
-{/if}
+<ProjectCreateModal open={showNewModal} onclose={() => (showNewModal = false)} oncreate={handleCreate} />
 
 <!-- Rename Modal -->
 {#if renameModal}
@@ -967,13 +985,11 @@
         {/snippet}
         <div class="space-y-4">
             <div>
-                <label for="rename-name" class="mb-1 block text-[10px] text-(--theme-modal-text)/40">工程名称</label>
                 <input
                     id="rename-name"
                     bind:value={renameValue}
-                    placeholder="输入新名称"
-                    class="w-full rounded-none border border-(--theme-divider-border) px-3 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50 theme-glass-surface"
-                    style="background: var(--theme-search-box-bg); color: var(--theme-search-box-text)"
+                    placeholder="新名称"
+                    class="h-12 w-full rounded-xl border border-(--theme-card-border) bg-(--theme-input-bg) px-4 text-base outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)"
                     onkeydown={(e) => e.key === 'Enter' && handleRename()}
                 />
             </div>
@@ -992,30 +1008,25 @@
         {/snippet}
         <div class="space-y-4">
             <div>
-                <label for="clone-name" class="mb-1 block text-[10px] text-(--theme-modal-text)/40">新工程名称</label>
                 <input
                     id="clone-name"
                     bind:value={cloneName}
-                    placeholder="输入新工程名称"
-                    class="w-full rounded-none border border-(--theme-divider-border) px-3 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50 theme-glass-surface"
-                    style="background: var(--theme-search-box-bg); color: var(--theme-search-box-text)"
+                    placeholder="新工程名称"
+                    class="h-12 w-full rounded-xl border border-(--theme-card-border) bg-(--theme-input-bg) px-4 text-base outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)"
                     onkeydown={(e) => e.key === 'Enter' && handleClone()}
                 />
             </div>
             <div>
-                <p class="mb-2 text-[10px] text-(--theme-modal-text)/40">
-                    选择要保留的部分（勾选的部分将被复制并锁定）
-                </p>
                 {@render phaseChecklist(cloneSelections, toggleClonePhase)}
             </div>
             <label
-                class="flex cursor-pointer items-center gap-2.5 rounded-none px-3 py-2 text-sm transition-colors hover:bg-(--theme-modal-text)/5"
+                class="flex cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2 text-sm transition-colors hover:bg-(--theme-modal-text)/5"
             >
                 <input
                     type="checkbox"
                     bind:checked={cloneResult}
                     class="size-4"
-                    style="accent-color: var(--theme-accent-bg, #6366f1)"
+                    style="accent-color: var(--theme-accent-bg)"
                 />
                 <span>结果页（凹暴击配置、时间记点、DPS 数据）</span>
             </label>
@@ -1040,15 +1051,14 @@
     <div class="flex justify-end gap-2">
         <button
             onclick={onCancel}
-            class="theme-glass-surface h-7 rounded-none bg-(--theme-card-bg) px-3 text-xs text-(--theme-muted-text) transition-colors hover:bg-(--theme-card-bg-focused)"
+            class="theme-glass-surface h-11 rounded-full bg-(--theme-card-bg) px-5 text-sm text-(--theme-muted-text) transition-colors hover:bg-(--theme-card-bg-focused)"
             >取消</button
         >
         <button
             {disabled}
             onclick={onConfirm}
-            class="h-7 rounded-none px-3 text-xs transition-all hover:brightness-125 disabled:opacity-40 disabled:pointer-events-none"
-            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #ffffff);"
-            >{confirmLabel}</button
+            class="h-11 rounded-full px-5 text-sm font-medium transition-all hover:brightness-110 disabled:pointer-events-none disabled:opacity-40"
+            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);">{confirmLabel}</button
         >
     </div>
 {/snippet}
@@ -1057,14 +1067,14 @@
     <div class="space-y-1.5">
         {#each getPhaseOrder() as phase (phase)}
             <label
-                class="flex cursor-pointer items-center gap-2.5 rounded-none px-3 py-2 text-sm transition-colors hover:bg-(--theme-modal-text)/5"
+                class="flex cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2 text-sm transition-colors hover:bg-(--theme-modal-text)/5"
             >
                 <input
                     type="checkbox"
                     checked={selections[phase]}
                     onchange={() => onToggle(phase)}
                     class="size-4"
-                    style="accent-color: var(--theme-accent-bg, #6366f1)"
+                    style="accent-color: var(--theme-accent-bg)"
                 />
                 <span>{PHASE_LABELS[phase]}</span>
             </label>

@@ -1,6 +1,5 @@
-// ── 规范化契约类型 ────────────────────────────────────────────────────────
-// 应用对上游数据的统一契约。任何上游通过 DataProvider 适配器（见
-// $lib/api/provider）把这些类型返回给应用，应用不感知具体上游结构。
+// ── 工坊数据契约类型 ──────────────────────────────────────────────────────
+// 工具箱只认默认工坊返回的规范化结构；上游适配与原始数据格式都在工坊侧。
 
 // ── List types ──
 
@@ -37,7 +36,9 @@ export interface SkillEntry {
     // [name, value, element, energy, tune]：energy=共鸣能量；tune=偏谐值。
     // energy/tune 为该伤害行全部 hit 的合计结果（已 /100，直接是最终数值而非 *N/多项式表达式）
     values: [name: string, value: string, element: string, energy?: string, tune?: string][]
-    // 上游伤害字典（rate_lv/energy/weakness_lvl 等）；延奏倍率推断只对非空字典生效
+    // 工坊计算好的逐行伤害类型（与 values 下标一致；工具箱只读）
+    damageTypes: string[][]
+    // 工坊保留的伤害字典（rate_lv/energy/weakness_lvl 等）
     damage?: Record<string, unknown>
 }
 
@@ -59,7 +60,7 @@ export interface CharacterTag {
     desc: string
     /** @desc CSS 颜色（#RRGGBB；上游给的是不带 # 的 6 位 hex，缺失时为空串） */
     color: string
-    /** @desc 图标短标识（如 SP_RoleLabelI8），完整 URL 由 /api/v1/icon/tags 拼接返回；缺失时为空串 */
+    /** @desc 图标短标识（如 SP_RoleLabelI8），完整 URL 由 /api/game/batch-images?entity=tags 拼接返回；缺失时为空串 */
     icon: string
 }
 
@@ -76,6 +77,9 @@ export interface CharacterInfo {
         tuneBreakBoost: number
     }
     skills: SkillEntry[]
+    /** @desc 固有技能（上游 node_type=3 的「固有技能」，不是数值属性）；旧缓存可能缺省 */
+    inherentSkills?: StatNode[]
+    /** @desc 固有属性（上游 node_type=4 的数值加成） */
     statNodes: StatNode[]
     chains: ResonanceChain[]
 }
@@ -99,6 +103,8 @@ export interface EchoInfo {
     skill: {
         desc: string
         values: [name: string, value: string, element: string][]
+        // 工坊计算好的逐行伤害类型（与 values 下标一致；工具箱只读）
+        damageTypes: string[][]
     }
     groups: string[]
 }

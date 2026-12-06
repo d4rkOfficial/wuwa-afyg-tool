@@ -2,11 +2,10 @@
     import { untrack } from 'svelte'
     import Icon from '@iconify/svelte'
     import ContextMenu from '$lib/components/layout/context-menu.svelte'
-    import Button from '$lib/components/ui/button.svelte'
     import QuickLookupContent from '$lib/components/page/home/quick-lookup/quick-lookup-content.svelte'
+    import AiAssistant from '$lib/components/page/home/settings/ai-assistant.svelte'
     import type { Project, PhaseKey, CharSlot } from '$lib/types/project'
-    import { setActiveTheme, getActiveId as getActiveThemeId, getThemes, getSurfaceRadius } from '$lib/theme'
-    import { addToast } from '$lib/data/toast.svelte'
+    import { getActiveId as getActiveThemeId } from '$lib/theme'
     import { getCharElementMap } from '$lib/data/char-elements.svelte'
     import { getSidebarActions } from '$lib/data/interaction-prefs.svelte'
     import { shortName } from '$lib/utils/character'
@@ -16,6 +15,7 @@
     import { getShareState, shareCooldownLabel, refreshShareCooldown, getReopenableShare } from '$lib/data/share.svelte'
     import type { ShareSnapshot } from '$lib/data/share.utils'
     import type { ComponentsProps } from '$lib/types'
+    import { mergeClass } from '$lib/utils/component-style'
 
     interface Props extends ComponentsProps {
         projects: Project[]
@@ -23,12 +23,18 @@
         width?: number
         dragging?: boolean
         sidebarLookupOpen?: boolean
+        sidebarAiOpen?: boolean
         sidebarWide?: boolean
         team?: [CharSlot, CharSlot, CharSlot]
         /** @desc 当前阶段是否锁定（透传给速查右键菜单） */
         locked?: boolean
         onToggleSidebarLookup?: () => void
-        onToggleSidebarWidth?: () => void
+        onToggleSidebarAi?: () => void
+        onExpandSidebar?: () => void
+        onactivity?: () => void
+        viewPhase?: string
+        viewShowResult?: boolean
+        onRequestView?: (phase: string) => void
         /** @desc 底部操作区（新建 / 从本地导入 / 从工坊下载）；显示与否由「设置-交互相关」开关控制，默认开启 */
         oncreate: () => void
         onimport: () => void
@@ -49,11 +55,17 @@
         width = 240,
         dragging = false,
         sidebarLookupOpen = false,
+        sidebarAiOpen = false,
         sidebarWide = false,
         team,
         locked = false,
         onToggleSidebarLookup,
-        onToggleSidebarWidth,
+        onToggleSidebarAi,
+        onExpandSidebar,
+        onactivity,
+        viewPhase = 'team',
+        viewShowResult = false,
+        onRequestView,
         oncreate,
         onimport,
         onhome,
@@ -77,14 +89,14 @@
     let ctxShareSnapshot = $state<ShareSnapshot | null>(null)
     let expandedKeys = $state<Set<string>>(new Set())
     let hoveredHeaderKey = $state<string | null>(null)
-    let actionsCollapsed = $state(false)
+    let surfaceRadius = 6
 
     let compact = $derived(width <= 144)
     /** @desc 侧栏偏窄时隐藏顶部「椰果工具箱」标题文本（仅留图标），避免与右侧按钮挤在一起 */
     let showTitle = $derived(width >= 233)
-    /** @desc 速查页占满主体（非紧凑 + 速查开启）；紧凑模式速查开启时仅隐藏工程列表、保留底部按钮 */
+    /** @desc 速查页占满主体（非紧凑 + 速查开启）；紧凑模式仅显示图标栏 */
     let lookupPage = $derived(sidebarLookupOpen && !compact)
-    let lookupCompactHidden = $derived(sidebarLookupOpen && compact)
+    let aiPage = $derived(sidebarAiOpen && !compact)
 
     function handleContextMenu(e: MouseEvent, id: string) {
         e.preventDefault()
@@ -159,7 +171,6 @@
      * 而把它当 CSS 属性（`rect { rx: var(…) }`）在部分浏览器上还没支持，会静默退回直角。
      * 其余 DOM 一律走 `layout.css` 的 `sf-radius` / 未分层圆角规则，不要在这里扩散。
      */
-    let surfaceRadius = $derived(getSurfaceRadius())
 
     function selectProject(id: string) {
         onselect(id)
@@ -175,9 +186,9 @@
     /** 队伍渐变图标的单色分量：属性色，mixPct>0 时按比例与黑/白混合（暗色主题加深、亮色主题提亮） */
     const teamStopColor = (name: string, mixPct: number): string => {
         const el = name ? charElementMap[name] : undefined
-        const base = el ? `var(--theme-element-${el})` : '#555'
+        const base = el ? `var(--theme-element-${el})` : 'var(--theme-muted-text)'
         if (mixPct <= 0) return base
-        const mixColor = currentTheme === 'light' ? 'white' : 'black'
+        const mixColor = currentTheme === 'light' ? 'var(--theme-mask-paper)' : 'var(--theme-mask-ink)'
         return `color-mix(in srgb, ${base} ${100 - mixPct}%, ${mixColor})`
     }
 
@@ -236,67 +247,91 @@
 
 <aside
     data-sf="sidebar"
-    class="theme-glass-surface flex h-full shrink-0 flex-col border-r {className}"
+    class={mergeClass(['glass flex h-dvh shrink-0 flex-col overflow-hidden rounded-r-2xl', className])}
     style="width: {width}px;{dragging
         ? ''
-        : ' transition: width var(--motion-fast) ease;'} color: var(--theme-sidebar-text); border-color: color-mix(in srgb, var(--theme-divider-border, rgba(255,255,255,0.1)) var(--sf-sidebar-opacity, 100%), transparent); {styleProp ||
+        : ' transition: width var(--motion-hover) var(--ease-out);'} color: var(--theme-sidebar-text); {styleProp ||
         ''}"
     oncontextmenu={(e) => e.preventDefault()}
+    onpointermove={() => onactivity?.()}
+    onpointerdown={() => onactivity?.()}
+    onwheel={() => onactivity?.()}
+    onkeydown={() => onactivity?.()}
 >
-    <div
-        data-press=""
-        class="flex items-center gap-2 border-b px-4 py-3 cursor-pointer transition-colors hover:bg-(--theme-sidebar-text)/5"
-        style="border-color: var(--theme-divider-border);"
-        onclick={onhome}
-    >
-        <img src={favicon} alt="椰果工具箱" class="size-5 shrink-0" />
-        {#if showTitle}<span class="text-sm font-black tracking-tight">椰果工具箱</span>{/if}
-        <div class="flex-1"></div>
+    <div class="flex items-center gap-2 rounded-xl p-2">
+        <button
+            type="button"
+            onclick={onhome}
+            class="flex min-w-0 items-center gap-2 rounded-xl p-0.5 text-left transition-colors hover:bg-(--theme-sidebar-text)/6"
+            title="返回工作台"
+        >
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--theme-card-bg)">
+                <img src={favicon} alt="椰果工具箱" class="size-6" />
+            </span>
+            {#if showTitle}<span class="one-line shrink-0 text-sm font-semibold">椰果工具箱</span>{/if}
+        </button>
+        <span class="flex-1"></span>
         {#if !compact}
             {#if activeId}
                 <button
-                    onclick={(e) => {
-                        e.stopPropagation()
-                        onToggleSidebarLookup?.()
-                    }}
-                    class="rounded-none p-1 transition-colors hover:bg-(--theme-sidebar-text)/5 {sidebarLookupOpen
-                        ? 'text-(--theme-accent-text)'
-                        : 'text-(--theme-sidebar-text)/40 hover:text-(--theme-sidebar-text)/70'}"
+                    type="button"
+                    onclick={() => onToggleSidebarLookup?.()}
+                    class="flex size-9 items-center justify-center rounded-full {sidebarLookupOpen
+                        ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                        : 'text-(--theme-sidebar-text)/55 hover:bg-(--theme-card-bg)'}"
                     title="速查"
                 >
-                    <Icon icon="mdi:book-search-outline" class="size-4" />
+                    <Icon icon="mdi:book-search-outline" class="size-5" />
                 </button>
             {/if}
             <button
-                onclick={(e) => {
-                    e.stopPropagation()
-                    onToggleSidebarWidth?.()
-                }}
-                class="rounded-none p-1 text-(--theme-sidebar-text)/40 transition-colors hover:text-(--theme-sidebar-text)/70 hover:bg-(--theme-sidebar-text)/5"
-                title={sidebarWide ? '收窄侧栏' : '展宽侧栏'}
+                type="button"
+                onclick={() => onToggleSidebarAi?.()}
+                class="flex size-9 items-center justify-center rounded-full {sidebarAiOpen
+                    ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                    : 'text-(--theme-sidebar-text)/55 hover:bg-(--theme-card-bg)'}"
+                title="AI 助手"
             >
-                <Icon icon={sidebarWide ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'} class="size-4" />
-            </button>
-            <button
-                onclick={(e) => {
-                    e.stopPropagation()
-                    const next = currentTheme === 'dark' ? 'light' : 'dark'
-                    setActiveTheme(next).then(() => {
-                        const t = getThemes().find((th) => th.id === next)
-                        addToast(`已切换至「${t?.name ?? next}」`, 'success')
-                    })
-                }}
-                class="rounded-none p-1 text-(--theme-sidebar-text)/40 transition-colors hover:text-(--theme-sidebar-text)/70 hover:bg-(--theme-sidebar-text)/5"
-                title="切换明暗主题"
-            >
-                <Icon icon="mdi:theme-light-dark" class="size-4" />
+                <Icon icon="mdi:robot-outline" class="size-5" />
             </button>
         {/if}
     </div>
 
-    {#if lookupPage && team}
-        <!-- @desc 侧边栏速查页：角色 switch 行置于底部 -->
-        <div class="flex min-h-0 flex-1 flex-col">
+    {#if compact}
+        <div class="flex flex-col items-center gap-2 px-2 pb-2">
+            {#if activeId}
+                <button
+                    type="button"
+                    onclick={() => onToggleSidebarLookup?.()}
+                    class="flex size-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-sidebar-text)/70"
+                    title="速查"
+                >
+                    <Icon icon="mdi:book-search-outline" class="size-5" />
+                </button>
+            {/if}
+            <button
+                type="button"
+                onclick={() => onToggleSidebarAi?.()}
+                class="flex size-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-sidebar-text)/70"
+                title="AI 助手"
+            >
+                <Icon icon="mdi:robot-outline" class="size-5" />
+            </button>
+            <button
+                type="button"
+                onclick={() => onExpandSidebar?.()}
+                class="flex size-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-sidebar-text)/70"
+                title="展开侧栏"
+            >
+                <Icon icon="mdi:arrow-expand" class="size-5" />
+            </button>
+        </div>
+    {:else if aiPage}
+        <div class="min-h-0 flex-1 p-2 pt-0">
+            <AiAssistant embedded {viewPhase} {viewShowResult} {onRequestView} />
+        </div>
+    {:else if lookupPage && team}
+        <div class="flex min-h-0 flex-1 flex-col p-2 pt-0">
             <QuickLookupContent
                 {team}
                 {locked}
@@ -305,30 +340,21 @@
                 onclose={onToggleSidebarLookup}
             />
         </div>
-    {:else if !lookupCompactHidden}
-        <div class="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pt-2">
+    {:else}
+        <div class="theme-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-2 pt-0">
             {#each grouped.groups as group, i (group.key)}
-                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <div
-                    class={[
-                        'overflow-hidden rounded-none transition-colors',
-                        hoveredHeaderKey === group.key ? 'bg-(--theme-sidebar-text)/5' : ''
-                    ].join(' ')}
-                >
+                <div class="bento-flat overflow-hidden p-2">
                     <div
                         data-press=""
-                        class={[
-                            'flex w-full cursor-pointer items-center gap-2 rounded-none px-2 py-1.5 text-xs font-black tracking-tight transition-colors',
-                            group.key === activeGroupKey
-                                ? 'text-(--theme-sidebar-text)/90'
-                                : 'text-(--theme-sidebar-text)/60 hover:text-(--theme-sidebar-text)/90'
-                        ].join(' ')}
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-sm font-medium transition-colors {group.key ===
+                        activeGroupKey
+                            ? 'bg-(--theme-card-bg-focused) text-(--theme-sidebar-text)'
+                            : 'text-(--theme-sidebar-text)/65 hover:bg-(--theme-card-bg) hover:text-(--theme-sidebar-text)'}"
                         onclick={() => toggleGroup(group.key)}
                         onmouseenter={() => (hoveredHeaderKey = group.key)}
                         onmouseleave={() => (hoveredHeaderKey = null)}
                     >
-                        <svg viewBox="0 0 16 16" class="size-4.5 shrink-0">
+                        <svg viewBox="0 0 16 16" class="size-6 shrink-0">
                             <defs>
                                 <linearGradient id="teamGrad-{i}" x1="0" y1="0" x2="1" y2="1">
                                     <stop
@@ -348,47 +374,41 @@
                             <rect x="0" y="0" width="16" height="16" rx={surfaceRadius} fill={`url(#teamGrad-${i})`} />
                         </svg>
                         {#if !compact}
-                            <span class="flex flex-1 items-center gap-0 truncate">
-                                {#each group.displayNames as name, i (i)}
-                                    {#if i > 0}<span class="text-(--theme-sidebar-text)/40 shrink-0">/</span>{/if}
-                                    <span class="shrink-0">{shortName(name)}</span>
+                            <span class="flex min-w-0 flex-1 items-center gap-1">
+                                {#each group.displayNames as name, idx (idx)}
+                                    {#if idx > 0}<span class="shrink-0 text-(--theme-sidebar-text)/35">/</span>{/if}
+                                    <span class="one-line">{shortName(name)}</span>
                                 {/each}
                             </span>
                             <Icon
                                 icon={expandedKeys.has(group.key) ? 'mdi:chevron-down' : 'mdi:chevron-right'}
-                                class="size-4 shrink-0 text-(--theme-sidebar-text)/40"
+                                class="size-5 shrink-0 text-(--theme-sidebar-text)/40"
                             />
                         {/if}
                     </div>
                     {#if expandedKeys.has(group.key)}
-                        <div transition:slide|local={slideParams(MOTION_MS.base)} class="space-y-1 pb-1">
+                        <div transition:slide|local={slideParams(MOTION_MS.base)} class="mt-2 space-y-2">
                             {#each group.projects as project (project.id)}
-                                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                                <!-- svelte-ignore a11y_no_static_element_interactions -->
                                 <div
                                     data-press=""
-                                    data-sf="widget"
-                                    data-sf-flat
                                     onclick={() => selectProject(project.id)}
                                     oncontextmenu={(e) => handleContextMenu(e, project.id)}
                                     class={[
-                                        'flex w-full cursor-pointer items-center rounded-none border text-sm transition-colors',
-                                        compact ? 'justify-center py-1' : 'gap-2 px-2 py-1.5 pl-6',
+                                        'flex w-full cursor-pointer items-center rounded-xl px-3 py-2.5 text-sm transition-colors',
+                                        compact ? 'justify-center' : 'gap-2',
                                         project.id === activeId
-                                            ? 'border-(--theme-accent-bg) border-l-2 text-(--theme-accent-text)'
-                                            : 'border-(--theme-divider-border) text-(--theme-sidebar-text)/60 hover:border-(--theme-accent-bg) hover:text-(--theme-sidebar-text)/90'
+                                            ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                            : 'bg-(--theme-card-bg) text-(--theme-sidebar-text)/70 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-sidebar-text)'
                                     ].join(' ')}
-                                    style={project.id === activeId
-                                        ? 'background: color-mix(in srgb, var(--theme-accent-bg) 12%, var(--sf-mix, transparent));'
-                                        : '--sf-base: var(--theme-input-bg);'}
                                 >
                                     {#if compact}
                                         <span
-                                            class="sf-radius flex size-6 items-center justify-center rounded-none bg-(--theme-sidebar-text)/10 text-xs"
-                                            >{project.name[0]}</span
+                                            class="flex size-7 items-center justify-center rounded-lg bg-(--theme-sidebar-text)/10 text-xs"
                                         >
+                                            {project.name[0]}
+                                        </span>
                                     {:else}
-                                        <span class="truncate flex-1">{project.name}</span>
+                                        <span class="one-line flex-1">{project.name}</span>
                                     {/if}
                                 </div>
                             {/each}
@@ -398,12 +418,11 @@
             {/each}
 
             {#if grouped.ungrouped.length > 0}
-                <div class="space-y-1">
+                <div class="bento-flat space-y-2 p-2">
                     <div
-                        class="flex w-full cursor-default items-center gap-2 rounded-none border-t px-2 pb-1.5 pt-3 text-xs font-black tracking-tight text-(--theme-sidebar-text)/60"
-                        style="border-color: var(--theme-divider-border);"
+                        class="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm font-medium text-(--theme-sidebar-text)/55"
                     >
-                        <svg viewBox="0 0 16 16" class="size-4.5 shrink-0">
+                        <svg viewBox="0 0 16 16" class="size-6 shrink-0">
                             <rect
                                 x="0"
                                 y="0"
@@ -413,134 +432,103 @@
                                 fill="color-mix(in srgb, var(--theme-sidebar-text) 45%, transparent)"
                             />
                         </svg>
-                        {#if !compact}
-                            <span class="truncate flex-1">未锁定配队</span>
-                        {/if}
+                        {#if !compact}<span class="one-line flex-1">未锁定编队</span>{/if}
                     </div>
                     {#each grouped.ungrouped as project (project.id)}
-                        <!-- svelte-ignore a11y_click_events_have_key_events -->
-                        <!-- svelte-ignore a11y_no_static_element_interactions -->
                         <div
                             data-press=""
-                            data-sf="widget"
-                            data-sf-flat
                             onclick={() => selectProject(project.id)}
                             oncontextmenu={(e) => handleContextMenu(e, project.id)}
                             class={[
-                                'flex w-full cursor-pointer items-center rounded-none border text-sm transition-colors',
-                                compact ? 'justify-center py-1' : 'gap-2 px-2 py-1.5 pl-6',
+                                'flex w-full cursor-pointer items-center rounded-xl px-3 py-2.5 text-sm transition-colors',
+                                compact ? 'justify-center' : 'gap-2',
                                 project.id === activeId
-                                    ? 'border-(--theme-accent-bg) border-l-2 text-(--theme-accent-text)'
-                                    : 'border-(--theme-divider-border) text-(--theme-sidebar-text)/60 hover:border-(--theme-accent-bg) hover:text-(--theme-sidebar-text)/90'
+                                    ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                    : 'bg-(--theme-card-bg) text-(--theme-sidebar-text)/70 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-sidebar-text)'
                             ].join(' ')}
-                            style={project.id === activeId
-                                ? 'background: color-mix(in srgb, var(--theme-accent-bg) 12%, var(--sf-mix, transparent));'
-                                : '--sf-base: var(--theme-input-bg);'}
                         >
                             {#if compact}
                                 <span
-                                    class="sf-radius flex size-6 items-center justify-center rounded-none bg-(--theme-sidebar-text)/10 text-xs"
-                                    >{project.name[0]}</span
+                                    class="flex size-7 items-center justify-center rounded-lg bg-(--theme-sidebar-text)/10 text-xs"
                                 >
+                                    {project.name[0]}
+                                </span>
                             {:else}
-                                <span class="truncate flex-1">{project.name}</span>
+                                <span class="one-line flex-1">{project.name}</span>
                             {/if}
                         </div>
                     {/each}
                 </div>
             {/if}
+
+            {#if grouped.groups.length === 0 && grouped.ungrouped.length === 0}
+                <button
+                    type="button"
+                    onclick={oncreate}
+                    class="bento-flat flex w-full flex-col items-center justify-center gap-3 p-6 text-(--theme-sidebar-text)/55"
+                >
+                    <Icon icon="mdi:folder-plus-outline" class="size-8 text-(--theme-accent-text)" />
+                    <span class="one-line text-sm">新建工程</span>
+                </button>
+            {/if}
         </div>
     {/if}
 
-    <!-- 底部操作区：新建 / 从本地导入 / 从工坊下载（可在 设置-交互相关 关闭） -->
-    {#if !lookupPage && !lookupCompactHidden && getSidebarActions()}
-        <div class="shrink-0 border-t px-2 pt-2 pb-3 space-y-0.5" style="border-color: var(--theme-divider-border)">
-            {#if compact}
-                <Button
-                    variant="text"
-                    size="none"
-                    bare
-                    onclick={oncreate}
-                    backgroundImage="transparent"
-                    class="w-full justify-center py-1.5 text-xs text-(--theme-sidebar-text)/60 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/90"
-                    title="新建工程"
-                >
-                    <Icon icon="mdi:plus" class="size-4 shrink-0" />
-                </Button>
-                <Button
-                    variant="text"
-                    size="none"
-                    bare
-                    onclick={onimport}
-                    backgroundImage="transparent"
-                    class="w-full justify-center py-1.5 text-xs text-(--theme-sidebar-text)/60 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/90"
-                    title="从本地导入"
-                >
-                    <Icon icon="mdi:file-import-outline" class="size-4 shrink-0" />
-                </Button>
-                <Button
-                    variant="text"
-                    size="none"
-                    bare
-                    onclick={onworkshop}
-                    backgroundImage="transparent"
-                    class="w-full justify-center py-1.5 text-xs text-(--theme-sidebar-text)/60 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/90"
-                    title="从工坊下载"
-                >
-                    <Icon icon="mdi:storefront-outline" class="size-4 shrink-0" />
-                </Button>
-            {:else}
-                <button
-                    onclick={() => (actionsCollapsed = !actionsCollapsed)}
-                    class="flex w-full shrink-0 items-center justify-center rounded-none py-1 text-(--theme-sidebar-text)/40 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/80"
-                    title={actionsCollapsed ? '展开操作' : '收起操作'}
-                >
-                    <Icon
-                        icon={actionsCollapsed ? 'mdi:chevron-right' : 'mdi:chevron-down'}
-                        class="size-3.5 shrink-0"
-                    />
-                </button>
-                {#if !actionsCollapsed}
-                    <div transition:slide|local={slideParams(MOTION_MS.base)} class="space-y-0.5">
-                        <Button
-                            variant="text"
-                            size="none"
-                            bare
-                            onclick={oncreate}
-                            backgroundImage="transparent"
-                            class="w-full gap-2 px-3 py-1.5 text-xs text-(--theme-sidebar-text)/60 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/90"
-                            title="新建工程"
-                        >
-                            <Icon icon="mdi:plus" class="size-4 shrink-0" />
-                            <span>新建工程</span>
-                        </Button>
-                        <Button
-                            variant="text"
-                            size="none"
-                            bare
-                            onclick={onimport}
-                            backgroundImage="transparent"
-                            class="w-full gap-2 px-3 py-1.5 text-xs text-(--theme-sidebar-text)/60 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/90"
-                            title="从本地导入"
-                        >
-                            <Icon icon="mdi:file-import-outline" class="size-4 shrink-0" />
-                            <span>从本地导入</span>
-                        </Button>
-                        <Button
-                            variant="text"
-                            size="none"
-                            bare
-                            onclick={onworkshop}
-                            backgroundImage="transparent"
-                            class="w-full gap-2 px-3 py-1.5 text-xs text-(--theme-sidebar-text)/60 transition-colors hover:bg-(--theme-sidebar-text)/5 hover:text-(--theme-sidebar-text)/90"
-                            title="从工坊下载"
-                        >
-                            <Icon icon="mdi:storefront-outline" class="size-4 shrink-0" />
-                            <span>从工坊下载</span>
-                        </Button>
-                    </div>
+    {#if !compact && !aiPage && !lookupPage && getSidebarActions()}
+        <div class="shrink-0 p-2 pt-0">
+            <div class="bento-flat grid gap-1 p-2">
+                {#if compact}
+                    <button
+                        type="button"
+                        onclick={oncreate}
+                        class="flex h-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-sidebar-text)"
+                        title="新建工程"
+                    >
+                        <Icon icon="mdi:plus" class="size-5" />
+                    </button>
+                    <button
+                        type="button"
+                        onclick={onimport}
+                        class="flex h-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-sidebar-text)"
+                        title="从本地导入"
+                    >
+                        <Icon icon="mdi:file-import-outline" class="size-5" />
+                    </button>
+                    <button
+                        type="button"
+                        onclick={onworkshop}
+                        class="flex h-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-sidebar-text)"
+                        title="从工坊下载"
+                    >
+                        <Icon icon="mdi:storefront-outline" class="size-5" />
+                    </button>
+                {:else}
+                    <button
+                        type="button"
+                        onclick={oncreate}
+                        class="flex h-10 items-center gap-2 rounded-xl bg-(--theme-accent-bg) px-3 text-sm font-medium text-(--theme-accent-text-on-bg)"
+                    >
+                        <Icon icon="mdi:plus" class="size-5" />
+                        <span class="one-line">新建工程</span>
+                    </button>
+                    <button
+                        type="button"
+                        onclick={onimport}
+                        class="flex h-10 items-center gap-2 rounded-xl bg-(--theme-card-bg) px-3 text-sm text-(--theme-sidebar-text)"
+                    >
+                        <Icon icon="mdi:file-import-outline" class="size-5" />
+                        <span class="one-line">本地导入</span>
+                    </button>
+                    <button
+                        type="button"
+                        onclick={onworkshop}
+                        class="flex h-10 items-center gap-2 rounded-xl bg-(--theme-card-bg) px-3 text-sm text-(--theme-sidebar-text)"
+                    >
+                        <Icon icon="mdi:storefront-outline" class="size-5" />
+                        <span class="one-line">工坊下载</span>
+                    </button>
                 {/if}
-            {/if}
+            </div>
         </div>
     {/if}
 </aside>

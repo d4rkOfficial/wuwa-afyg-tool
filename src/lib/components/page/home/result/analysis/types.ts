@@ -23,7 +23,7 @@ export interface RangeStats {
     dps: number
 }
 
-/** @desc KPI「角色伤害」卡：配队角色按当前口径伤害降序（头像叠底、元素色上色） */
+/** @desc KPI「角色伤害」卡：编队角色按当前口径伤害降序（头像叠底、元素色上色） */
 export interface CharCard {
     character: string
     damage: number
@@ -32,7 +32,7 @@ export interface CharCard {
     icon: string
 }
 
-/** @desc KPI「效应伤害」卡：非配队条目按来源效应分流，按当前口径伤害降序（元素色上色，无叠底图） */
+/** @desc KPI「效应伤害」卡：非编队条目按来源效应分流，按当前口径伤害降序（元素色上色，无叠底图） */
 export interface EffectCard {
     label: string
     damage: number
@@ -60,7 +60,7 @@ export interface SegTotals {
     total: number
 }
 
-/** @desc 伤害占比条的一项：配队角色在前、效应分流在后，颜色为元素色 + 按贡献淡化 */
+/** @desc 伤害占比条的一项：编队角色在前、效应分流在后，颜色为元素色 + 按贡献淡化 */
 export interface ShareItem {
     key: string
     label: string

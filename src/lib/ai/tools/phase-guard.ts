@@ -7,12 +7,13 @@
  */
 import { getActiveProject, isPhaseReadonly } from '$lib/data/project.svelte'
 
-export type GuardedPhase = 'timeline' | 'calculation' | 'config'
+export type GuardedPhase = 'timeline' | 'buff' | 'calculation' | 'config'
 
 const PHASE_LABELS: Record<GuardedPhase, string> = {
     timeline: '排轴',
+    buff: '增益',
     calculation: '拉表',
-    config: '词条/环境配置'
+    config: '配置'
 }
 
 export const assertPhaseEditable = (phase: GuardedPhase): void => {

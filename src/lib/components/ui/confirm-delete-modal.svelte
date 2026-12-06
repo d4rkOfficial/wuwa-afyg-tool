@@ -46,7 +46,7 @@
 
 <Modal {open} {onclose} backdropClose={false} class={className} style="width: min(92vw, 420px); {mergedStyle}">
     {#snippet title()}
-        <div class="flex items-center gap-2 text-red-500">
+        <div class="flex items-center gap-2 text-(--theme-danger-text)">
             <Icon icon="mdi:alert-circle" class="size-4 shrink-0" />
             {title}
         </div>
@@ -72,7 +72,7 @@
             bind:value={input}
             onkeydown={(e) => e.key === 'Enter' && submit()}
             placeholder={confirmText}
-            class="w-full rounded-none border px-3 py-2 text-sm outline-none transition-colors focus:border-(--theme-accent-bg)/50"
+            class="w-full rounded-sm border px-3 py-2 text-sm outline-none transition-colors focus:border-(--theme-accent-bg)/50"
             style="border-color: var(--theme-divider-border); background: var(--theme-input-bg); color: var(--theme-modal-text);"
         />
     </div>
@@ -92,7 +92,7 @@
         <button
             onclick={submit}
             disabled={input.trim() !== confirmText}
-            class="inline-flex h-7 items-center gap-1 rounded-none border border-red-500 px-3 text-xs font-medium text-red-500 transition-all hover:bg-red-500/10 disabled:pointer-events-none disabled:opacity-40"
+            class="inline-flex h-7 items-center gap-1 rounded-sm border border-(--theme-danger-border) px-3 text-xs font-medium text-(--theme-danger-text) transition-all hover:bg-(--theme-danger-bg) disabled:pointer-events-none disabled:opacity-40"
         >
             <Icon icon="mdi:delete-outline" class="size-3.5" />
             {confirmLabel}

@@ -92,39 +92,40 @@
     class={mergeClass(['h-[85vh] w-[min(94vw,1100px)]', className])}
     style={styleProp}
 >
-    <div class="flex min-h-0 flex-1">
+    <div class="flex min-h-0 flex-1 gap-2 p-2">
         <!-- Left toolbar -->
-        <div
-            class="flex w-12 shrink-0 flex-col items-center gap-1 border-r py-3"
-            style="border-color: var(--theme-divider-border);"
-        >
+        <div class="glass flex w-12 shrink-0 flex-col items-center gap-1 rounded-(--radius-lg) py-2" style="--i: 0">
             <button
                 onclick={() => workshopFrameKey++}
-                class="rounded-none p-2 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-(--theme-modal-text)"
+                class="flex size-9 items-center justify-center rounded-(--radius-sm) text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-(--theme-modal-text)"
                 title="刷新"
+                aria-label="刷新"
             >
-                <Icon icon="mdi:refresh" class="size-4.5" />
+                <Icon icon="mdi:refresh" class="size-5" />
             </button>
             <a
                 href={`${getShareBase()}${path ?? ''}#theme=${frameTheme}`}
                 target="_blank"
                 rel="noreferrer"
-                class="rounded-none p-2 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-(--theme-modal-text)"
+                class="flex size-9 items-center justify-center rounded-(--radius-sm) text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-(--theme-modal-text)"
                 title="在新标签页打开"
+                aria-label="在新标签页打开"
             >
-                <Icon icon="mdi:open-in-new" class="size-4.5" />
+                <Icon icon="mdi:open-in-new" class="size-5" />
             </a>
             <button
                 onclick={onclose}
-                class="rounded-none p-2 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-red-500"
+                class="flex size-9 items-center justify-center rounded-(--radius-sm) text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-(--theme-danger-text)"
                 title="关闭"
+                aria-label="关闭"
             >
-                <Icon icon="mdi:close" class="size-4.5" />
+                <Icon icon="mdi:close" class="size-5" />
             </button>
         </div>
-        {#key workshopFrameKey}
-            <iframe bind:this={frameEl} src={workshopFrameSrc} title="椰果工坊" class="min-h-0 w-full flex-1 border-0"
-            ></iframe>
-        {/key}
+        <div class="bento-flat min-h-0 flex-1 overflow-hidden" style="--i: 1">
+            {#key workshopFrameKey}
+                <iframe bind:this={frameEl} src={workshopFrameSrc} title="椰果工坊" class="size-full border-0"></iframe>
+            {/key}
+        </div>
     </div>
 </Modal>

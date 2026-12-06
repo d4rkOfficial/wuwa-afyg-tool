@@ -204,7 +204,7 @@
             <Icon icon="mdi:account-sync-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             <span class="text-base font-black tracking-wide text-(--theme-modal-text)">从库街区同步</span>
             {#if preview}
-                <span class="text-[11px] tracking-[0.18em] text-(--theme-modal-text)/40"
+                <span class="text-xs tracking-[0.18em] text-(--theme-modal-text)/40"
                     >来源 · {preview.roleName} · 上游 {preview.upstreamCount} 个角色{#if fetchedAtText}
                         · 数据 {fetchedAtText}{fromCache ? '（暂存）' : ''}{/if}</span
                 >
@@ -215,24 +215,24 @@
     <div class="w-[min(96vw,74rem)] space-y-3">
         <div class="flex flex-wrap items-end gap-3">
             <label class="block min-w-[16rem] flex-1">
-                <span class="mb-1 block text-[10px] tracking-[0.18em] text-(--theme-modal-text)/40"
+                <span class="mb-1 block text-xs tracking-[0.18em] text-(--theme-modal-text)/40"
                     >方案名（同名方案会被覆盖）</span
                 >
                 <input
                     bind:value={planName}
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs text-(--theme-modal-text) outline-none"
+                    class="w-full rounded-sm border px-2.5 py-1.5 text-xs text-(--theme-modal-text) outline-none"
                     style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                 />
             </label>
             {#if preview}
-                <span class="pb-1 text-[11px] text-(--theme-modal-text)/40">
+                <span class="pb-1 text-xs text-(--theme-modal-text)/40">
                     已选 <b class="text-base text-(--theme-accent-text)">{picked.length}</b> / {preview.plans.length}
                 </span>
             {/if}
         </div>
 
         {#if preview}
-            <p class="text-[10px] tracking-[0.18em] text-(--theme-modal-text)/30">
+            <p class="text-xs tracking-[0.18em] text-(--theme-modal-text)/30">
                 点击卡片选择要写入的角色（灰化卡片是没有声骸数据、无法写入的角色）
             </p>
 
@@ -246,7 +246,7 @@
                             <span class="text-sm font-black tracking-[0.22em] text-(--theme-modal-text)/70"
                                 >{group.key}</span
                             >
-                            <span class="text-[10px] tracking-[0.18em] text-(--theme-modal-text)/30"
+                            <span class="text-xs tracking-[0.18em] text-(--theme-modal-text)/30"
                                 >{group.cards.length}</span
                             >
                             <span
@@ -275,7 +275,7 @@
                                             class="pointer-events-none absolute -right-4 -bottom-6 z-0 size-40 transition-opacity"
                                             style="opacity: {selected
                                                 ? 0.62
-                                                : 0.38}; -webkit-mask-image: linear-gradient(to left, transparent, #000 42%), linear-gradient(to top, transparent, #000 38%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, #000 42%), linear-gradient(to top, transparent, #000 38%); mask-composite: intersect;"
+                                                : 0.38}; -webkit-mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 42%), linear-gradient(to top, transparent, var(--theme-mask-ink) 38%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 42%), linear-gradient(to top, transparent, var(--theme-mask-ink) 38%); mask-composite: intersect;"
                                         >
                                             <img src={avatar} alt="" class="size-full object-cover" />
                                         </div>
@@ -305,7 +305,7 @@
                                                                 picked = [...picked, plan.upstreamName]
                                                             }
                                                         }}
-                                                        class="rounded-none border px-1.5 py-px text-[10px] font-black tracking-wide transition-colors"
+                                                        class="rounded-sm border px-1.5 py-px text-xs font-black tracking-wide transition-colors"
                                                         style="border-color: {active
                                                             ? color
                                                             : `color-mix(in srgb, ${color} 35%, transparent)`}; color: {active
@@ -330,7 +330,7 @@
                                                 {#each slotLines(plan) as line, i (i)}
                                                     <div class="flex items-center gap-2 text-xs leading-5">
                                                         <span
-                                                            class="flex h-5 w-9 shrink-0 items-center justify-center text-[11px] font-black tabular-nums"
+                                                            class="flex h-5 w-9 shrink-0 items-center justify-center text-xs font-black tabular-nums"
                                                             style="background: color-mix(in srgb, {accent} 16%, transparent); color: {accent};"
                                                             >{line.cost}C</span
                                                         >
@@ -358,7 +358,7 @@
                                                 >
                                                 {#if plan.echoCount < 5}
                                                     <span
-                                                        class="text-[11px] font-black tracking-[0.14em] tabular-nums text-(--theme-modal-text)/45"
+                                                        class="text-xs font-black tracking-[0.14em] tabular-nums text-(--theme-modal-text)/45"
                                                         >声骸 {plan.echoCount}/5</span
                                                     >
                                                 {/if}
@@ -367,7 +367,7 @@
                                             <!-- 灰化卡片：不可选，只说明为什么没有方案 -->
                                             <div class="mt-auto pt-2.5">
                                                 <span
-                                                    class="block border-t pt-2 text-[11px] font-black text-(--theme-modal-text)/45"
+                                                    class="block border-t pt-2 text-xs font-black text-(--theme-modal-text)/45"
                                                     style="border-color: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
                                                     >{card.reason ?? '无法写入'}</span
                                                 >
@@ -382,7 +382,7 @@
             </div>
 
             {#if preview.unmatchedNames.length > 0}
-                <div class="text-[11px] text-red-400">
+                <div class="text-xs text-(--theme-danger-text)">
                     未识别的词条名：{preview.unmatchedNames.join('、')}（这些词条不会写入方案）
                 </div>
             {/if}
@@ -397,7 +397,7 @@
                 <button
                     onclick={onrefresh}
                     disabled={busy || cooldownLeft > 0}
-                    class="flex items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-xs font-black text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) disabled:opacity-40"
+                    class="flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs font-black text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) disabled:opacity-40"
                     style="border-color: var(--theme-divider-border);"
                     title={cooldownLeft > 0
                         ? `同一份数据 5 分钟只能刷新一次（${cooldownText}）`
@@ -408,13 +408,13 @@
                         class={busy ? 'size-3.5 animate-spin' : 'size-3.5'}
                     />
                     刷新数据
-                    {#if cooldownLeft > 0}<span class="text-[10px] font-normal">（{cooldownText}）</span>{/if}
+                    {#if cooldownLeft > 0}<span class="text-xs font-normal">（{cooldownText}）</span>{/if}
                 </button>
             {/if}
             <div class="ml-auto flex items-center gap-2">
                 <button
                     onclick={onclose}
-                    class="rounded-none border px-3 py-1.5 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                    class="rounded-sm border px-3 py-1.5 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
                     style="border-color: var(--theme-divider-border);"
                 >
                     取消
@@ -422,7 +422,7 @@
                 <button
                     onclick={() => onconfirm({ planName, picks: collectPicks() })}
                     disabled={busy || picked.length === 0}
-                    class="flex items-center gap-1.5 rounded-none px-3 py-1.5 text-xs font-black transition-all hover:brightness-125 disabled:opacity-40"
+                    class="flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-black transition-all hover:brightness-125 disabled:opacity-40"
                     style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                 >
                     <Icon

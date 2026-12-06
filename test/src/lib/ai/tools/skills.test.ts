@@ -1,7 +1,6 @@
 // 通用技能卡 CRUD 工具回归：AI 自创 / 修改 / 删除自定义技能；内置技能只读约束由数据层保证
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { executeTool } from '$lib/ai/tools/registry'
 import '$lib/ai/tools/skills'
 
@@ -63,12 +62,6 @@ test('update_skill：未知技能 / 非法 mode 报可读错误', async () => {
     assert.equal(bad.ok, false)
     assert.match(bad.error ?? '', /active 或 passive/)
     await call('delete_skill', { name: '__skill_mode__' })
-})
-
-test('命名规则专用工具已从源码删除（不是仅未 import）', () => {
-    const source = readFileSync('src/lib/ai/tools/buff-generate.ts', 'utf8')
-    assert.equal(source.includes("defineTool('set_naming_rule'"), false)
-    assert.equal(source.includes("defineTool('get_naming_rule'"), false)
 })
 
 test('命名规则专用工具不注册：调用报「未知工具」', async () => {

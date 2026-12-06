@@ -21,7 +21,7 @@
      *  本页 → 父窗口：`ready` / `project-loaded` / `project-updated` / `result` / `update-ack` / `detail` / `state`
      */
     import { onDestroy, onMount } from 'svelte'
-    import { getCharacterInfo, getWeaponInfo, setApiBase } from '$lib/api/data-cache'
+    import { getCharacterInfo, getWeaponInfo } from '$lib/api/data-cache'
     import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
     import { computeAll } from '$lib/calc/compute'
     import {
@@ -68,39 +68,6 @@
 
     const CHAIN_OPTIONS = Array.from({ length: CHAIN_MAX + 1 }, (_, index) => index)
     const REFINE_OPTIONS = Array.from({ length: REFINE_MAX + 1 }, (_, index) => index)
-
-    /** @desc 静态页 / 跨域 iframe 里同源没有 /api，退回工具箱主站的公开数据接口 */
-    const FALLBACK_API_BASE = 'https://wuwa-afyg-tool.200503.xyz'
-
-    /**
-     * @desc 解析数据接口基址：
-     *  - `?api_base=` 或宿主注入的 `window.__FAST_CALC_API_BASE__` 优先；
-     *  - 否则先探测同源 `/api/v1/version/latest`，失败再退回主站。
-     *  这样浏览器同源打开时零配置，静态/iframe 部署时也不需要宿主额外代理。
-     */
-    const resolveApiBase = async () => {
-        // 无服务端的独立静态包：数据接口在浏览器内就地解析（见 $lib/api/local-api），
-        // 既不需要探测、也不该退回主站（那会把离线包变成「在线包的壳」）
-        if (__OFFLINE_BUILD__) return
-        const explicit =
-            new URLSearchParams(location.search).get('api_base') ??
-            (window as unknown as Record<string, unknown>).__FAST_CALC_API_BASE__ ??
-            ''
-        if (typeof explicit === 'string' && explicit) {
-            setApiBase(explicit)
-            return
-        }
-        try {
-            const response = await fetch('/api/v1/version/latest', { cache: 'no-store' })
-            if (response.ok) {
-                await response.json()
-                return
-            }
-        } catch {
-            /* 同源没有接口：落到主站 */
-        }
-        setApiBase(FALLBACK_API_BASE)
-    }
 
     let loaded = $state<LoadedProject | null>(null)
     let config = $state<ConfigState | null>(null)
@@ -214,7 +181,7 @@
         return {
             buffSets: calc.buffSets,
             damageEntryBuffSetIds: calc.damageEntryBuffSetIds,
-            damageEntryDamageTypes: calc.damageEntryDamageTypes,
+            damageEntryDamageTypes: {},
             configState: config,
             team: project.team,
             charInfoMap,
@@ -335,7 +302,7 @@
                 getAllDamageEntries(),
                 calc.buffSets,
                 calc.damageEntryBuffSetIds,
-                calc.damageEntryDamageTypes,
+                {},
                 config,
                 project.team,
                 charInfoMap,
@@ -703,7 +670,6 @@
         loading = true
         error = ''
         try {
-            await resolveApiBase()
             const response = await fetch(url, { cache: 'no-store' })
             if (!response.ok) throw new Error(`工程下载失败：HTTP ${response.status}`)
             await applyProject(readProjectFile(await response.text()))
@@ -727,7 +693,6 @@
         loading = true
         error = ''
         try {
-            await resolveApiBase()
             await applyProject(readProjectFile(typeof raw === 'string' ? raw : JSON.stringify(raw)))
         } catch (cause) {
             error = cause instanceof Error ? cause.message : String(cause)
@@ -789,11 +754,10 @@
         }, 15000)
     })
 
-    /** @desc 离开本页时恢复同源数据接口，避免基址泄漏到工具箱其它页面 */
+    /** @desc 离开本页时清理消息监听 */
     onDestroy(() => {
         clearWaitTimer()
         window.removeEventListener('message', onMessage)
-        setApiBase('')
     })
 
     const setChain = (index: number, value: number) => {
@@ -1363,22 +1327,22 @@
 <style>
     :global(body) {
         margin: 0;
-        background: #fff;
-        color: #000;
+        background: Canvas;
+        color: CanvasText;
     }
     /**
-     * 全站 `layout.css` 给 `<html>` 设了主题底色 `var(--theme-layout-bg, #0e0e10)`；
+     * 全站 `layout.css` 给 `<html>` 设了主题底色 `var(--theme-layout-bg)`；
      * fast-calc 是纯白独立页、不加载主题，于是回落到兜底的深色 —— 内容不满一屏 / 触底回弹时
      * 就会从内容下面露出一条**黑底**。这里把 html 一起改白，并改 `color-scheme`（否则滚动条与
      * 原生控件仍是深色）。用 `html:root` 提一级特异性，不依赖样式注入顺序。
      */
     :global(html:root) {
-        background: #fff;
+        background: Canvas;
         color-scheme: light;
     }
     .fast-calc {
-        background: #fff;
-        color: #000;
+        background: Canvas;
+        color: CanvasText;
         font:
             13px/1.5 ui-monospace,
             SFMono-Regular,
@@ -1395,7 +1359,7 @@
     .fast-calc h2 {
         margin: 20px 0 8px;
         padding-bottom: 4px;
-        border-bottom: 1px solid #000;
+        border-bottom: 1px solid CanvasText;
         font-size: 17px;
         font-weight: 700;
         line-height: 1.3;
@@ -1415,7 +1379,7 @@
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #000;
+        background: CanvasText;
         animation: breathe 1s ease-in-out infinite;
     }
     .loading span:nth-child(2) {
@@ -1442,7 +1406,7 @@
     }
     th,
     td {
-        border: 1px solid #000;
+        border: 1px solid CanvasText;
         padding: 2px 6px;
         text-align: left;
         vertical-align: top;
@@ -1484,14 +1448,14 @@
         text-decoration: underline;
     }
     .manual {
-        color: #c00;
+        color: CanvasText;
     }
     .zone-input {
         width: 72px;
         text-align: right;
     }
     .zone-input.manual {
-        border-color: #c00;
+        border-color: CanvasText;
     }
     .tab {
         position: relative;
@@ -1507,22 +1471,22 @@
     }
     .tab span {
         display: inline-block;
-        border: 1px solid #000;
+        border: 1px solid CanvasText;
         padding: 1px 6px;
     }
     .tab input:checked + span {
-        background: #000;
-        color: #fff;
+        background: CanvasText;
+        color: Canvas;
     }
     .tab input:focus-visible + span {
-        outline: 2px solid #000;
+        outline: 2px solid CanvasText;
         outline-offset: 1px;
     }
     .num {
         text-align: right;
     }
     .error {
-        color: #b00;
+        color: CanvasText;
     }
     .trace-dialog {
         position: fixed;
@@ -1532,14 +1496,14 @@
         max-width: none;
         max-height: none;
         margin: 0;
-        border: 1px solid #000;
-        background: #fff;
-        color: #000;
+        border: 1px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
         padding: 8px;
         overflow: auto;
         box-sizing: border-box;
     }
     .trace-dialog::backdrop {
-        background: rgba(0, 0, 0, 0.25);
+        background: color-mix(in srgb, CanvasText 25%, transparent);
     }
 </style>

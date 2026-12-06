@@ -53,7 +53,8 @@ const directEntry: DamageEntry = {
     skillType: '常态攻击',
     hitName: '常态攻击第1段伤害',
     damageBaseType: '攻击',
-    damageElement: '冷凝'
+    damageElement: '冷凝',
+    damageTypes: ['普攻伤害']
 }
 
 /** @desc 效应系数直伤：倍率带 `效应系数` 单位的命中行（同一 `effect` 公式，有源角色） */

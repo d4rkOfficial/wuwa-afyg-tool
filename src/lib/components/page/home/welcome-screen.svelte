@@ -1,12 +1,19 @@
 <script lang="ts">
     import Icon from '@iconify/svelte'
-    import Button from '$lib/components/ui/button.svelte'
     import type { ComponentsProps } from '$lib/types'
-    import { getActiveId, getOverrides } from '$lib/theme/theme.svelte'
+    import type { Project } from '$lib/types/project'
+    import { getCharacterIcons } from '$lib/api/data-cache'
+    import { fallbackIcon } from '$lib/utils/icons'
+    import { onMount } from 'svelte'
+    import { getActiveId, setActiveTheme } from '$lib/theme'
+    import WorkshopSpotlight from './workshop-spotlight.svelte'
+    import { getRecentOpenAt } from '$lib/data/recent-projects.svelte'
+    import { getCharElementMap } from '$lib/data/char-elements.svelte'
 
     interface Props extends ComponentsProps {
-        onWorkshopFrame: () => void
-        onBuffLibrary: () => void
+        projects: Project[]
+        onselect: (id: string) => void
+        onCodex: () => void
         onSubstatLibrary: () => void
         onsettings: () => void
         /** @desc 新建工程 */
@@ -17,8 +24,9 @@
         onworkshop: () => void
     }
     let {
-        onWorkshopFrame,
-        onBuffLibrary,
+        projects,
+        onselect,
+        onCodex,
         onSubstatLibrary,
         onsettings,
         oncreate,
@@ -28,174 +36,199 @@
         style: styleProp
     }: Props = $props()
 
-    const isDark = $derived(getActiveId() !== 'light')
-    const isMono = $derived(getOverrides().accentHue === 'mono')
+    let icons = $state<Record<string, string>>({})
+    $effect(() => {
+        void getCharacterIcons().then((map) => (icons = map))
+    })
 
-    /** @desc 杂志式排版用的标题描边（跟随主题明暗） */
-    const strokeStyle = $derived(`-webkit-text-stroke: 2px ${isDark ? '#000' : '#fff'}; paint-order: stroke fill;`)
+    const recent = $derived(
+        projects
+            .filter((project) => !project.archived)
+            .slice()
+            .sort((a, b) => (getRecentOpenAt(b.id) ?? b.createdAt) - (getRecentOpenAt(a.id) ?? a.createdAt))
+            .slice(0, 4)
+    )
 
-    interface Entry {
-        /** @desc 卡片背景水印（装饰性超大水印，非小标） */
-        watermark: string
-        title: string
-        desc: string
-        icon: string
-        action: () => void
-        /** @desc 版式：大格（跨两列） */
-        wide?: boolean
-    }
+    const charElements = $derived(getCharElementMap())
 
-    const entries = $derived<Entry[]>([
-        {
-            watermark: 'WORKSHOP',
-            title: '工坊',
-            desc: '把工程上传到工坊，生成带有效期的分享链接——别人打开链接就能载入这份工程，排轴、拉表、配装一并带走；也能浏览社区公开的工程、Buff 集与标准词条集。',
-            icon: 'mdi:storefront-outline',
-            action: onWorkshopFrame,
-            wide: true
-        },
-        {
-            watermark: 'BUFF',
-            title: 'Buff 集',
-            desc: '按角色 / 武器 / 声骸 / 套装维护增益条目，拉表时勾选生效；可从工坊同步社区维护的 Buff 预设。',
-            icon: 'mdi:view-dashboard-outline',
-            action: onBuffLibrary
-        },
-        {
-            watermark: 'STAT',
-            title: '词条集',
-            desc: '标准 14 词条与自定义声骸词条方案，可一键套用到队伍角色；支持从库街区导入账号下角色的当前声骸。',
-            icon: 'mdi:clipboard-text-outline',
-            action: onSubstatLibrary
-        },
-        {
-            watermark: 'COCONUT',
-            title: '设置',
-            desc: '外观（主题 / 背景图）、交互与快捷键、性能；数据源、工坊实例、库街区账号、缓存与归档；AI 助手接入与提示词。',
-            icon: 'mdi:cog-outline',
-            action: onsettings,
-            wide: true
-        }
-    ])
+    const membersOf = (project: Project): string[] =>
+        project.team.map((slot) => slot.character).filter((name): name is string => Boolean(name))
+
+    const tools = [
+        { icon: 'mdi:book-open-variant', label: '图鉴', action: onCodex },
+        { icon: 'mdi:clipboard-text-outline', label: '词条集', action: onSubstatLibrary },
+        { icon: 'mdi:cog-outline', label: '设置', action: onsettings }
+    ]
+
+    let themeMode = $derived(getActiveId() === 'light' ? ('light' as const) : ('dark' as const))
+    const toggleTheme = () => void setActiveTheme(themeMode === 'dark' ? 'light' : 'dark')
+
+    const REQUEST_GREETINGS = ['来拉表。', '来拉表吗？', '来拉表喵~', '来拉表啾~', '快来拉表！']
+    let greeting = $state('来拉表。')
+    onMount(() => {
+        const hour = new Date().getHours()
+        const timeGreeting =
+            hour >= 6 && hour < 11
+                ? '早上好，'
+                : hour >= 11 && hour < 14
+                  ? '中午好，'
+                  : hour >= 14 && hour < 18
+                    ? '下午好，'
+                    : hour >= 18 && hour < 24
+                      ? '晚上好，'
+                      : '还没睡？'
+        const requestGreeting = REQUEST_GREETINGS[hour % REQUEST_GREETINGS.length]
+        greeting = `${timeGreeting}${requestGreeting}`
+    })
 </script>
 
 <div data-sf="content" class="theme-scrollbar min-h-0 flex-1 overflow-y-auto {className}" style={styleProp}>
-    <div class="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-5 px-6 py-7 md:px-8">
-        <!-- 刊头 -->
-        <header class="flex shrink-0 flex-col gap-3">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span
-                    class="flex items-center gap-2 text-[10px] font-medium tracking-[0.42em] text-(--theme-accent-text)"
-                    style="opacity: 0.85;"
-                >
-                    <Icon icon="mdi:star-four-points-outline" class="size-3 shrink-0" />
-                    Wuthering Waves Coconut Toolbox
-                </span>
-                <span class="text-[10px] uppercase tracking-[0.28em] text-(--theme-muted-text)">
-                    {isMono ? 'Mono Edition' : 'Vol. 1 — 排轴 / 拉表 / 配装 / 计算'}
-                </span>
-            </div>
-
-            <div
-                class="flex flex-col gap-2 border-y border-(--theme-card-border) py-4 md:flex-row md:items-end md:gap-8"
-            >
-                <h1 class="flex flex-col leading-[0.94]">
-                    <span
-                        class="text-4xl font-black tracking-tight text-(--theme-card-text) md:text-5xl lg:text-6xl"
-                        style={strokeStyle}>椰果工具箱</span
-                    >
-                    <span
-                        class="text-2xl font-black tracking-tight text-(--theme-accent-text) md:text-3xl lg:text-4xl"
-                        style={strokeStyle}>让排轴与伤害计算更简单</span
-                    >
-                </h1>
-                <!-- 主要动作：新建 / 本地导入 / 工坊下载 -->
-                <div class="flex flex-wrap items-center gap-2 md:ml-auto md:justify-end">
-                    <button
-                        onclick={oncreate}
-                        class="inline-flex items-center gap-1.5 rounded-none border px-3.5 py-2 text-xs font-black tracking-tight transition-all hover:brightness-110"
-                        style="border-color: var(--theme-accent-bg); background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);"
-                        title="新建一个空白工程"
-                    >
-                        <Icon icon="mdi:plus" class="size-4 shrink-0" />
-                        新建工程
-                    </button>
-                    <Button
-                        variant="text"
-                        size="none"
-                        bare
-                        onclick={onimport}
-                        backgroundImage="color-mix(in srgb, var(--theme-card-bg) 70%, transparent)"
-                        class="gap-1.5 border border-(--theme-card-border) px-3.5 py-2 text-xs font-black tracking-tight text-(--theme-card-text) transition-colors hover:border-(--theme-accent-bg)"
-                        title="从本地选择工程文件导入"
-                    >
-                        <Icon icon="mdi:file-import-outline" class="size-4 shrink-0" />
-                        从本地导入
-                    </Button>
-                    <Button
-                        variant="text"
-                        size="none"
-                        bare
-                        onclick={onworkshop}
-                        backgroundImage="color-mix(in srgb, var(--theme-card-bg) 70%, transparent)"
-                        class="gap-1.5 border border-(--theme-card-border) px-3.5 py-2 text-xs font-black tracking-tight text-(--theme-card-text) transition-colors hover:border-(--theme-accent-bg)"
-                        title="浏览椰果工坊的社区工程并下载导入"
-                    >
-                        <Icon icon="mdi:storefront-outline" class="size-4 shrink-0" />
-                        从工坊下载
-                    </Button>
-                </div>
-            </div>
-        </header>
-
-        <!-- 功能版块：杂志式不等宽网格（大格填满剩余高度，尽量避免纵向滚动） -->
-        <section class="grid grid-cols-1 gap-3.5 md:min-h-0 md:flex-1 md:grid-cols-3">
-            {#each entries as entry (entry.title)}
-                <button
-                    data-press="none"
-                    onclick={entry.action}
-                    data-sf="card"
-                    class={[
-                        'animate-card-pop-in group relative flex flex-col justify-between gap-4 overflow-hidden border border-(--theme-card-border) p-5 text-left theme-glass-surface shadow-(--theme-card-shadow) transition-all hover:-translate-y-0.5 hover:bg-(--theme-card-bg-focused)',
-                        'min-h-[9.5rem] md:h-full md:min-h-[11rem]',
-                        entry.wide ? 'md:col-span-2' : ''
-                    ].join(' ')}
-                >
-                    <span
-                        class="pointer-events-none absolute -right-1 -top-3 select-none whitespace-nowrap text-[4.5rem] font-black uppercase leading-none tracking-tighter text-(--theme-accent-text) opacity-[0.07] md:text-[5.5rem]"
-                        >{entry.watermark}</span
-                    >
-                    <div class="relative flex items-start justify-between gap-4">
-                        <span class="flex flex-col gap-1">
-                            <span
-                                class="text-xl font-black tracking-tight text-(--theme-card-text) [text-shadow:0_0_3px_var(--theme-halo-color)] md:text-2xl"
-                                >{entry.title}</span
-                            >
-                        </span>
-                        <Icon
-                            icon={entry.icon}
-                            class="animate-icon-pop size-7 shrink-0 text-(--theme-accent-text) drop-shadow-[0_0_3px_var(--theme-halo-color)]"
-                        />
-                    </div>
-                    <p class="relative max-w-2xl text-[13px] leading-relaxed text-(--theme-muted-text)">
-                        {entry.desc}
-                    </p>
-                    <span
-                        class="relative flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.22em] text-(--theme-accent-text) opacity-80 transition-opacity group-hover:opacity-100"
-                    >
-                        进入 <Icon
-                            icon="mdi:arrow-right"
-                            class="size-3.5 transition-transform group-hover:translate-x-0.5"
-                        />
+    <div
+        class="home-grid mx-auto grid min-h-[calc(100dvh-2rem)] w-full max-w-[1440px] auto-rows-fr grid-cols-1 gap-4 p-5 lg:grid-cols-12 lg:p-8"
+    >
+        <section class="home-hero bento flex flex-col justify-between gap-8 p-8" style="--i: 0">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <span class="flex items-center gap-2 text-sm text-(--theme-accent-text)">
+                        <Icon icon="mdi:star-four-points-outline" class="size-5" />
+                        <span class="one-line">椰果工具箱</span>
                     </span>
+                    <button
+                        type="button"
+                        onclick={toggleTheme}
+                        class="flex size-10 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-card-text)/65"
+                        aria-label="切换昼夜"
+                        title="切换昼夜"
+                    >
+                        <Icon
+                            icon={themeMode === 'dark' ? 'mdi:weather-night' : 'mdi:white-balance-sunny'}
+                            class="size-5"
+                        />
+                    </button>
+                </div>
+                <h1 class="text-4xl font-bold leading-tight text-(--theme-card-text) lg:text-5xl">
+                    {greeting}
+                </h1>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <button
+                    type="button"
+                    onclick={oncreate}
+                    class="flex h-12 items-center gap-2 rounded-full bg-(--theme-accent-bg) px-6 text-base font-semibold text-(--theme-accent-text-on-bg) shadow-lg"
+                >
+                    <Icon icon="mdi:plus" class="size-5" />
+                    <span class="one-line">新建工程</span>
                 </button>
-            {/each}
+                <button
+                    type="button"
+                    onclick={onimport}
+                    class="glass flex h-12 items-center gap-2 rounded-full px-5 text-base text-(--theme-card-text)"
+                >
+                    <Icon icon="mdi:file-import-outline" class="size-5" />
+                    <span class="one-line">本地导入</span>
+                </button>
+                <button
+                    type="button"
+                    onclick={onworkshop}
+                    class="glass flex h-12 items-center gap-2 rounded-full px-5 text-base text-(--theme-card-text)"
+                >
+                    <Icon icon="mdi:cloud-download-outline" class="size-5" />
+                    <span class="one-line">工坊下载</span>
+                </button>
+            </div>
         </section>
 
-        <footer
-            class="shrink-0 border-t border-(--theme-card-border) pt-3 text-[10px] uppercase tracking-[0.24em] text-(--theme-muted-text)"
-        >
-            鸣潮社区公益工具
-        </footer>
+        <section class="home-tools bento flex flex-col gap-3 p-6" style="--i: 1">
+            <span class="flex items-center justify-end">
+                <Icon icon="mdi:apps" class="size-5 text-(--theme-accent-text)" />
+            </span>
+            <div class="grid flex-1 grid-cols-1 gap-3">
+                {#each tools as tool, i (tool.label)}
+                    <button
+                        type="button"
+                        onclick={tool.action}
+                        class="tool-card bento-flat flex min-h-20 items-center gap-4 p-4 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+                        style="--i: {i + 2}"
+                    >
+                        <Icon icon={tool.icon} class="size-10 shrink-0 text-(--theme-accent-text)" />
+                        <span class="one-line text-xl font-semibold text-(--theme-card-text)">{tool.label}</span>
+                    </button>
+                {/each}
+            </div>
+        </section>
+
+        <section class="home-recent bento flex min-h-[18rem] flex-col gap-5 p-6" style="--i: 5">
+            <div class="flex items-center justify-between gap-4">
+                <span class="one-line text-xl font-semibold text-(--theme-card-text)">最近工程</span>
+            </div>
+            {#if recent.length > 0}
+                <div class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+                    {#each recent as project, i (project.id)}
+                        <button
+                            type="button"
+                            onclick={() => onselect(project.id)}
+                            class="bento-flat group flex min-h-32 flex-col justify-between gap-4 p-5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+                            style="--i: {i + 6}"
+                        >
+                            <span class="flex min-w-0 items-center gap-3">
+                                <span class="flex shrink-0 -space-x-3">
+                                    {#each membersOf(project).slice(0, 3) as name (name)}
+                                        {#if icons[name]}
+                                            <img
+                                                src={icons[name]}
+                                                alt={name}
+                                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                                class="size-9 rounded-full border-2 object-cover"
+                                                style="border-color: {charElements[name]
+                                                    ? `var(--theme-element-${charElements[name]})`
+                                                    : 'var(--theme-card-border)'};"
+                                            />
+                                        {:else}
+                                            <span
+                                                class="flex size-9 items-center justify-center rounded-full border-2 bg-(--theme-input-bg) text-sm text-(--theme-card-text)"
+                                                style="border-color: {charElements[name]
+                                                    ? `var(--theme-element-${charElements[name]})`
+                                                    : 'var(--theme-card-border)'};">{name.slice(0, 1)}</span
+                                            >
+                                        {/if}
+                                    {/each}
+                                </span>
+                                <span class="one-line min-w-0 flex-1 text-lg font-semibold text-(--theme-card-text)"
+                                    >{project.name}</span
+                                >
+                            </span>
+                            <span class="flex items-center justify-between gap-3 text-sm text-(--theme-card-text)/45">
+                                <span class="one-line"
+                                    >{new Date(getRecentOpenAt(project.id) ?? project.createdAt).toLocaleString(
+                                        'zh-CN',
+                                        {
+                                            month: '2-digit',
+                                            day: '2-digit',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                        }
+                                    )}</span
+                                >
+                                <Icon
+                                    icon="mdi:arrow-top-right"
+                                    class="size-5 shrink-0 text-(--theme-accent-text) transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                                />
+                            </span>
+                        </button>
+                    {/each}
+                </div>
+            {:else}
+                <button
+                    type="button"
+                    onclick={oncreate}
+                    class="bento-flat flex flex-1 flex-col items-center justify-center gap-3 p-10 text-(--theme-card-text)/55 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-card-text)"
+                >
+                    <Icon icon="mdi:folder-plus-outline" class="size-10 text-(--theme-accent-text)" />
+                    <span class="one-line text-base">新建第一个工程</span>
+                </button>
+            {/if}
+        </section>
+
+        <WorkshopSpotlight onopen={onworkshop} class="home-workshop" style="--i: 10" />
     </div>
 </div>

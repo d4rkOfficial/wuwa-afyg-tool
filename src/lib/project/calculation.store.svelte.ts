@@ -7,12 +7,11 @@ import type {
     BuffTreeNode,
     CalcState,
     DamageEntry,
-    DamageEntryConfig,
     DamageRatioPart,
     BuffCondition
 } from '$lib/calc/calculation.types'
 import type { TimelineData } from '$lib/calc/timeline.types'
-import type { CharSlot } from '$lib/types/project'
+import type { BuffConfigState, CalcTableState, CharSlot } from '$lib/types/project'
 import { parseValueString } from '$lib/utils/parse-value-string'
 import { NON_DIRECT_ELEMENT } from '$lib/timeline/consts'
 import { isResponseHit } from '$lib/timeline/response'
@@ -66,11 +65,9 @@ let _buffSets = $state<BuffConf[]>([])
 /** @desc 显式 Buff 文件夹树（global / nonGlobal 两个根） */
 let _buffTree = $state<BuffTreeState>(emptyBuffTree())
 let _damageEntryBuffSetIds = $state<Record<string, string[]>>({})
-let _damageEntryDamageTypes = $state<Record<string, string[]>>({})
 /** @desc 伤害条目显示名覆盖（不改底层 id / 绑定） */
 let _damageEntryDisplayNames = $state<Record<string, string>>({})
 let _showBuffModal = $state(false)
-let _showDamageTypeModal = $state(false)
 let _locked = $state(false)
 /** @desc 全局生效配置：各角色共鸣链 / 武器精炼阶数（结果计算与条件过滤共用） */
 let _conditionProfile: ConditionProfile = $state({ chains: [0, 0, 0], refinements: [1, 1, 1] })
@@ -81,6 +78,16 @@ function assertUnlocked(): boolean {
         return false
     }
     return true
+}
+
+/** @desc 当前计算 store 的锁定态：由宿主按**增益阶段**自身的锁定状态传入（见 `project-reload.ts`） */
+export function getCalcLocked(): boolean {
+    return _locked
+}
+
+/** @desc 增益阶段锁定态变化时同步到计算 store（锁定/解锁不需要整份重载） */
+export function setCalcLocked(locked: boolean): void {
+    _locked = locked
 }
 let _initTeam: [CharSlot, CharSlot, CharSlot] | null = null
 let _initTimelineData: TimelineData | null = null
@@ -150,7 +157,6 @@ export function markTableDirty(): void {
 const applyTableSnapshot = (snap: CalcState): void => {
     _buffSets = JSON.parse(JSON.stringify(snap.buffSets ?? []))
     _damageEntryBuffSetIds = JSON.parse(JSON.stringify(snap.damageEntryBuffSetIds ?? {}))
-    _damageEntryDamageTypes = JSON.parse(JSON.stringify(snap.damageEntryDamageTypes ?? {}))
     _damageEntryDisplayNames = JSON.parse(JSON.stringify(snap.damageEntryDisplayNames ?? {}))
     _buffTree = snap.buffTree
         ? normalizeBuffTree(
@@ -326,18 +332,10 @@ export function init(
             // 去重：绑定表的重复 id 会让拉表里 `{#each … (setId)}` 直接抛 each_key_duplicate（整表白屏）
             _damageEntryBuffSetIds[entryId] = [...new Set(setIds.filter((sid) => !autoIds.includes(sid)))]
         }
-        _damageEntryDamageTypes = Object.fromEntries(
-            Object.entries(saved.damageEntryDamageTypes ?? {}).map(([id, types]) => [
-                id,
-                // 同上：伤害类型数组里的重复项会让标签列表的 key 撞车
-                [...new Set(types.map((t) => (t === '视为效应伤害' ? '效应伤害' : t)))]
-            ])
-        )
         _damageEntryDisplayNames = saved.damageEntryDisplayNames ?? {}
     } else {
         _buffSets = []
         _damageEntryBuffSetIds = {}
-        _damageEntryDamageTypes = {}
         _damageEntryDisplayNames = {}
     }
     _globalBuffSetIds = _buffSets.filter((bs) => bs.global).map((bs) => bs.id)
@@ -381,9 +379,7 @@ function pruneOrphanedBindings(): boolean {
         return null
     }
     const buff = prune(_damageEntryBuffSetIds)
-    const types = prune(_damageEntryDamageTypes)
     if (buff) _damageEntryBuffSetIds = buff
-    if (types) _damageEntryDamageTypes = types
     return changed
 }
 
@@ -490,6 +486,7 @@ export function buildDamageEntriesFromTimeline(
                         damageElement: hit.element || getCharElementMap()[hit.character] || '',
                         sourceTimelineBlockId: db.sourceId,
                         hits: hit.hits ?? 1,
+                        ...(hit.damageTypes?.length ? { damageTypes: [...hit.damageTypes] } : {}),
                         ratioParts: partsByType.get(baseType) ?? []
                     },
                     pos,
@@ -513,6 +510,7 @@ export function buildDamageEntriesFromTimeline(
                         damageElement: hit.element || getCharElementMap()[hit.character] || '',
                         sourceTimelineBlockId: db.sourceId,
                         hits: hit.hits ?? 1,
+                        ...(hit.damageTypes?.length ? { damageTypes: [...hit.damageTypes] } : {}),
                         ratioParts: flatParts
                     },
                     pos,
@@ -556,7 +554,8 @@ export function buildDamageEntriesFromTimeline(
                             damageBaseType: '偏谐系数',
                             damageElement: element,
                             sourceTimelineBlockId: db.sourceId,
-                            hits: 1
+                            hits: 1,
+                            damageTypes: ['处决']
                         },
                         pos,
                         order: order++
@@ -578,7 +577,8 @@ export function buildDamageEntriesFromTimeline(
                         damageBaseType: '偏谐系数',
                         damageElement: '物理',
                         sourceTimelineBlockId: db.sourceId,
-                        hits: 1
+                        hits: 1,
+                        damageTypes: ['处决']
                     },
                     pos,
                     order: order++
@@ -621,6 +621,7 @@ export function buildDamageEntriesFromTimeline(
                         damageElement: NON_DIRECT_ELEMENT[nd.name] ?? '',
                         sourceTimelineBlockId: db.sourceId,
                         hits,
+                        damageTypes: ['效应伤害'],
                         ratioParts
                     },
                     pos,
@@ -796,9 +797,9 @@ export interface ImportReport {
 /**
  * @desc 批量导入 Buff。
  *
- * **归属重指**：导入项自带 `ownerIdx`（由 `buff-import-utils` 按当前配队判定）。工坊与 AI 产物里的
+ * **归属重指**：导入项自带 `ownerIdx`（由 `buff-import-utils` 按当前编队判定）。工坊与 AI 产物里的
  * 链/阶条件 charIdx 一律是 0，这里统一重写成真实归属，否则「谁的链 buff 都进 1 号位」。
- * 该实体不在配队里（owner < 0）时丢弃链/阶条件，避免显示成某个角色的门槛。
+ * 该实体不在编队里（owner < 0）时丢弃链/阶条件，避免显示成某个角色的门槛。
  *
  * 冲突决议由调用方（导入弹窗）给出，见 `ImportDecisions`。
  */
@@ -1009,6 +1010,109 @@ export function duplicateBuffSet(
         }
     }
     return newId
+}
+
+/** @desc 剪贴板粘贴项：快照里的 Buff 与它原本的 id（用于规则内 `buffActive` 引用重映射） */
+export interface PasteBuffEntry {
+    sourceId: string
+    conf: BuffConf
+}
+
+/** @desc 把 `buffActive` 里引用的旧 id 换成新 id；不在本次粘贴集合里的引用直接丢弃 */
+const remapPastedRules = (
+    rules: BuffRule[] | undefined,
+    idMap: ReadonlyMap<string, string>
+): BuffRule[] | undefined => {
+    if (!rules?.length) return undefined
+    const mapped: BuffRule[] = []
+    for (const rule of rules) {
+        if (rule.kind !== 'buffActive') {
+            mapped.push(rule)
+            continue
+        }
+        const buffIds = [...new Set(rule.buffIds.map((id) => idMap.get(id)).filter((id): id is string => !!id))]
+        if (buffIds.length > 0) mapped.push({ ...rule, buffIds })
+    }
+    return normalizeRules(mapped)
+}
+
+/**
+ * @desc 粘贴 Buff 快照（复制-粘贴共用）：**全部换新 id**，规则内引用按旧→新重映射，
+ * 未随快照带过来的引用剔除；落点由 `target` 指定（当前文件夹或当前 tab 根）。
+ *
+ * 与导入 API 的区别：这里保留原 Buff 的乘区/规则/作用域，不做实体归属解析，也不走同名覆盖。
+ * 返回新建 Buff 的 id（顺序与入参一致，失败项不出现）。
+ */
+export function pasteBuffEntries(
+    entries: readonly PasteBuffEntry[],
+    target: { tab: 'global' | 'nonGlobal'; folderId: string | null }
+): string[] {
+    if (!assertUnlocked()) return []
+    if (entries.length === 0) return []
+    const tree = getBuffTree()
+    const targetLocated = target.folderId ? findNode(tree, target.folderId) : null
+    const targetChildren = target.folderId
+        ? targetLocated?.node.kind === 'folder'
+            ? targetLocated.node.children
+            : null
+        : tree[target.tab]
+    if (!targetChildren) return []
+    if (targetLocated && targetLocated.tab !== target.tab) return []
+
+    const buffById = new Map(_buffSets.map((buff) => [buff.id, buff]))
+    const folderPath = target.folderId !== null ? (pathNamesOf(tree, target.folderId, buffById) ?? []) : []
+
+    const idMap = new Map<string, string>()
+    const seenSourceIds = new Set<string>()
+    for (const entry of entries) {
+        if (!entry.sourceId || seenSourceIds.has(entry.sourceId)) continue
+        seenSourceIds.add(entry.sourceId)
+        idMap.set(entry.sourceId, `buffSet-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+    }
+
+    const teamSize = _initTeam?.length ?? 3
+    const fresh: { conf: BuffConf; desiredLeaf: string }[] = []
+    for (const entry of entries) {
+        const nextId = idMap.get(entry.sourceId)
+        if (!nextId) continue
+        const conf = JSON.parse(JSON.stringify(entry.conf)) as BuffConf
+        const desiredLeaf = buffLeafName(entry.conf.name) || '未命名BUFF块'
+        conf.id = nextId
+        conf.name = ''
+        conf.global = target.tab === 'global'
+        if (conf.scope !== 'all') {
+            conf.scope = conf.scope.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < teamSize)
+        }
+        const rules = remapPastedRules(conf.rules, idMap)
+        if (rules?.length) conf.rules = rules
+        else conf.rules = undefined
+        fresh.push({ conf, desiredLeaf })
+    }
+    if (fresh.length === 0) return []
+
+    const used = new Set(
+        targetChildren.map((node) =>
+            node.kind === 'folder' ? node.name : buffLeafName(buffById.get(node.buffId)?.name ?? '')
+        )
+    )
+    const added: string[] = []
+    for (const item of fresh) {
+        const conf = item.conf
+        const leaf = uniqueLeafName(item.desiredLeaf, used)
+        used.add(leaf)
+        conf.name = joinBuffPath(...folderPath, leaf)
+        targetChildren.push({ kind: 'buff', id: conf.id, buffId: conf.id })
+        added.push(conf.id)
+    }
+
+    markTableDirty()
+    _buffSets = [..._buffSets, ...fresh.map((item) => item.conf)]
+    if (target.tab === 'global') {
+        _globalBuffSetIds = [..._globalBuffSetIds, ...added]
+    }
+    _buffTree = normalizeBuffTree(tree, _buffSets, _globalBuffSetIds)
+    syncBuffNamesFromTree(_buffTree)
+    return added
 }
 
 /** @desc 设置 Buff 作用域（全局 buff 不允许改） */
@@ -1411,10 +1515,10 @@ export function toggleBuffSetForEntry(entryId: string, setId: string) {
     notifySelfUpdate()
 }
 
-/** @desc ── 条目伤害类型（视为某类伤害）── */
+/** @desc ── 条目伤害类型（只读：排轴阶段已确定）── */
 
 export function getDamageTypesForEntry(entryId: string): string[] {
-    return _damageEntryDamageTypes[entryId] ?? []
+    return _entries.find((entry) => entry.id === entryId)?.damageTypes ?? []
 }
 
 /**
@@ -1432,66 +1536,6 @@ export function setDamageEntryDisplayName(entryId: string, name: string): boolea
     return true
 }
 
-/** @desc 切换条目↔伤害类型的绑定 */
-export function toggleDamageTypeForEntry(entryId: string, damageType: string) {
-    if (!assertUnlocked()) return
-    markTableDirty()
-    const current = _damageEntryDamageTypes[entryId] ?? []
-    if (current.includes(damageType)) {
-        _damageEntryDamageTypes = { ..._damageEntryDamageTypes, [entryId]: current.filter((t) => t !== damageType) }
-    } else {
-        _damageEntryDamageTypes = { ..._damageEntryDamageTypes, [entryId]: [...current, damageType] }
-    }
-}
-
-/** @desc 覆写条目的伤害类型集合（复制到下段直伤等用）。**写入即去重**：重复项会让标签列表的 key 撞车 */
-export function setDamageTypesForEntry(entryId: string, types: string[]) {
-    markTableDirty()
-    _damageEntryDamageTypes = { ..._damageEntryDamageTypes, [entryId]: [...new Set(types)] }
-}
-
-/** @desc 同名伤害的范围：同一角色 + 同一技能类型 + 同名（避免不同技能类型下重名条目互相覆盖） */
-function sameNameEntryIds(entry: DamageEntry): string[] {
-    return _entries
-        .filter(
-            (e) =>
-                e.character === entry.character &&
-                (e.skillType ?? '') === (entry.skillType ?? '') &&
-                e.displayName === entry.displayName
-        )
-        .map((e) => e.id)
-}
-
-/**
- * @desc 把某条目的伤害类型同步到所有同名伤害（同角色 + 同技能类型 + 同名）
- * @returns 实际写入的条目数（含自身；少于 2 表示没有同名同伴）
- */
-export function syncDamageTypesToSameName(entryId: string): number {
-    const entry = _entries.find((e) => e.id === entryId)
-    if (!entry) return 0
-    if (!assertUnlocked()) return 0
-    const types = _damageEntryDamageTypes[entryId] ?? []
-    const targets = sameNameEntryIds(entry)
-    if (targets.length <= 1) return targets.length
-    const next = { ..._damageEntryDamageTypes }
-    for (const id of targets) next[id] = [...types]
-    _damageEntryDamageTypes = next
-    return targets.length
-}
-
-/** @desc 与某条目同名的其它倍率条目 id（不含自身）：界面用它判断「是否已全部一致」 */
-export function getSameNameEntryIds(entryId: string): string[] {
-    const entry = _entries.find((e) => e.id === entryId)
-    if (!entry) return []
-    return sameNameEntryIds(entry).filter((id) => id !== entryId)
-}
-
-/** @desc 与某条目同名的伤害条目数（含自身），用于界面提示可用性 */
-export function countSameNameEntries(entryId: string): number {
-    const entry = _entries.find((e) => e.id === entryId)
-    return entry ? sameNameEntryIds(entry).length : 0
-}
-
 /** @desc ── Buff 弹窗开关 ── */
 
 export function getShowBuffModal(): boolean {
@@ -1500,25 +1544,6 @@ export function getShowBuffModal(): boolean {
 export function setShowBuffModal(v: boolean) {
     _showBuffModal = v
 }
-
-/** @desc ── 「编辑伤害类型」弹窗开关（底部工具栏按钮打开，与 BUFF 配置同一条路径）── */
-
-export function getShowDamageTypeModal(): boolean {
-    return _showDamageTypeModal
-}
-export function setShowDamageTypeModal(v: boolean) {
-    _showDamageTypeModal = v
-}
-
-/** @desc ── 条目配置（伤害类型）── */
-
-export function getDamageEntryConfig(entryId: string): DamageEntryConfig {
-    return {
-        ...(damageTypesOf(entryId).length ? { damageTypes: damageTypesOf(entryId) } : {})
-    }
-}
-
-const damageTypesOf = (entryId: string): string[] => _damageEntryDamageTypes[entryId] ?? []
 
 /** @desc ── 生效配置（链/阶）── */
 
@@ -1847,14 +1872,34 @@ const moveBuffNodesToTabPath = (
     return next
 }
 
-/** @desc 导出当前计算态深拷贝快照（供工程保存/导出） */
+/** @desc 增益阶段快照：只含 Buff 实例与文件夹树 */
+export function getBuffConfigState(): BuffConfigState {
+    const normalizedTree = normalizeBuffTree(_buffTree, _buffSets, _globalBuffSetIds)
+    return JSON.parse(
+        JSON.stringify({
+            buffSets: _buffSets,
+            buffTree: normalizedTree
+        })
+    )
+}
+
+/** @desc 拉表阶段快照：条目绑定与显示名 */
+export function getCalcTableState(): CalcTableState {
+    return JSON.parse(
+        JSON.stringify({
+            damageEntryBuffSetIds: _damageEntryBuffSetIds,
+            damageEntryDisplayNames: _damageEntryDisplayNames
+        })
+    )
+}
+
+/** @desc 导出当前计算态深拷贝快照（供计算与旧接口使用） */
 export function getCalcState(): CalcState {
     const normalizedTree = normalizeBuffTree(_buffTree, _buffSets, _globalBuffSetIds)
     return JSON.parse(
         JSON.stringify({
             buffSets: _buffSets,
             damageEntryBuffSetIds: _damageEntryBuffSetIds,
-            damageEntryDamageTypes: _damageEntryDamageTypes,
             damageEntryDisplayNames: _damageEntryDisplayNames,
             buffTree: normalizedTree,
             buffTreeVersion: BUFF_TREE_VERSION
@@ -1911,7 +1956,6 @@ export function remapDuplicatedDamageBuffs(damageMap: Record<string, string>) {
 
     markTableDirty()
     _damageEntryBuffSetIds = remapTable(_damageEntryBuffSetIds)
-    _damageEntryDamageTypes = remapTable(_damageEntryDamageTypes)
     rebindGlobalBuffs()
     if (_onupdate) {
         _updateInFlight = true

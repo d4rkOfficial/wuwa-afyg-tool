@@ -34,8 +34,7 @@ const timelineWith = (blockId: string): TimelineData =>
 const calcStateWith = (buffId: string, buffName: string): CalcState =>
     ({
         buffSets: [{ id: buffId, name: buffName, scope: 'all', zones: [{ zoneId: 'atkPct', value: 12 }] }],
-        damageEntryBuffSetIds: { e1: [buffId] },
-        damageEntryDamageTypes: { e1: ['普攻伤害'] }
+        damageEntryBuffSetIds: { e1: [buffId] }
     }) as unknown as CalcState
 
 const configWith = (defense: number): ConfigState =>
@@ -50,10 +49,15 @@ const makeFullProject = (id: string, name: string): Project => {
     p.id = id
     p.team = JSON.parse(JSON.stringify(TEAM)) as Project['team']
     p.encounter.timeline = { locked: true, data: timelineWith('block-1') }
-    p.encounter.calculation = { locked: true, data: calcStateWith('buff-1', '攻击加成') }
+    const calc = calcStateWith('buff-1', '攻击加成')
+    p.encounter.buff = {
+        locked: true,
+        data: { buffSets: calc.buffSets, ...(calc.buffTree ? { buffTree: calc.buffTree } : {}) }
+    }
+    p.encounter.calculation = { locked: true, data: { damageEntryBuffSetIds: calc.damageEntryBuffSetIds } }
     p.encounter.config = { locked: true, data: configWith(4321) }
     p.encounter.teamLocked = true
-    p.buffs = calcStateWith('buff-1', '攻击加成').buffSets
+    p.buffs = calc.buffSets
     return p
 }
 
@@ -80,6 +84,7 @@ describe('导出 → 导入 往返：四阶段数据不能丢', () => {
         const imported = roundTrip(makeFullProject('src-2', '源工程'))
 
         assert.ok(imported.phases.timeline.data, 'phases.timeline 不能为空')
+        assert.ok(imported.phases.buff.data, 'phases.buff 不能为空')
         assert.ok(imported.phases.calculation.data, 'phases.calculation 不能为空')
         assert.ok(imported.phases.config.data, 'phases.config 不能为空')
     })
@@ -91,11 +96,11 @@ describe('导出 → 导入 往返：四阶段数据不能丢', () => {
         const blocks = (imported.encounter.timeline.data as TimelineData).damageBlocks
         assert.equal(blocks[0]?.id, 'block-1', '排轴伤害块内容应一致')
 
-        const calc = imported.encounter.calculation.data as CalcState
-        assert.equal(calc.buffSets[0]?.id, 'buff-1', 'buff 列表应保留')
-        assert.equal(calc.buffSets[0]?.zones[0]?.value, 12, 'buff 数值应保留')
-        assert.deepEqual(calc.damageEntryBuffSetIds, { e1: ['buff-1'] }, '条目↔buff 绑定应保留')
-        assert.deepEqual(calc.damageEntryDamageTypes, { e1: ['普攻伤害'] }, '条目伤害类型应保留')
+        const buff = imported.encounter.buff.data
+        const table = imported.encounter.calculation.data
+        assert.equal(buff?.buffSets[0]?.id, 'buff-1', 'buff 列表应保留')
+        assert.equal(buff?.buffSets[0]?.zones[0]?.value, 12, 'buff 数值应保留')
+        assert.deepEqual(table?.damageEntryBuffSetIds, { e1: ['buff-1'] }, '条目↔buff 绑定应保留')
 
         assert.equal((imported.encounter.config.data as ConfigState).enemy.defense, 4321, '敌人防御应保留')
         // 队伍槽位会被 normalizeTeam 补全（echoes 补 5 个空槽、chain/refinement 补默认值），只比对实质字段

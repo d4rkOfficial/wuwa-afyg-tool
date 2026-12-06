@@ -49,7 +49,7 @@
     /** @desc 角色主题色（与词条配置页的角色页签同一套取色） */
     const colorOf = (name: string): string => {
         const el = charElements[name]
-        return el ? `var(--theme-element-${el})` : '#71717a'
+        return el ? `var(--theme-element-${el})` : 'var(--theme-muted-text)'
     }
 
     /**
@@ -101,22 +101,24 @@
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div class="flex items-center gap-2">
             <Icon icon="mdi:chart-timeline-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h3 class="text-base font-black tracking-tight" style="color: var(--theme-modal-text);">直伤贡献分析</h3>
+            <h3 class="text-lg font-black tracking-tight" style="color: var(--theme-modal-text);">直伤贡献分析</h3>
         </div>
         <!-- 角色页签：与「词条配置」页的角色页签同一套样式（元素色描边 + 头像） -->
         <div class="flex flex-wrap items-center gap-2">
-            {#each characters as name (name)}
+            {#each characters as name, index (name)}
                 {@const active = name === activeCharacter}
                 {@const color = colorOf(name)}
                 <button
                     onclick={() => (picked = name)}
                     class={[
-                        'flex items-center gap-2 rounded-none border px-3 py-1.5 text-xs font-black tracking-tight transition-colors',
+                        'flex h-10 items-center gap-2 rounded-full border px-3 text-sm font-black tracking-tight transition-colors',
                         active
                             ? 'border-current'
-                            : 'border-transparent text-(--theme-modal-text)/40 hover:border-(--theme-divider-border) hover:text-(--theme-modal-text)/70'
+                            : 'border-(--theme-card-border) text-(--theme-modal-text)/50 hover:border-(--theme-accent-bg) hover:text-(--theme-modal-text)/80'
                     ].join(' ')}
-                    style={active ? `background: color-mix(in srgb, ${color} 18%, transparent); color: ${color};` : ''}
+                    style="--i: {index};{active
+                        ? `background: color-mix(in srgb, ${color} 18%, transparent); color: ${color};`
+                        : ''}"
                 >
                     {#if charIcons[name]}
                         <img
@@ -127,25 +129,19 @@
                         />
                     {:else}
                         <span
-                            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10 text-[10px]"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-text)/10 text-xs"
                             >{name.charAt(0)}</span
                         >
                     {/if}
-                    <span>{name}</span>
+                    <span class="one-line">{name}</span>
                 </button>
             {/each}
         </div>
-        <span class="text-[10px]" style="color: var(--theme-modal-text); opacity: 0.45;">
-            统计该角色全部伤害条目（含处决 / 响应 / 偏谐）；副词条与 Buff 的算法说明见各栏「?」
-        </span>
     </div>
 
     {#if characters.length === 0}
-        <div
-            class="rounded-none border py-10 text-center text-xs"
-            style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); opacity: 0.4;"
-        >
-            {substatComputing || buffComputing ? '计算中…' : '暂无数据'}
+        <div class="bento-flat py-12 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
+            {substatComputing || buffComputing ? '计算中' : '暂无数据'}
         </div>
     {:else}
         <!-- 宽屏并排两栏（宽度 382:618，右栏等高滚动）；窄屏上下堆叠 -->

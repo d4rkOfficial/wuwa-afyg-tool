@@ -55,7 +55,6 @@
     import {
         CARD,
         CARD_PAD,
-        CARD_TITLE,
         CELL_VALUE_STRONG,
         NUMERIC_FONT_STYLE,
         STAT_ROW,
@@ -95,7 +94,7 @@
     let traceCtx = $derived<DamageTraceCtx>({
         buffSets: getCalcState().buffSets,
         damageEntryBuffSetIds: getCalcState().damageEntryBuffSetIds,
-        damageEntryDamageTypes: getCalcState().damageEntryDamageTypes,
+        damageEntryDamageTypes: {},
         configState: getConfig(),
         team,
         charInfoMap,
@@ -221,9 +220,7 @@
         }
         const profile = getConditionProfile()
         const echoSkillText = getEchoSkillText()
-        const keys = dmgEntries.map((entry) =>
-            entryResultKeyOf(entry, calc.damageEntryBuffSetIds, calc.damageEntryDamageTypes)
-        )
+        const keys = dmgEntries.map((entry) => entryResultKeyOf(entry, calc.damageEntryBuffSetIds, {}))
         const signature = computeInputsSignatureOf({
             table: getTableVersion(),
             refresh: refreshKey,
@@ -241,7 +238,7 @@
                       plan.missing.map((slot) => slot.entry),
                       calc.buffSets,
                       calc.damageEntryBuffSetIds,
-                      calc.damageEntryDamageTypes,
+                      {},
                       config,
                       team,
                       charInfoMap,
@@ -375,7 +372,7 @@
             dmgEntries,
             calc.buffSets,
             calc.damageEntryBuffSetIds,
-            calc.damageEntryDamageTypes,
+            {},
             config,
             team,
             charInfoMap,
@@ -490,7 +487,7 @@
             damageEntries: getAllDamageEntries(),
             buffSets: calc.buffSets,
             damageEntryBuffSetIds: calc.damageEntryBuffSetIds,
-            damageEntryDamageTypes: calc.damageEntryDamageTypes,
+            damageEntryDamageTypes: {},
             configState: getConfig(),
             team,
             charInfoMap,
@@ -561,71 +558,71 @@
     style="color: var(--theme-modal-text); {styleProp || ''}"
 >
     {#if loading}
-        <div class="flex items-center justify-center py-20 text-xs text-(--theme-modal-text)/40">计算中…</div>
+        <div class="bento-flat m-2 flex flex-1 items-center justify-center">
+            <span class="one-line text-sm text-(--theme-modal-text)/60">计算中</span>
+        </div>
     {:else if entries.length === 0}
-        <div class="flex items-center justify-center py-20 text-xs text-(--theme-modal-text)/40">暂无伤害数据</div>
+        <div class="bento-flat m-2 flex flex-1 items-center justify-center">
+            <span class="one-line text-sm text-(--theme-modal-text)/60">暂无伤害数据</span>
+        </div>
     {:else}
         <!-- Summary：总伤害卡（较实的主题色底）+ 各角色卡（角色属性色 + 头像叠底）+ 数据分析方形按钮 -->
-        <div class="shrink-0 border-b pl-3 pr-5 py-4" style="border-color: var(--theme-divider-border);">
-            <div class="flex items-stretch gap-3">
-                <div
-                    class="flex min-w-0 flex-1 flex-nowrap items-stretch gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                >
+        <div class="shrink-0 p-2">
+            <div class="flex items-stretch gap-2">
+                <div class="hide-scrollbar flex min-w-0 flex-1 flex-nowrap items-stretch gap-2 overflow-x-auto">
                     <div
-                        class={`${CARD} ${CARD_PAD} min-w-48 flex-1`}
-                        data-sf="card"
-                        style="border-width: 1.5px; border-color: var(--theme-accent-bg);"
+                        class={`${CARD} ${CARD_PAD} bento min-w-48 flex-1`}
+                        style="--i: 0; border-color: color-mix(in srgb, var(--theme-accent-bg) 55%, var(--theme-card-border));"
                     >
-                        <div class="text-sm font-black tracking-tight text-(--theme-modal-text)">总伤害</div>
-                        <div class={`mt-1.5 ${STAT_VALUE_SM} text-(--theme-accent-text)`}>
+                        <div class="one-line text-sm font-black tracking-tight text-(--theme-modal-text)">总伤害</div>
+                        <div class={`mt-2 ${STAT_VALUE_SM} text-(--theme-accent-text)`}>
                             {Math.round(totalDamage).toLocaleString()}
                         </div>
                     </div>
-                    {#each charSummaries as cs (cs.character)}
+                    {#each charSummaries as cs, ci (cs.character)}
                         {@const isOther = !cs.character}
                         {@const elementColor = isOther
                             ? 'var(--theme-modal-text)'
-                            : `var(--theme-element-${charElements[cs.character]}, #888)`}
+                            : `var(--theme-element-${charElements[cs.character]})`}
                         <div
-                            class={`${CARD} ${CARD_PAD} relative min-w-40 flex-1 overflow-hidden`}
-                            data-sf="card"
-                            style={isOther
-                                ? 'border-width: 1.5px; border-style: dashed; border-color: var(--theme-divider-border);'
-                                : `border-width: 1.5px; border-style: dashed; border-color: ${elementColor};`}
+                            class={`${CARD} ${CARD_PAD} bento relative min-w-40 flex-1 overflow-hidden`}
+                            style="--i: {ci +
+                                1}; border-color: color-mix(in srgb, {elementColor} 45%, var(--theme-card-border));"
                         >
                             <div class="relative flex min-w-0 items-center gap-1.5">
                                 <span class={SWATCH_DOT} style="background: {elementColor};"></span>
-                                <span class="truncate text-sm font-black" style="color: {elementColor};">
+                                <span class="one-line text-sm font-black" style="color: {elementColor};">
                                     {cs.character || '其它伤害'}
                                 </span>
                             </div>
-                            <div class={`relative mt-1.5 ${STAT_VALUE_SM} text-(--theme-modal-text)`}>
+                            <div class={`relative mt-2 ${STAT_VALUE_SM} text-(--theme-modal-text)`}>
                                 {Math.round(cs.totalDamage).toLocaleString()}
                             </div>
                         </div>
                     {/each}
                 </div>
-                <!-- @desc 数据分析入口：固定正方形（宽高同为 88px），图标在上、文字在下 -->
+                <!-- @desc 数据分析入口：固定正方形（宽高同为 96px），图标在上、文字在下 -->
                 <button
                     onclick={handleOpenAnalysis}
-                    class="flex h-[88px] w-[88px] shrink-0 self-center flex-col items-center justify-center gap-1 rounded-none border transition-colors hover:opacity-80"
-                    style="background: color-mix(in srgb, var(--theme-accent-bg) 10%, transparent); color: var(--theme-accent-text); border-color: var(--theme-accent-bg);"
+                    class="bento flex h-24 w-24 shrink-0 self-center flex-col items-center justify-center gap-1.5"
+                    style="--i: {charSummaries.length +
+                        1}; background: color-mix(in srgb, var(--theme-accent-bg) 12%, var(--theme-card-bg)); color: var(--theme-accent-text); border-color: color-mix(in srgb, var(--theme-accent-bg) 55%, var(--theme-card-border));"
                     title="打开数据分析"
                 >
                     <Icon icon="mdi:chart-box-outline" class="size-8 shrink-0" />
-                    <span class="text-[11px] font-black tracking-tight">数据分析</span>
+                    <span class="one-line text-sm font-black tracking-tight">数据分析</span>
                 </button>
             </div>
         </div>
 
         <!-- Detail table（表头放在滚动容器外，不吸附） -->
         <div
-            class="shrink-0 border-b"
+            class="mx-2 shrink-0 overflow-hidden rounded-t-(--radius-lg) border border-b-0"
             data-sf="toolbar"
             data-sf-under="card"
-            style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg); border-color: var(--theme-divider-border);"
+            style="--sf-base: var(--theme-modal-bg); --sfu-base: var(--theme-modal-bg); border-color: var(--theme-card-border);"
         >
-            <table class="w-full table-fixed text-xs">
+            <table class="w-full table-fixed text-sm">
                 <colgroup>
                     <col style="width: 19%" />
                     <col style="width: 28%" />
@@ -638,23 +635,27 @@
                 </colgroup>
                 <thead>
                     <tr
-                        class="text-[11px] font-black tracking-[0.16em] text-(--theme-modal-text)/45"
-                        style="border-bottom: 1px solid var(--theme-divider-border); {NUMERIC_FONT_STYLE}"
+                        class="text-xs font-black tracking-[0.1em] text-(--theme-modal-text)/50"
+                        style={NUMERIC_FONT_STYLE}
                     >
-                        <th class=" py-2 px-3 text-left"> 来源 </th>
-                        <th class=" py-2 px-3 text-left"> 条目 </th>
-                        <th class=" py-2 px-3 text-right"> 倍率 </th>
-                        <th class=" py-2 px-3 text-right"> 单位 </th>
-                        <th class=" py-2 px-3 text-right"> 暴击 </th>
-                        <th class=" py-2 px-3 text-right"> 不暴击 </th>
-                        <th class=" py-2 px-3 text-right"> 期望 </th>
-                        <th class=" py-2 px-3 w-8 text-right"></th>
+                        <th class="px-3 py-3 text-left"> 来源 </th>
+                        <th class="px-3 py-3 text-left"> 条目 </th>
+                        <th class="px-3 py-3 text-right"> 倍率 </th>
+                        <th class="px-3 py-3 text-right"> 单位 </th>
+                        <th class="px-3 py-3 text-right"> 暴击 </th>
+                        <th class="px-3 py-3 text-right"> 不暴击 </th>
+                        <th class="px-3 py-3 text-right"> 期望 </th>
+                        <th class="w-8 px-3 py-3 text-right"></th>
                     </tr>
                 </thead>
             </table>
         </div>
-        <div class="theme-scrollbar flex-1 overflow-y-auto pb-48" bind:this={tableContainer}>
-            <table class="w-full table-fixed text-xs">
+        <div
+            class="theme-scrollbar mx-2 mb-2 min-h-0 flex-1 overflow-y-auto rounded-b-(--radius-lg) border border-t-0 pb-48"
+            style="border-color: var(--theme-card-border); background: var(--theme-card-bg);"
+            bind:this={tableContainer}
+        >
+            <table class="w-full table-fixed text-sm">
                 <colgroup>
                     <col style="width: 19%" />
                     <col style="width: 28%" />
@@ -665,7 +666,7 @@
                     <col style="width: 10%" />
                     <col style="width: 3%" />
                 </colgroup>
-                <tbody data-sf="card" style="--sf-base: var(--theme-modal-bg);">
+                <tbody data-sf="card" data-sf-flat style="--sf-base: var(--theme-modal-bg);">
                     {#each entries as entry, i (entry.id)}
                         {@const isExpanded = multiEntryExpand
                             ? expandedEntryIds.has(entry.id)
@@ -674,44 +675,45 @@
                             onclick={() => toggleExpand(entry.id, i)}
                             data-press="row"
                             data-entry-id={entry.id}
-                            class="cursor-pointer border-b transition-colors hover:bg-(--theme-modal-text)/3"
-                            style="border-color: var(--theme-divider-border);"
+                            class="cursor-pointer transition-colors {i % 2 === 1
+                                ? 'bg-(--theme-modal-text)/3'
+                                : ''} hover:bg-(--theme-modal-text)/6"
                         >
                             <td
-                                class="py-1.5 px-3"
+                                class="px-3 py-2.5"
                                 style="color: {entry.character
-                                    ? `var(--theme-element-${charElements[entry.character]}, #888)`
+                                    ? `var(--theme-element-${charElements[entry.character]})`
                                     : 'var(--theme-modal-text)'}">{entry.character || '—'}</td
                             >
                             <td
-                                class="py-1.5 px-3 max-w-48 truncate"
+                                class="max-w-48 truncate px-3 py-2.5"
                                 title={entry.displayName}
-                                style="color: var(--theme-element-{entry.element}, #888)"
+                                style="color: var(--theme-element-{entry.element})"
                             >
                                 {entry.displayName}
                                 {#each entry.damageTypes as dt (dt)}
                                     <span
-                                        class="ml-1 rounded-none border px-1 text-[9px] font-medium align-middle"
-                                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                                        class="ml-1 rounded-(--radius-xs) border px-1 text-xs font-medium align-middle"
+                                        style="border-color: var(--theme-card-border); background: var(--theme-input-bg);"
                                         >{DAMAGE_TYPE_SHORT[dt] ?? dt}</span
                                     >
                                 {/each}
                             </td>
                             <td
-                                class={`py-1.5 px-3 text-right ${STAT_ROW} text-(--theme-modal-text)/60`}
+                                class={`px-3 py-2.5 text-right ${STAT_ROW} text-(--theme-modal-text)/60`}
                                 style={NUMERIC_FONT_STYLE}
                                 >{((entry.ratioNum / entry.hits) * 100).toFixed(2)}%{#if entry.hits > 1}
                                     ×{entry.hits}{/if}</td
                             >
-                            <td class="py-1.5 px-3 text-right text-(--theme-modal-text)/60">{entry.baseUnit}</td>
-                            <td class={`py-1.5 px-3 text-right ${STAT_ROW} text-(--theme-modal-text)/60`}
+                            <td class="px-3 py-2.5 text-right text-(--theme-modal-text)/60">{entry.baseUnit}</td>
+                            <td class={`px-3 py-2.5 text-right ${STAT_ROW} text-(--theme-modal-text)/60`}
                                 >{entry.canCrit ? entry.critPerHit.toLocaleString() : '—'}</td
                             >
-                            <td class={`py-1.5 px-3 text-right ${STAT_ROW} text-(--theme-modal-text)/60`}
+                            <td class={`px-3 py-2.5 text-right ${STAT_ROW} text-(--theme-modal-text)/60`}
                                 >{entry.canCrit ? entry.nonCritPerHit.toLocaleString() : '—'}</td
                             >
                             <td
-                                class={`py-1.5 px-3 text-right ${CELL_VALUE_STRONG}`}
+                                class={`px-3 py-2.5 text-right ${CELL_VALUE_STRONG}`}
                                 style={missEntryIds.includes(entry.id)
                                     ? MISS_TEXT
                                     : rigCritEntryIds.includes(entry.id)
@@ -720,15 +722,14 @@
                                         ? NOCRIT_GRAD_TEXT
                                         : 'color: var(--theme-accent-text)'}>{entry.expectedPerHit.toLocaleString()}</td
                             >
-                            <td class="py-1.5 w-8"></td>
+                            <td class="w-8 px-3 py-2.5"></td>
                         </tr>
                         {#if isExpanded}
-                            <tr style="background: var(--theme-input-bg);">
+                            <tr>
                                 <td colspan="8" class="p-0">
                                     <div
                                         transition:slide|local={slideParams(MOTION_MS.base)}
-                                        class="space-y-3 border-b px-6 py-3 text-xs text-(--theme-modal-text)/60"
-                                        style="border-color: var(--theme-divider-border);"
+                                        class="bento-flat m-2 space-y-3 p-4 text-sm text-(--theme-modal-text)/70"
                                     >
                                         {#if entry.baseUnit === '固定'}
                                             {@const fixedFactors = damageFactorRows(
@@ -752,19 +753,18 @@
                                                 critMode={critModeOf(entry.id)}
                                             />
                                             <div
-                                                class="shrink-0 self-start inline-flex items-center rounded-none border overflow-hidden"
-                                                style="border-color: var(--theme-divider-border);"
+                                                class="glass inline-flex shrink-0 items-center gap-1 self-start rounded-full p-1"
                                             >
                                                 <button
                                                     onclick={(e) => {
                                                         e.stopPropagation()
                                                         setEntryMode(entry.id, 'expect')
                                                     }}
-                                                    class="px-3 py-2 text-sm font-medium transition-colors"
+                                                    class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
                                                     style="background: {!missEntryIds.includes(entry.id)
                                                         ? 'var(--theme-accent-bg)'
                                                         : 'transparent'}; color: {!missEntryIds.includes(entry.id)
-                                                        ? 'var(--theme-accent-text-on-bg, #ffffff)'
+                                                        ? 'var(--theme-accent-text-on-bg)'
                                                         : 'var(--theme-modal-text)/40'};"
                                                 >
                                                     期望
@@ -774,13 +774,13 @@
                                                         e.stopPropagation()
                                                         setEntryMode(entry.id, 'miss')
                                                     }}
-                                                    class="px-3 py-2 text-sm font-medium transition-colors border-l"
+                                                    class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
                                                     title="该段伤害直接归零（未命中）"
                                                     style="background: {missEntryIds.includes(entry.id)
                                                         ? 'color-mix(in srgb, var(--theme-modal-text) 24%, transparent)'
                                                         : 'transparent'}; color: {missEntryIds.includes(entry.id)
                                                         ? 'var(--theme-modal-text)'
-                                                        : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
+                                                        : 'var(--theme-modal-text)/40'};"
                                                 >
                                                     未命中
                                                 </button>
@@ -795,15 +795,14 @@
                                             />
                                             <div class="flex items-start gap-4">
                                                 <div
-                                                    class="shrink-0 self-start inline-flex items-center rounded-none border overflow-hidden"
-                                                    style="border-color: var(--theme-divider-border);"
+                                                    class="glass inline-flex shrink-0 items-center gap-1 self-start rounded-full p-1"
                                                 >
                                                     <button
                                                         onclick={(e) => {
                                                             e.stopPropagation()
                                                             setEntryMode(entry.id, 'expect')
                                                         }}
-                                                        class="px-3 py-2 text-sm font-medium transition-colors"
+                                                        class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
                                                         style="background: {!rigCritEntryIds.includes(entry.id) &&
                                                         !noCritEntryIds.includes(entry.id) &&
                                                         !missEntryIds.includes(entry.id)
@@ -813,7 +812,7 @@
                                                         ) &&
                                                         !noCritEntryIds.includes(entry.id) &&
                                                         !missEntryIds.includes(entry.id)
-                                                            ? 'var(--theme-accent-text-on-bg, #ffffff)'
+                                                            ? 'var(--theme-accent-text-on-bg)'
                                                             : 'var(--theme-modal-text)/40'};"
                                                     >
                                                         期望
@@ -823,11 +822,11 @@
                                                             e.stopPropagation()
                                                             setEntryMode(entry.id, 'crit')
                                                         }}
-                                                        class="px-3 py-2 text-sm font-medium transition-colors border-l"
+                                                        class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
                                                         style="background: {rigCritEntryIds.includes(entry.id)
                                                             ? 'var(--theme-rigcrit-grad)'
                                                             : 'transparent'}; color: {rigCritEntryIds.includes(entry.id)
-                                                            ? '#ffffff'
+                                                            ? 'var(--theme-accent-text-on-bg)'
                                                             : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
                                                     >
                                                         凹暴
@@ -837,11 +836,11 @@
                                                             e.stopPropagation()
                                                             setEntryMode(entry.id, 'nocrit')
                                                         }}
-                                                        class="px-3 py-2 text-sm font-medium transition-colors border-l"
+                                                        class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
                                                         style="background: {noCritEntryIds.includes(entry.id)
                                                             ? 'var(--theme-nocrit-grad)'
                                                             : 'transparent'}; color: {noCritEntryIds.includes(entry.id)
-                                                            ? '#ffffff'
+                                                            ? 'var(--theme-accent-text-on-bg)'
                                                             : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
                                                     >
                                                         不暴
@@ -851,7 +850,7 @@
                                                             e.stopPropagation()
                                                             setEntryMode(entry.id, 'miss')
                                                         }}
-                                                        class="px-3 py-2 text-sm font-medium transition-colors border-l"
+                                                        class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
                                                         title="该段伤害直接归零（未命中）"
                                                         style="background: {missEntryIds.includes(entry.id)
                                                             ? 'color-mix(in srgb, var(--theme-modal-text) 24%, transparent)'

@@ -5,7 +5,7 @@ import '$lib/ai/tools/substat-library'
 import { createProjectData, __seedProjectsForTest } from '$lib/data/project.svelte'
 import { reloadActiveProjectStores } from '$lib/data/project-reload'
 import { getSubstatPlans } from '$lib/data/substat-library.svelte'
-import { buildStandardSlots, cloneSlots } from '$lib/substat/standard'
+import { cloneSlots } from '$lib/substat/standard'
 import { defaultConfig } from '$lib/project/config.consts'
 import { init as initConfig } from '$lib/project/config.store.svelte'
 import type { EchoSlotConfig } from '$lib/calc/config.types'
@@ -20,7 +20,49 @@ test('export_substat_plan 把当前声骸快照成可回滚方案，并避免静
     // 角色在重载后再写入，避免预热角色数据触发测试环境里的网络请求
     project.team[0].character = '测试甲'
 
-    const slots = buildStandardSlots({ element: '冷凝' })
+    const stat = (type: string, value: number, unit: string) => ({ type, value, unit })
+    const slots: EchoSlotConfig[] = [
+        {
+            cost: 4,
+            mainStat: stat('暴击伤害', 44, '%'),
+            secondMainStat: stat('攻击', 150, ''),
+            substats: [
+                stat('暴击率', 8.1, '%'),
+                stat('暴击伤害', 16.2, '%'),
+                stat('攻击%', 8.6, '%'),
+                stat('攻击', 40, '')
+            ]
+        },
+        {
+            cost: 3,
+            mainStat: stat('冷凝伤害加成', 30, '%'),
+            secondMainStat: stat('攻击', 100, ''),
+            substats: [
+                stat('暴击率', 8.1, '%'),
+                stat('暴击伤害', 16.2, '%'),
+                stat('攻击%', 8.6, '%'),
+                stat('攻击', 40, '')
+            ]
+        },
+        {
+            cost: 3,
+            mainStat: stat('冷凝伤害加成', 30, '%'),
+            secondMainStat: stat('攻击', 100, ''),
+            substats: [stat('暴击率', 8.1, '%'), stat('暴击伤害', 16.2, '%')]
+        },
+        {
+            cost: 1,
+            mainStat: stat('攻击%', 18, '%'),
+            secondMainStat: stat('生命', 2280, ''),
+            substats: [stat('暴击率', 8.1, '%'), stat('暴击伤害', 16.2, '%')]
+        },
+        {
+            cost: 1,
+            mainStat: stat('攻击%', 18, '%'),
+            secondMainStat: stat('生命', 2280, ''),
+            substats: [stat('暴击率', 8.1, '%'), stat('暴击伤害', 16.2, '%')]
+        }
+    ]
     const config = defaultConfig()
     config.characters[0].echoes = cloneSlots(slots) as [
         EchoSlotConfig,

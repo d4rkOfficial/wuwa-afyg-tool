@@ -63,7 +63,6 @@ import { SECOND_MAIN_STAT } from '$lib/consts/stat-data'
 
 // ── helpers ──
 
-import { inferDamageTypes } from './utils'
 import { buildEchoDescByEntry } from './skill-infer'
 
 /**
@@ -98,20 +97,36 @@ function resolveRefValue(ref: ZoneRef, panel: AppPanel, target: TargetPanel): nu
     return value
 }
 
-/** @desc 解析某个伤害条目最终生效的伤害类型集合（显式配置优先，其次按技能/声骸描述推断） */
+/**
+ * @desc 解析某个伤害条目最终生效的伤害类型集合。
+ *
+ * 优先用排轴阶段写入的 `entry.damageTypes`（自定义直伤）或工坊 info 的逐行类型；
+ * 两者都没有时归「其它类型伤害」，不在工具箱侧做文案推导。
+ */
 export function resolveDamageTypes(
     entry: DamageEntry,
-    damageEntryDamageTypes: Record<string, string[]>,
+    damageEntryDamageTypes: Record<string, string[]> = {},
     charInfoMap?: Record<string, CharacterInfo>,
-    echoDescByEntry?: Record<string, string>
+    _echoDescByEntry?: Record<string, string>
 ): string[] {
+    const preset = entry.damageTypes ?? []
+    if (preset.length > 0) return preset
     const explicit = damageEntryDamageTypes[entry.id] ?? []
     if (explicit.length > 0) return explicit
-    return inferDamageTypes(
-        entry,
-        entry.character ? charInfoMap?.[entry.character] : undefined,
-        echoDescByEntry?.[entry.id]
-    )
+    if (isEffectEntry(entry)) return ['效应伤害']
+    if (entry.formula === 'tune') return ['处决']
+    const fromInfo = damageTypesFromInfo(entry, charInfoMap?.[entry.character ?? ''])
+    if (fromInfo.length > 0) return fromInfo
+    return ['其它类型伤害']
+}
+
+/** @desc 从工坊 info 的逐行伤害类型中取本条目（按技能类型 + 命中名定位） */
+const damageTypesFromInfo = (entry: DamageEntry, info?: CharacterInfo): string[] => {
+    if (!info?.skills) return []
+    const skill = info.skills.find((node) => node.type === entry.skillType)
+    if (!skill?.damageTypes) return []
+    const index = (skill.values ?? []).findIndex((row) => row[0] === entry.hitName)
+    return index >= 0 ? (skill.damageTypes[index] ?? []) : []
 }
 
 /**
@@ -1430,7 +1445,7 @@ export const entryResultKeyOf = (
         entry.damageElement,
         JSON.stringify(entry.ratioParts ?? []),
         (damageEntryBuffSetIds[entry.id] ?? []).join(','),
-        (damageEntryDamageTypes[entry.id] ?? []).join(',')
+        (entry.damageTypes ?? damageEntryDamageTypes[entry.id] ?? []).join(',')
     ].join('\u0000')
 
 /** @desc 复用已算好的结果：只换身份字段（其余字段由内容键保证一致） */
@@ -1764,7 +1779,8 @@ export function computeOneEntry(
 export interface RefResolveContext {
     buffSets: BuffInstance[]
     damageEntryBuffSetIds: Record<string, string[]>
-    damageEntryDamageTypes: Record<string, string[]>
+    /** @desc 兼容旧调用；新代码只读 entry.damageTypes */
+    damageEntryDamageTypes?: Record<string, string[]>
     configState: ConfigState
     team: CharSlot[]
     charInfoMap: Record<string, CharacterInfo>

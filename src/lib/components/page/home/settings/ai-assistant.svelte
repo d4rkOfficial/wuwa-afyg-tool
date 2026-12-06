@@ -6,7 +6,7 @@
     import { loadAiConfig } from '$lib/ai/config.svelte'
     import { getEffectiveDangerMode, resolveAiConfig } from '$lib/ai/session-overrides.svelte'
     import { applyCompaction, planCompaction, summarizeMessages } from '$lib/ai/compaction'
-    import { loadGenPrefs, isAiEnabled } from '$lib/data/ai-prefs.svelte'
+    import { loadGenPrefs } from '$lib/data/ai-prefs.svelte'
     import { getActiveProject, updateCalculation } from '$lib/data/project.svelte'
     import { notifyCalcUpdate, getCalcState } from '$lib/project/calculation.store.svelte'
     import { addToast } from '$lib/data/toast.svelte'
@@ -95,6 +95,8 @@
     }
 
     interface Props extends ComponentsProps {
+        /** @desc 嵌入侧边栏：占满父容器，不再悬浮/拖拽/收起 */
+        embedded?: boolean
         // 宿主视图状态（+page 传入，用户切换时 AI 可感知）
         viewPhase?: string
         viewShowResult?: boolean
@@ -103,6 +105,7 @@
     }
 
     let {
+        embedded = false,
         viewPhase = 'team',
         viewShowResult = false,
         onRequestView,
@@ -118,8 +121,8 @@
         result: '结果'
     }
 
-    // 悬浮窗形态：collapsed=48px 圆钮 / small=默认小卡片 / large=全尺寸卡片
-    let size = $state<'collapsed' | 'small' | 'large'>('collapsed')
+    // 悬浮窗形态：collapsed=48px 圆钮 / small=默认小卡片 / large=全尺寸卡片；嵌入侧栏时固定全尺寸
+    let size = $state<'collapsed' | 'small' | 'large'>(embedded ? 'large' : 'collapsed')
     let busy = $state(false)
     let messages = $state<ChatMessage[]>([])
     let display = $state<DisplayMsg[]>([])
@@ -268,7 +271,7 @@
     }
 
     // AI 助手是否启用（悬浮窗显隐）：只取持久化偏好
-    const aiEnabled = $derived(isAiEnabled())
+    // 嵌入侧边栏后不再有「收起/启用」形态；保留常量为兼容旧调用点
     // GPU 合成加速（设置 → 交互相关）：拖拽定位用 transform 走合成层
     const gpuAccel = $derived(getGpuAccel())
     // 最新一条用户消息的展示索引（仅它可重试）
@@ -374,23 +377,6 @@
             collapsing = false
             collapsingTimer = null
         }, FORM_MORPH_MS)
-    }
-
-    /** @desc 头部「关闭悬浮窗」按钮：与「双击标题栏」走同一个 `toggle(e)`（收起分支会把圆钮中心对齐点击位置） */
-    function toggleClick(e: MouseEvent) {
-        toggle(e)
-    }
-
-    // 小卡片 ↔ 全尺寸卡片切换
-    function toggleScale() {
-        size = size === 'small' ? 'large' : 'small'
-        if (dragPos) {
-            const w = size === 'small' ? smallW : cardW
-            const h = size === 'small' ? smallH : cardH
-            const clamped = clampToViewport(dragPos, w, h)
-            if (clamped && (clamped.x !== dragPos.x || clamped.y !== dragPos.y)) dragPos = clamped
-            else if (!clamped) dragPos = null
-        }
     }
 
     /**
@@ -787,12 +773,12 @@
      图标淡入 = `slideParams`。根节点**刻意不放** `motion-reduce:transition-none`：那条 Tailwind 变体
      只产出 `@layer utilities` 里的 `transition-property: none`，压不过本元素内联 style 的 transition 简写，
      留着只是无效标记。 -->
-{#if aiEnabled}
+{#if embedded}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-        class="ai-assistant theme-glass-surface fixed z-(--z-sticky) flex flex-col overflow-hidden border shadow-2xl {dragPos
-            ? ''
-            : 'bottom-4 right-4'} {className}"
+        class="ai-assistant animate-pop-in glass fixed z-(--z-sticky) flex flex-col overflow-hidden border {embedded
+            ? 'embedded'
+            : ''} {dragPos ? '' : 'bottom-4 right-4'} {className}"
         style="{dragPos
             ? gpuAccel
                 ? `left:0;top:0;transform: translate(${dragPos.x}px, ${dragPos.y}px)${size === 'collapsed' ? ` scale(${btnScale})` : ''};`
@@ -804,7 +790,7 @@
             ? ' box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent-bg) 60%, transparent), 0 0 14px color-mix(in srgb, var(--theme-accent-bg) 45%, transparent);'
             : ''}width:{curW}px;height:{curH}px;border-radius:{size === 'collapsed'
             ? '9999px'
-            : '0'};transition:width {FORM_MORPH},height {FORM_MORPH},border-radius {FORM_MORPH},background-color {FORM_MORPH}{btnDrag ||
+            : 'var(--radius-xl)'};transition:width {FORM_MORPH},height {FORM_MORPH},border-radius {FORM_MORPH},background-color {FORM_MORPH}{btnDrag ||
         dragging
             ? ''
             : `,${FORM_FOLLOW_TRANSITION}`}{collapsing
@@ -812,7 +798,7 @@
             : ''};background:{size === 'collapsed'
             ? 'var(--theme-accent-bg)'
             : 'color-mix(in srgb, var(--theme-modal-bg) 78%, transparent)'};color:{size === 'collapsed'
-            ? 'var(--theme-accent-text-on-bg, #fff)'
+            ? 'var(--theme-accent-text-on-bg)'
             : 'var(--theme-modal-text)'};border-color:var(--theme-divider-border);${styleProp || ''}"
         onmousedown={(e) => e.stopPropagation()}
         onmousemove={(e) => e.stopPropagation()}
@@ -856,8 +842,7 @@
         {:else}
             <!-- 头部（可拖动；双击非按钮区域收起） -->
             <div
-                class="flex shrink-0 cursor-move touch-none select-none items-center gap-2 border-b px-3 py-2.5"
-                style="border-color: var(--theme-divider-border);"
+                class="flex shrink-0 cursor-move touch-none select-none items-center gap-2 px-3 py-3"
                 onpointerdown={startDrag}
                 onpointermove={moveDrag}
                 onpointerup={stopDrag}
@@ -882,42 +867,13 @@
                 </div>
                 <button
                     onclick={() => (contextOpen = !contextOpen)}
-                    class="sf-radius rounded-none p-1 transition-colors {contextOpen
+                    class="rounded-xl p-1 transition-colors {contextOpen
                         ? 'text-(--theme-accent-text)'
                         : 'text-(--theme-modal-text)/40 hover:text-(--theme-modal-text)'}"
                     title="上下文 / 用量 / 运行情况"
                 >
                     <Icon icon="mdi:layers-triple-outline" class="size-4" />
                 </button>
-                <!-- 头部两个 `ui/Button` 要与左边那个原生 `<button>` 同源（三者都只靠 class 里的
-                     `text-(--theme-modal-text)/40` 定前景色）。这里有一个实测坑：
-                     **不要传 `textColor="currentColor"`** —— 它落成内联 `color: currentColor`，语义是
-                     「继承父元素颜色」（即全不透明的 `--theme-modal-text`），内联样式会压掉 class 里的 `/40`。
-                     底色同理不必显式给：`bare` 档既不发射 `--theme-btn-text` 前景色兜底，也不发射
-                     `--theme-btn-bg` 底色兜底（后者是**与主题昼夜相反**的按钮渐变，实测症状就是这两个按钮
-                     变成夜主题浅色 / 昼主题深色的实心块）—— 见 `ui/button` 的 bare 契约与 button-contract 测试。 -->
-                <Button
-                    variant="text"
-                    bare
-                    pad="p-1"
-                    onclick={toggleScale}
-                    class="text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)"
-                    title={size === 'small' ? '放大到全尺寸' : '缩小'}
-                >
-                    <Icon icon={size === 'small' ? 'mdi:arrow-expand' : 'mdi:arrow-collapse'} class="size-4" />
-                </Button>
-                <!-- @desc 关闭悬浮窗：与「双击标题栏」同一个动作（`toggle(e)` 的收起分支把圆钮中心对齐点击位置，钳制到视口）。
-                     注：不放 aria-label / type=button，与本行其它头部按钮一致（都只靠 title）。 -->
-                <Button
-                    variant="text"
-                    bare
-                    pad="p-1"
-                    onclick={toggleClick}
-                    class="text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)"
-                    title="收起悬浮窗（等同于双击标题栏）"
-                >
-                    <Icon icon="mdi:close" class="size-4" />
-                </Button>
             </div>
 
             <!-- 实时状态条：按 DSH 的形态放在 composer 之后（见文件底部） -->
@@ -938,9 +894,8 @@
                 onscroll={onBodyScroll}
             >
                 {#if display.length === 0}
-                    <div class="py-10 text-center text-xs text-(--theme-modal-text)/35">
-                        用文字指挥我：创建工程、锁定环节、查队伍、
-                        <br />后续还可排轴、拉表、配置 Buff 集
+                    <div class="flex h-full items-center justify-center py-10 text-(--theme-modal-text)/15">
+                        <Icon icon="mdi:robot-outline" class="size-16" />
                     </div>
                 {/if}
                 {#if visibleStart > 0}
@@ -948,7 +903,7 @@
                         <button
                             type="button"
                             onclick={showEarlierMessages}
-                            class="sf-radius rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)"
+                            class="rounded-xl border px-2.5 py-1 text-xs text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)"
                             style="border-color: var(--theme-divider-border);"
                             title="只影响显示；完整对话仍在本地"
                         >
@@ -961,8 +916,8 @@
                         {@const isLastUser = i + visibleStart === lastUserDisplayIdx}
                         <div class="flex justify-end">
                             <div
-                                class="max-w-[85%] wrap-break-word sf-radius rounded-none px-3 py-2 text-xs leading-relaxed"
-                                style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);"
+                                class="max-w-[85%] wrap-break-word rounded-xl px-3 py-2 text-xs leading-relaxed"
+                                style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                             >
                                 {#if m.images && m.images.length > 0}
                                     <!-- 附件缩略图：用索引作 key（同一张图可被附两次，值会重复） -->
@@ -971,8 +926,8 @@
                                             <img
                                                 src={url}
                                                 alt={`附件 ${imgIdx + 1}`}
-                                                class="size-16 sf-radius rounded-none border object-cover"
-                                                style="border-color: color-mix(in srgb, var(--theme-accent-text-on-bg, #fff) 30%, transparent);"
+                                                class="size-16 rounded-xl border object-cover"
+                                                style="border-color: color-mix(in srgb, var(--theme-accent-text-on-bg) 30%, transparent);"
                                             />
                                         {/each}
                                     </div>
@@ -984,8 +939,8 @@
                                     <button
                                         onclick={() => send(m.text, true, m.images ?? [])}
                                         disabled={busy}
-                                        class="ml-1 inline-flex items-center sf-radius rounded-none px-0.5 py-0.5 align-middle opacity-50 transition-opacity hover:opacity-100 disabled:opacity-30"
-                                        style="color: var(--theme-accent-text-on-bg, #fff);"
+                                        class="ml-1 inline-flex items-center rounded-xl px-0.5 py-0.5 align-middle opacity-50 transition-opacity hover:opacity-100 disabled:opacity-30"
+                                        style="color: var(--theme-accent-text-on-bg);"
                                         title="重试这条指令"
                                     >
                                         <Icon icon="mdi:refresh" class="size-3" />
@@ -999,7 +954,7 @@
                             <button
                                 type="button"
                                 onclick={() => (m.expanded = !m.expanded)}
-                                class="flex items-center gap-1.5 sf-radius rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/45 transition-colors hover:text-(--theme-modal-text)"
+                                class="flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs text-(--theme-modal-text)/45 transition-colors hover:text-(--theme-modal-text)"
                                 style="border-color: var(--theme-divider-border);"
                                 title="原始消息已移出模型上下文；上方的对话气泡保留供你回看"
                             >
@@ -1014,7 +969,7 @@
                             </button>
                             {#if m.expanded}
                                 <div
-                                    class="theme-scrollbar max-h-48 w-full overflow-y-auto sf-radius rounded-none border px-2.5 py-2 text-[10px] leading-relaxed whitespace-pre-wrap text-(--theme-modal-text)/60"
+                                    class="theme-scrollbar max-h-48 w-full overflow-y-auto rounded-xl border px-2.5 py-2 text-xs leading-relaxed whitespace-pre-wrap text-(--theme-modal-text)/60"
                                     style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-input-bg) 60%, transparent);"
                                 >
                                     {m.text}
@@ -1026,7 +981,7 @@
                         {@const activityLimit = m.activityLimit ?? ACTIVITY_PAGE_SIZE}
                         {@const activityStart = Math.max(0, allActivities.length - activityLimit)}
                         {@const visibleActivities = allActivities.slice(activityStart)}
-                        <div class="flex w-full min-w-0 flex-col gap-1 py-0.5 text-[11px] leading-relaxed">
+                        <div class="flex w-full min-w-0 flex-col gap-1 py-0.5 text-xs leading-relaxed">
                             {#if activityStart > 0}
                                 <div class="flex justify-center pb-0.5">
                                     <button
@@ -1034,7 +989,7 @@
                                         onclick={() =>
                                             (m.activityLimit =
                                                 (m.activityLimit ?? ACTIVITY_PAGE_SIZE) + ACTIVITY_PAGE_SIZE)}
-                                        class="sf-radius rounded-none border px-2 py-0.5 text-[10px] text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-modal-text)"
+                                        class="rounded-xl border px-2 py-0.5 text-xs text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-modal-text)"
                                         style="border-color: var(--theme-divider-border);"
                                         title="只影响显示；完整活动记录仍在内存中"
                                     >
@@ -1062,7 +1017,7 @@
                                         </button>
                                     </div>
                                 {:else if act.kind === 'text'}
-                                    <div class="ai-md min-w-0 max-w-full pl-1.5 text-[15px] leading-relaxed">
+                                    <div class="ai-md min-w-0 max-w-full pl-1.5 text-base leading-relaxed">
                                         {@html renderMd(act.text ?? '')}
                                     </div>
                                 {:else if act.kind === 'longTask'}
@@ -1075,7 +1030,7 @@
                                 {:else if act.kind === 'notice'}
                                     <div
                                         class="flex items-start gap-1.5 {act.tone === 'error'
-                                            ? 'text-red-400'
+                                            ? 'text-(--theme-danger-text)'
                                             : 'text-(--theme-modal-text)/45'}"
                                     >
                                         <Icon
@@ -1102,13 +1057,13 @@
                                             act.expanded = !expanded
                                         }}
                                         title={expanded ? '收起运行结果' : '展开运行结果'}
-                                        class="flex cursor-pointer items-start gap-1.5 rounded-none px-1 py-0.5 text-(--theme-modal-text)/65 transition-colors hover:bg-(--theme-modal-text)/5"
+                                        class="flex cursor-pointer items-start gap-1.5 rounded-xl px-1 py-0.5 text-(--theme-modal-text)/65 transition-colors hover:bg-(--theme-modal-text)/5"
                                     >
                                         <Icon icon="mdi:check-circle" class="mt-0.5 size-3 shrink-0" />
                                         <span class="shrink-0 font-black">运行结果</span>
                                         <span class="shrink-0 text-(--theme-modal-text)/25">·</span>
                                         <pre
-                                            class="theme-scrollbar min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-(--theme-modal-text)/70 {expanded
+                                            class="theme-scrollbar min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-(--theme-modal-text)/70 {expanded
                                                 ? 'max-h-64 overflow-auto'
                                                 : 'line-clamp-2 max-h-10 overflow-hidden'}">{act.text}</pre>
                                         <Icon
@@ -1129,13 +1084,13 @@
                                             act.expanded = !expanded
                                         }}
                                         title={expanded ? '收起运行报错' : '展开运行报错'}
-                                        class="flex cursor-pointer items-start gap-1.5 rounded-none px-1 py-0.5 text-red-400 transition-colors hover:bg-(--theme-modal-text)/5"
+                                        class="flex cursor-pointer items-start gap-1.5 rounded-xl px-1 py-0.5 text-(--theme-danger-text) transition-colors hover:bg-(--theme-modal-text)/5"
                                     >
                                         <Icon icon="mdi:alert-circle-outline" class="mt-0.5 size-3 shrink-0" />
                                         <span class="shrink-0 font-black">运行报错</span>
                                         <span class="shrink-0 text-(--theme-modal-text)/25">·</span>
                                         <pre
-                                            class="theme-scrollbar min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed {expanded
+                                            class="theme-scrollbar min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed {expanded
                                                 ? 'max-h-64 overflow-auto'
                                                 : 'line-clamp-2 max-h-10 overflow-hidden'}">{act.text}</pre>
                                         <Icon
@@ -1151,7 +1106,7 @@
                                         <button
                                             type="button"
                                             onclick={() => (tool.expanded = !tool.expanded)}
-                                            class="flex w-full items-center gap-1.5 rounded-none px-1 py-0.5 text-left transition-colors hover:bg-(--theme-modal-text)/5"
+                                            class="flex w-full items-center gap-1.5 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-(--theme-modal-text)/5"
                                             title={tool.expanded ? '收起请求 / 响应' : '展开请求 / 响应'}
                                         >
                                             <Icon icon={meta.icon} class="size-3 shrink-0" />
@@ -1183,13 +1138,13 @@
                                         {#if running && tool.progress && tool.live}
                                             <!-- 模型正在流出的正文尾巴：不展开也能看到「它在写什么」 -->
                                             <pre
-                                                class="theme-scrollbar ml-4 max-h-16 overflow-hidden border-l py-0.5 pl-2 font-mono text-[10px] leading-relaxed whitespace-pre-wrap break-all text-(--theme-modal-text)/45"
+                                                class="theme-scrollbar ml-4 max-h-16 overflow-hidden border-l py-0.5 pl-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-(--theme-modal-text)/45"
                                                 style="border-color: var(--theme-divider-border);">{tool.live}</pre>
                                         {/if}
                                         {#if tool.expanded}
                                             {@const detail = describeToolCard(tool)}
                                             <div
-                                                class="ml-4 space-y-1.5 border-l py-1 pl-2 text-[10px]"
+                                                class="ml-4 space-y-1.5 border-l py-1 pl-2 text-xs"
                                                 style="border-color: var(--theme-divider-border);"
                                             >
                                                 <div>
@@ -1197,7 +1152,7 @@
                                                         {detail.requestLabel}
                                                     </div>
                                                     <pre
-                                                        class="theme-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all sf-radius rounded-none p-1.5 font-mono text-[10px] leading-relaxed text-(--theme-modal-text)/70"
+                                                        class="theme-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-xl p-1.5 font-mono text-xs leading-relaxed text-(--theme-modal-text)/70"
                                                         style="background: color-mix(in srgb, var(--theme-modal-bg) 70%, transparent);">{detail.request}</pre>
                                                 </div>
                                                 <!-- run_js 的返回值 / 报错已提升为顶层「运行结果 / 运行报错」行，
@@ -1208,7 +1163,7 @@
                                                             {detail.responseLabel}
                                                         </div>
                                                         <pre
-                                                            class="theme-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all sf-radius rounded-none p-1.5 font-mono text-[10px] leading-relaxed text-(--theme-modal-text)/70"
+                                                            class="theme-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-xl p-1.5 font-mono text-xs leading-relaxed text-(--theme-modal-text)/70"
                                                             style="background: color-mix(in srgb, var(--theme-modal-bg) 70%, transparent);">{detail.response}</pre>
                                                     </div>
                                                 {/if}
@@ -1223,7 +1178,7 @@
                                                         {/if}
                                                         {#if tool.live}
                                                             <pre
-                                                                class="theme-scrollbar mt-0.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-none p-1.5 font-mono text-[10px] leading-relaxed text-(--theme-modal-text)/60"
+                                                                class="theme-scrollbar mt-0.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-xl p-1.5 font-mono text-xs leading-relaxed text-(--theme-modal-text)/60"
                                                                 style="background: color-mix(in srgb, var(--theme-modal-bg) 70%, transparent);">{tool.live}</pre>
                                                         {/if}
                                                     </div>
@@ -1251,7 +1206,7 @@
                         <button
                             type="button"
                             onclick={() => scrollToBottom(true)}
-                            class="flex items-center gap-1 sf-radius rounded-none border px-2 py-1 text-[10px] shadow-lg transition-colors"
+                            class="flex items-center gap-1 rounded-xl border px-2 py-1 text-xs shadow-lg transition-colors"
                             style="background: color-mix(in srgb, var(--theme-modal-bg) 92%, transparent); border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
                         >
                             <Icon icon="mdi:arrow-down" class="size-3" />
@@ -1276,7 +1231,7 @@
             />
             <!-- 会话状态行：对齐 DSH 的「本轮汇总 ｜ N 轮 N 步」，挂在 composer **下方** -->
             {#if statusText || sessionStatus || longTaskActive}
-                <div class="flex shrink-0 items-center gap-1.5 px-3 pb-2.5 text-[10px] tabular-nums">
+                <div class="flex shrink-0 items-center gap-1.5 px-3 pb-2.5 text-xs tabular-nums">
                     <span
                         class="inline-block size-1.5 shrink-0 rounded-full"
                         style="background: var(--theme-accent-bg); opacity: {runtime.running ? 1 : 0.3};"
@@ -1306,14 +1261,14 @@
     {#if confirmCard}
         <!-- 危险操作确认：内容驱动，样式交给 composer 卡片（不自带外框与底色） -->
         <div class="flex items-start gap-2">
-            <Icon icon="mdi:alert-outline" class="mt-px size-4 shrink-0 text-red-500" />
+            <Icon icon="mdi:alert-outline" class="mt-px size-4 shrink-0 text-(--theme-danger-text)" />
             <div class="min-w-0 flex-1 leading-tight">
                 <div class="text-xs font-black tracking-tight">确认执行操作</div>
-                <div class="mt-0.5 text-[10px] text-(--theme-modal-text)/55">这一步可能改动你的数据，请确认</div>
+                <div class="mt-0.5 text-xs text-(--theme-modal-text)/55">这一步可能改动你的数据，请确认</div>
             </div>
         </div>
         <div
-            class="mt-2 sf-radius rounded-none border px-2.5 py-2 text-xs"
+            class="mt-2 rounded-xl border px-2.5 py-2 text-xs"
             style="background: var(--theme-input-bg); border-color: var(--theme-divider-border);"
         >
             <div class="font-black text-(--theme-accent-text)">{confirmCard.toolName}</div>
@@ -1326,7 +1281,7 @@
                     confirmCard?.resolve(false)
                     confirmCard = null
                 }}
-                class="sf-radius rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                class="rounded-xl border px-2.5 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
                 style="border-color: var(--theme-divider-border);"
             >
                 拒绝
@@ -1337,7 +1292,7 @@
                     confirmCard?.resolve(true)
                     confirmCard = null
                 }}
-                class="sf-radius rounded-none bg-red-500 px-2.5 py-1 text-[10px] font-medium text-white transition-all hover:brightness-110"
+                class="rounded-xl bg-(--theme-danger-bg) px-2.5 py-1 text-xs font-medium text-(--theme-accent-text-on-bg) transition-all hover:brightness-110"
             >
                 允许执行
             </button>
@@ -1418,7 +1373,7 @@
         overflow-wrap: anywhere;
         word-break: break-word;
         font-family: 'JetBrains Mono', ui-monospace, monospace;
-        background: color-mix(in srgb, var(--theme-modal-bg) 80%, #000);
+        background: color-mix(in srgb, var(--theme-modal-bg) 80%, var(--theme-mask-ink));
     }
     :global(.ai-md pre code) {
         padding: 0;

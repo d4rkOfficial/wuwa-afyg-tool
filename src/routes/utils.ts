@@ -57,6 +57,7 @@ export const projectDataFingerprint = (project: Project | null): string => {
     return JSON.stringify([
         project.team,
         tlFp,
+        JSON.stringify(project.phases.buff.data ?? null),
         JSON.stringify(project.phases.calculation.data ?? null),
         JSON.stringify(project.phases.config.data ?? null)
     ])

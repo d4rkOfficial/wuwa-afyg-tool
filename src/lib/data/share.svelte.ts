@@ -213,7 +213,7 @@ const scanProjects = async (
     return { projects: collected.slice(0, limit), complete: collected.length >= total }
 }
 
-/** @desc 本地匹配：标题 / 作者 / 标签 / 配队角色名（服务端 q 只认标题与作者，角色名需本地兜底） */
+/** @desc 本地匹配：标题 / 作者 / 标签 / 编队角色名（服务端 q 只认标题与作者，角色名需本地兜底） */
 const matchesQuery = (project: ShareProject, query: string): boolean => {
     const q = query.trim().toLowerCase()
     if (!q) return true

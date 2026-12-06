@@ -125,7 +125,7 @@ describe('v6 → v7：实例级链/阶条件升级为 rules', () => {
             v6Project([legacyBuff({ starred: true, condition: { chains: [{ charIdx: 0, min: 3 }] } })], 'phases')
         )
         assert.deepEqual(project.buffs[0].rules, [{ kind: 'chain', charIdx: 0, min: 3 }])
-        const viewCalc = project.phases.calculation.data as { buffSets: { rules?: unknown }[] }
+        const viewCalc = project.phases.buff.data as { buffSets: { rules?: unknown }[] }
         assert.ok(Array.isArray(viewCalc.buffSets[0].rules), '兼容视图 phases 也要洗一遍')
     })
 

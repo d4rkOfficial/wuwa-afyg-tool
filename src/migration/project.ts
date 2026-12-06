@@ -4,7 +4,16 @@
 
 import type { ConfigState } from '$lib/calc/config.types'
 import type { TimelineData } from '$lib/calc/timeline.types'
-import type { CharSlot, CustomHit, PhaseKey, Project, ProjectV2, ResultAnalysisData } from '$lib/types/project'
+import type {
+    BuffConfigState,
+    CalcTableState,
+    CharSlot,
+    CustomHit,
+    PhaseKey,
+    Project,
+    ProjectV2,
+    ResultAnalysisData
+} from '$lib/types/project'
 import { PROJECT_VERSION } from '$lib/types/project'
 import { migrateCalcState, normalizeCalcState } from './buff'
 import {
@@ -29,6 +38,7 @@ const syncLegacyViews = (p: ProjectV2): Project => {
     const phases = {
         team: { locked: p.encounter.teamLocked, data: null as unknown },
         timeline: { locked: p.encounter.timeline.locked, data: p.encounter.timeline.data },
+        buff: { locked: p.encounter.buff.locked, data: p.encounter.buff.data },
         calculation: { locked: p.encounter.calculation.locked, data: p.encounter.calculation.data },
         config: { locked: p.encounter.config.locked, data: p.encounter.config.data }
     }
@@ -99,9 +109,33 @@ export const migrateProject = (raw: unknown): Project => {
     const phaseLocked = (key: PhaseKey): boolean => rawPhase(key).locked === true || viewPhase(key).locked === true
 
     const team = normalizeTeam(data.team)
-    // 归一化拉表态（清理空全局 buff / [配置] 自动块 / 旧类型名）并落实「链阶条件二选一」拆分
-    const normalizedCalc = migrateCalcState(phaseData('calculation'))
-    const calcState = normalizeCalcState(normalizedCalc)
+    // 归一化旧拉表态（清理空全局 buff / [配置] 自动块 / 旧类型名），再按 v11 拆成增益与拉表
+    const rawCalc = phaseData('calculation')
+    const normalizedCalc = normalizeCalcState(migrateCalcState(rawCalc))
+    const buffRaw = asRecord(phaseData('buff'))
+    const rawTable = asRecord(rawCalc)
+    const buffData: BuffConfigState = {
+        buffSets: Array.isArray(buffRaw.buffSets)
+            ? (buffRaw.buffSets as BuffConfigState['buffSets'])
+            : Array.isArray(data.buffs)
+              ? (data.buffs as BuffConfigState['buffSets'])
+              : normalizedCalc.buffSets,
+        ...(buffRaw.buffTree
+            ? { buffTree: buffRaw.buffTree as BuffConfigState['buffTree'] }
+            : normalizedCalc.buffTree
+              ? { buffTree: normalizedCalc.buffTree }
+              : {})
+    }
+    const tableData: CalcTableState = {
+        damageEntryBuffSetIds: isRecord(rawTable.damageEntryBuffSetIds)
+            ? (rawTable.damageEntryBuffSetIds as Record<string, string[]>)
+            : normalizedCalc.damageEntryBuffSetIds,
+        ...(isRecord(rawTable.damageEntryDisplayNames)
+            ? { damageEntryDisplayNames: rawTable.damageEntryDisplayNames as Record<string, string> }
+            : normalizedCalc.damageEntryDisplayNames
+              ? { damageEntryDisplayNames: normalizedCalc.damageEntryDisplayNames }
+              : {})
+    }
     /**
      * @desc 旧「备注即重击」的普攻块升级为独立重击块，**与版本无关地幂等兜底**。
      *
@@ -122,10 +156,11 @@ export const migrateProject = (raw: unknown): Project => {
             // 视图侧的队伍锁定标记在 `phases.team.locked`（与 migrateV0toV1 同口径），不是 `phases.teamLocked`
             teamLocked: teamLockedOf(encounter) || teamLockedOf(legacyPhases) || viewPhase('team').locked === true,
             timeline: { locked: phaseLocked('timeline'), data: timelineData as TimelineData | null },
-            calculation: { locked: phaseLocked('calculation'), data: calcState },
+            buff: { locked: phaseLocked('buff') || phaseLocked('calculation'), data: buffData },
+            calculation: { locked: phaseLocked('calculation'), data: tableData },
             config: { locked: phaseLocked('config'), data: phaseData('config') as ConfigState | null }
         },
-        buffs: calcState.buffSets,
+        buffs: buffData.buffSets,
         customSkillHits: isRecord(data.customSkillHits) ? (data.customSkillHits as Record<string, CustomHit[]>) : {},
         ...(isRecord(data.analysis) ? { analysis: data.analysis as unknown as ResultAnalysisData } : {}),
         ...(Array.isArray(data.comparison) ? { comparison: data.comparison as ComparisonPoint[] } : {}),

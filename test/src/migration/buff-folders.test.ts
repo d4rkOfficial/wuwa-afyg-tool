@@ -111,9 +111,9 @@ const BUFFS = [
 
 const migrate = (buffs: BuffInstance[] = BUFFS) => {
     const project = migrateProject(projectOf(buffs))
-    const calc = project.encounter.calculation.data
-    assert.ok(calc, '迁移后的工程必须有拉表数据')
-    return calc
+    const buff = project.encounter.buff.data
+    assert.ok(buff, '迁移后的工程必须有增益数据')
+    return buff
 }
 
 const folderNames = (nodes: readonly BuffTreeNode[], depth = 0): string[] => {
@@ -165,7 +165,7 @@ describe('Buff 文件夹命名迁移', () => {
 
     it('幂等：迁移后的工程再跑一遍不变', () => {
         const once = migrate()
-        const twice = migrateProject(projectOf(once.buffSets, once.buffTree ?? tree)).encounter.calculation.data
+        const twice = migrateProject(projectOf(once.buffSets, once.buffTree ?? tree)).encounter.buff.data
         assert.deepEqual(
             twice?.buffSets.map((b) => b.name),
             once.buffSets.map((b) => b.name)
@@ -176,7 +176,7 @@ describe('Buff 文件夹命名迁移', () => {
     it('已是 v6 的工程保留原文件夹命名（迁移与版本绑定）', () => {
         const raw = projectOf(BUFFS)
         raw.version = 6
-        const calc = migrateProject(raw).encounter.calculation.data
+        const calc = migrateProject(raw).encounter.buff.data
         assert.ok(calc)
         assert.ok(calc.buffSets.some((buff) => buff.name === '甲本体\\本体效果'))
         assert.ok(!calc.buffSets.some((buff) => buff.name.startsWith('甲-本体')))

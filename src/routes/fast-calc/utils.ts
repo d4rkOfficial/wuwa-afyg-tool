@@ -149,8 +149,24 @@ export interface TimelineLike {
 export const timelineOf = (project: EditableProject): TimelineLike | null =>
     (project.phases?.timeline?.data ?? project.encounter?.timeline?.data ?? null) as TimelineLike | null
 
-export const calculationOf = (project: EditableProject): unknown =>
-    project.phases?.calculation?.data ?? project.encounter?.calculation?.data ?? null
+export const calculationOf = (project: EditableProject): unknown => {
+    type BuffData = { buffSets?: unknown[]; buffTree?: unknown }
+    type TableData = {
+        damageEntryBuffSetIds?: Record<string, string[]>
+        damageEntryDisplayNames?: Record<string, string>
+    }
+    const phaseData = <T>(value: unknown): T | undefined => (value as { data?: T } | undefined)?.data
+    const buff = phaseData<BuffData>(project.phases?.buff) ?? phaseData<BuffData>(project.encounter?.buff)
+    const table =
+        phaseData<TableData>(project.phases?.calculation) ?? phaseData<TableData>(project.encounter?.calculation)
+    if (!buff && !table) return null
+    return {
+        buffSets: buff?.buffSets ?? [],
+        ...(buff?.buffTree ? { buffTree: buff.buffTree } : {}),
+        damageEntryBuffSetIds: table?.damageEntryBuffSetIds ?? {},
+        ...(table?.damageEntryDisplayNames ? { damageEntryDisplayNames: table.damageEntryDisplayNames } : {})
+    }
+}
 
 /** @desc 时段切分点：优先用工程已存的 timing；没有时按参考线名解析（与工具箱数据分析同口径） */
 export const timingsOf = (project: EditableProject): FastCalcTiming[] => {

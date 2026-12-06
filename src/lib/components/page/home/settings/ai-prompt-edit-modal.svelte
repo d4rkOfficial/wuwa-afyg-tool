@@ -25,8 +25,6 @@
     let draft = $state('')
     let textareaEl = $state<HTMLTextAreaElement | null>(null)
 
-    const hintText = 'AI 助手的角色与行为规则（system prompt）；清空则使用默认人设'
-
     $effect(() => {
         if (open) {
             loadGenPrefs().then(() => {
@@ -62,10 +60,7 @@
     {/snippet}
 
     {#snippet footer()}
-        <div
-            class="flex items-center justify-between gap-2 border-t pt-3"
-            style="border-color: var(--theme-divider-border);"
-        >
+        <div class="glass flex items-center justify-between gap-2 rounded-(--radius-lg) px-3 py-2">
             <Button
                 variant="icon-text"
                 size="none"
@@ -74,7 +69,7 @@
                 class={ACTION_BTN}
                 title="恢复为默认内容（保存后生效）"
             >
-                <Icon icon="mdi:restore" class="size-3.5" />
+                <Icon icon="mdi:restore" class="size-4" />
                 恢复默认
             </Button>
             <div class="flex items-center gap-2">
@@ -88,7 +83,7 @@
                     textColor="var(--theme-accent-text-on-bg)"
                     class={ACTION_BTN_ACCENT}
                 >
-                    <Icon icon="mdi:content-save-outline" class="size-3.5" />
+                    <Icon icon="mdi:content-save-outline" class="size-4" />
                     保存
                 </Button>
             </div>
@@ -96,17 +91,15 @@
     {/snippet}
 
     <div class="flex gap-3">
-        <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <div class="bento flex min-w-0 flex-1 flex-col gap-2 p-3" style="--i: 0">
             <textarea
                 bind:this={textareaEl}
                 value={draft}
                 oninput={(e) => (draft = (e.currentTarget as HTMLTextAreaElement).value)}
                 rows="22"
-                placeholder={hintText}
-                class="theme-scrollbar w-full flex-1 resize-y rounded-none border px-2.5 py-1.5 text-xs leading-relaxed outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-            ></textarea>
-            <p class="text-[10px] leading-4 text-(--theme-modal-text)/40">{hintText}</p>
+                aria-label="人设提示词"
+                class="theme-scrollbar w-full flex-1 resize-y rounded-(--radius-sm) bg-transparent px-1 py-1 text-sm leading-relaxed outline-none"
+                style="color: var(--theme-modal-text);"></textarea>
         </div>
 
         <!-- 可调用工具列表（与技能编辑弹窗共用 ToolPicker） -->

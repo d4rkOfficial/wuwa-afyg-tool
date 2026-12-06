@@ -86,7 +86,7 @@ describe('v7 → v8：伤害名等于并入正则', () => {
     it('导出文件形态（数据只在兼容视图 phases 里）同样转换', () => {
         const project = migrateProject(v7Project([{ kind: 'damageNameEquals', value: '测试伤害' }], 'phases'))
         assert.deepEqual(buffRulesOf(project), [{ kind: 'damageNameRegex', pattern: '^测试伤害$' }])
-        const viewCalc = project.phases.calculation.data as { buffSets: { rules?: unknown }[] }
+        const viewCalc = project.phases.buff.data as { buffSets: { rules?: unknown }[] }
         assert.deepEqual(viewCalc.buffSets[0].rules, [{ kind: 'damageNameRegex', pattern: '^测试伤害$' }])
     })
 
@@ -94,6 +94,6 @@ describe('v7 → v8：伤害名等于并入正则', () => {
         const once = migrateProject(v7Project([{ kind: 'damageNameEquals', value: 'X' }]))
         const twice = migrateProject(JSON.parse(JSON.stringify(once)))
         assert.deepEqual(twice.buffs, once.buffs)
-        assert.deepEqual(twice.phases.calculation.data, once.phases.calculation.data)
+        assert.deepEqual(twice.phases.buff.data, once.phases.buff.data)
     })
 })

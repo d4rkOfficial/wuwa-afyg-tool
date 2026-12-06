@@ -93,7 +93,7 @@ export const applyRefOwnerChoice = (choice: 'owner' | 'active', entityType: stri
 /**
  * @desc 引用归属 → 工程侧 `ZoneRef.characterIdx`。
  * - 出伤者 = `-1`（引擎按本条目所属角色解算，见 `compute.ts`）；
- * - 本角色 = 实体在当前配队里的归属槽位（`-1` 表示实体不在配队，引用恒为 0，与既有行为一致）。
+ * - 本角色 = 实体在当前编队里的归属槽位（`-1` 表示实体不在编队，引用恒为 0，与既有行为一致）。
  */
 export const libraryRefCharacterIdx = (refOwner: LibraryRefOwner | undefined, ownerSlot: number): number =>
     refOwner === 'active' ? -1 : ownerSlot

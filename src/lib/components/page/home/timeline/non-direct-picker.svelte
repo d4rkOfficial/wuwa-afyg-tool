@@ -142,7 +142,7 @@
                                     {@const selected = chosen.includes(name)}
                                     <button
                                         type="button"
-                                        class="flex items-center gap-1.5 rounded-none px-1.5 py-0.5 text-[11px] transition-colors {selected
+                                        class="flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs transition-colors {selected
                                             ? 'font-black text-(--theme-modal-text)'
                                             : 'text-(--theme-modal-text)/55 hover:bg-(--theme-modal-text)/10 hover:text-(--theme-modal-text)'}"
                                         style={selected
@@ -166,8 +166,8 @@
                                 {#each stale as name (name)}
                                     <button
                                         type="button"
-                                        class="flex items-center gap-1.5 rounded-none px-1.5 py-0.5 text-[11px] text-(--theme-modal-text)/30 transition-colors hover:bg-(--theme-modal-text)/10"
-                                        title="{name}：不在当前配队（或未配武器 / 已无该技能），点击移除"
+                                        class="flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs text-(--theme-modal-text)/30 transition-colors hover:bg-(--theme-modal-text)/10"
+                                        title="{name}：不在当前编队（或未配武器 / 已无该技能），点击移除"
                                         onclick={() => toggleTrigger(cfg.name, cfg.category, name)}
                                     >
                                         <Avatar src={charIcons[name]} alt={name} size="xs" class="opacity-30" />
@@ -175,7 +175,7 @@
                                     </button>
                                 {/each}
                                 {#if !isTuneBreak && candidates.length === 0 && stale.length > 0}
-                                    <span class="text-[10px] text-(--theme-modal-text)/35">当前队伍无人可响应</span>
+                                    <span class="text-xs text-(--theme-modal-text)/35">当前队伍无人可响应</span>
                                 {/if}
                             </div>
                         </div>
@@ -220,7 +220,7 @@
                         />
                         {#if active}
                             <span class="flex shrink-0 items-center gap-1">
-                                <span class="text-[10px] text-(--theme-modal-text)/40">段数</span>
+                                <span class="text-xs text-(--theme-modal-text)/40">段数</span>
                                 <Button
                                     variant="icon"
                                     size="none"
@@ -293,7 +293,7 @@
                 bare
                 onclick={applyNonDirectEntries}
                 backgroundImage="var(--theme-accent-bg)"
-                textColor="var(--theme-accent-text-on-bg, #ffffff)">确认</Button
+                textColor="var(--theme-accent-text-on-bg)">确认</Button
             >
         </div>
     {/snippet}

@@ -23,12 +23,12 @@ export type WorkshopFrameRequest =
     | { type: typeof WORKSHOP_FRAME_REQUEST_PROJECTS }
     | { type: typeof WORKSHOP_FRAME_REQUEST_PROJECT; id: string }
 
-/** @desc 列表项：让工坊不用下载整份工程就能显示工程名与配队 */
+/** @desc 列表项：让工坊不用下载整份工程就能显示工程名与编队 */
 export interface WorkshopFrameProjectSummary {
     id: string
     name: string
     createdAt: number
-    /** @desc 配队角色名，按 1/2/3 号位顺序（空位已剔除） */
+    /** @desc 编队角色名，按 1/2/3 号位顺序（空位已剔除） */
     team: string[]
 }
 
@@ -67,7 +67,7 @@ export const parseWorkshopFrameRequest = (data: unknown): WorkshopFrameRequest |
     return { type, id }
 }
 
-/** @desc 工程列表项（配队只留已配置的角色名） */
+/** @desc 工程列表项（编队只留已配置的角色名） */
 export const summarizeWorkshopProject = (project: {
     id: string
     name: string

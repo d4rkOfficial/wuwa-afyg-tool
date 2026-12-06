@@ -1,5 +1,5 @@
 // 词条集面板的开关状态（全局单例挂载：首页卡片、词条页工具栏、AI/WS 面板工具共用一套入口）
-// 两种入口对应两套 UI：project = 从工程打开（配队三角色分栏、可套用）；home = 从主页打开（全角色管理，无套用）
+// 两种入口对应两套 UI：project = 从工程打开（编队三角色分栏、可套用）；home = 从主页打开（全角色管理，无套用）
 
 export type SubstatLibraryMode = 'project' | 'home'
 
@@ -16,7 +16,7 @@ export function getSubstatLibraryCharacter(): string | null {
     return _character
 }
 
-/** @desc 面板形态：project 配队分栏版 / home 全角色管理版 */
+/** @desc 面板形态：project 编队分栏版 / home 全角色管理版 */
 export function getSubstatLibraryMode(): SubstatLibraryMode {
     return _mode
 }

@@ -27,7 +27,7 @@
     } from '$lib/project/timeline.store.svelte'
     import { parseRatioHits, summarizeSelectedHits } from '$lib/timeline/skill-segments'
     import { customHitRatio } from '$lib/timeline/custom-hit'
-    import { ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
+    import { DAMAGE_TYPES, DAMAGE_TYPE_SHORT, ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
     import type { CustomHit } from '$lib/calc/timeline.types'
     import { addToast } from '$lib/data/toast.svelte'
     import QuickLookup from '$lib/components/page/home/quick-lookup/quick-lookup.svelte'
@@ -44,6 +44,7 @@
     let customPct = $state('')
     let customPctUnit = $state('攻击%')
     let customElement = $state('物理')
+    let customDamageTypes = $state<string[]>(['其它类型伤害'])
     let showUnitMenu = $state(false)
     let hasFlat = $state(false)
     let hasPct = $state(false)
@@ -148,6 +149,7 @@
         customPct = ''
         customPctUnit = '攻击%'
         customElement = '物理'
+        customDamageTypes = ['其它类型伤害']
         hasFlat = false
         hasPct = false
         customHitsCount = 1
@@ -169,6 +171,7 @@
         customPct = hit.pctValue > 0 ? String(hit.pctValue) : ''
         customPctUnit = hit.pctUnit
         customElement = hit.element
+        customDamageTypes = hit.damageTypes?.length ? [...hit.damageTypes] : ['其它类型伤害']
         customHitsCount = hit.hits ?? 1
         pickedKey = ''
         segmentSelected = new Set()
@@ -186,6 +189,10 @@
             addToast('请填写固定值或百分比值', 'info')
             return
         }
+        if (customDamageTypes.length === 0) {
+            addToast('请至少选择一种伤害类型', 'info')
+            return
+        }
         const flat = hasFlat ? parseFloat(customFlat) : 0
         const pct = hasPct ? parseFloat(customPct) : 0
         const data = {
@@ -194,6 +201,7 @@
             pctValue: isNaN(pct) || pct <= 0 ? 0 : pct,
             pctUnit: customPctUnit,
             element: customElement,
+            damageTypes: [...customDamageTypes],
             hits: Math.max(1, Math.floor(customHitsCount) || 1)
         }
         if (editingHitId) {
@@ -267,7 +275,7 @@
                         />
                     {:else}
                         <span
-                            class="flex size-full items-center justify-center text-[10px] font-medium text-(--theme-modal-text)/60 bg-(--theme-modal-bg)/80"
+                            class="flex size-full items-center justify-center text-xs font-medium text-(--theme-modal-text)/60 bg-(--theme-modal-bg)/80"
                             >{name[0]}</span
                         >
                     {/if}
@@ -288,7 +296,7 @@
         <div class="space-y-1">
             {#each getSkillPickerGroups() as group, gi (gi)}
                 <div
-                    class="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[10px] font-black tracking-tight text-(--theme-modal-text)/50"
+                    class="flex items-center gap-1.5 px-2 pt-2 pb-1 text-xs font-black tracking-tight text-(--theme-modal-text)/50"
                 >
                     <Icon
                         icon="mdi:format-list-bulleted"
@@ -306,7 +314,7 @@
                     {#if group.type === '自定义'}
                         <button
                             onclick={() => openAddCustom()}
-                            class="ml-auto flex items-center gap-0.5 text-[10px] text-(--theme-accent-text) transition-colors hover:brightness-110"
+                            class="ml-auto flex items-center gap-0.5 text-xs text-(--theme-accent-text) transition-colors hover:brightness-110"
                         >
                             <Icon icon="mdi:plus" class="size-3" /> 添加
                         </button>
@@ -335,7 +343,7 @@
                     <div
                         tabindex={group.type === '谐度破坏' || isResponseHit ? -1 : 0}
                         class={[
-                            'flex items-center gap-2 rounded-none border px-2 py-1 text-xs transition-colors',
+                            'flex items-center gap-2 rounded-sm border px-2 py-1 text-xs transition-colors',
                             group.type === '谐度破坏' || isResponseHit
                                 ? 'border-(--theme-divider-border) opacity-40 cursor-not-allowed select-none text-(--theme-modal-text)/60'
                                 : getSkillPickerSelected().has(key)
@@ -369,7 +377,7 @@
                                 : 'var(--theme-divider-border)'};"
                         >
                             {#if order > 0 && group.type !== '谐度破坏' && !isResponseHit}<span
-                                    class="text-[10px] font-bold">{order}</span
+                                    class="text-xs font-bold">{order}</span
                                 >{/if}
                         </div>
                         <span class="flex-1 truncate" title={displayName}>
@@ -383,7 +391,7 @@
                         <span class="text-(--theme-modal-text)/50"
                             >{hit.ratio}{#if hit.element}<span
                                     class="ml-1"
-                                    style="color: var(--theme-element-{hit.element}, #888)">{hit.element}</span
+                                    style="color: var(--theme-element-{hit.element})">{hit.element}</span
                                 >{/if}</span
                         >
                         {#if getSkillPickerSelected().has(key) && group.type !== '谐度破坏' && !isResponseHit}
@@ -400,7 +408,7 @@
                                             [key]: Math.max(0, isNaN(v) ? 1 : v)
                                         })
                                     }}
-                                    class="w-10 h-6 bg-(--theme-modal-bg)/60 text-xs text-(--theme-modal-text) text-center rounded-none outline-none border tabular-nums"
+                                    class="w-10 h-6 bg-(--theme-modal-bg)/60 text-xs text-(--theme-modal-text) text-center rounded-sm outline-none border tabular-nums"
                                     style="border-color: var(--theme-divider-border);"
                                 />
                             </span>
@@ -411,7 +419,7 @@
                                     e.stopPropagation()
                                     if (customHit) openEditCustom(customHit)
                                 }}
-                                class="shrink-0 rounded-none p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                                class="shrink-0 rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
                                 title="编辑这条自定义直伤"><Icon icon="mdi:pencil" class="size-3.5" /></button
                             >
                             <button
@@ -420,7 +428,7 @@
                                     const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
                                     if (id) addToast('已复制该自定义直伤', 'success')
                                 }}
-                                class="shrink-0 rounded-none p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                                class="shrink-0 rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
                                 title="复制这条倍率（同名不同 Buff 的倍率可直接复用）"
                                 ><Icon icon="mdi:content-copy" class="size-3.5" /></button
                             >
@@ -429,7 +437,7 @@
                                     e.stopPropagation()
                                     removeCustomHit(getSkillPickerCharacter(), hit.name)
                                 }}
-                                class="shrink-0 rounded-none p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-red-500"
+                                class="shrink-0 rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
                                 ><Icon icon="mdi:close" class="size-3.5" /></button
                             >
                         {/if}
@@ -442,7 +450,7 @@
         <div class="mt-4 flex items-center justify-between gap-2">
             <div class="flex items-center gap-1">
                 <button
-                    class="flex items-center gap-1 rounded-none px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
+                    class="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
                     onclick={() => openAddCustom()}
                 >
                     <Icon icon="mdi:plus-circle-outline" class="size-3.5" />
@@ -450,7 +458,7 @@
                 </button>
                 <button
                     onclick={() => (showLookup = true)}
-                    class="flex items-center gap-1 rounded-none px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
+                    class="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
                 >
                     <Icon icon="mdi:magnify" class="size-3.5" />
                     速查
@@ -473,7 +481,7 @@
                     compact
                     bare
                     backgroundImage="var(--theme-accent-bg)"
-                    textColor="var(--theme-accent-text-on-bg, #ffffff)"
+                    textColor="var(--theme-accent-text-on-bg)"
                     class="transition-colors"
                     onclick={applySkillHits}>确认</Button
                 >
@@ -501,9 +509,7 @@
         >
             <!-- 上区域：现有倍率（角色技能 + 该角色已有自定义直伤），单选 -->
             <div class="flex shrink-0 items-center justify-between">
-                <span
-                    class="flex items-center gap-1.5 text-[10px] font-black tracking-tight text-(--theme-modal-text)/50"
-                >
+                <span class="flex items-center gap-1.5 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
                     <Icon
                         icon="mdi:format-list-bulleted"
                         class="size-4 shrink-0"
@@ -511,14 +517,14 @@
                     />
                     从现有倍率选取
                 </span>
-                <span class="text-[10px] text-(--theme-modal-text)/35">{ratioOptions.length} 条</span>
+                <span class="text-xs text-(--theme-modal-text)/35">{ratioOptions.length} 条</span>
             </div>
             <div class="theme-scrollbar -mr-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
                 {#each ratioOptions as option (option.key)}
                     <button
                         onclick={() => pickRatio(option.key)}
                         class={[
-                            'flex w-full items-center gap-2 rounded-none border px-2 py-1.5 text-left text-[11px] transition-colors',
+                            'flex w-full items-center gap-2 rounded-sm border px-2 py-1.5 text-left text-xs transition-colors',
                             pickedKey === option.key
                                 ? 'border-(--theme-accent-bg) text-(--theme-modal-text)'
                                 : 'border-(--theme-divider-border) text-(--theme-modal-text)/70 hover:bg-(--theme-modal-text)/5'
@@ -530,12 +536,12 @@
                     >
                         <span
                             class="size-2 shrink-0 rounded-full"
-                            style="background: var(--theme-element-{option.element}, #71717a);"
+                            style="background: var(--theme-element-{option.element});"
                         ></span>
                         <span class="min-w-0 flex-1 truncate">{option.name}</span>
                         {#if option.custom}
                             <span
-                                class="shrink-0 rounded-none px-1 text-[10px] text-(--theme-modal-text)/45"
+                                class="shrink-0 rounded-sm px-1 text-xs text-(--theme-modal-text)/45"
                                 style="background: var(--theme-input-bg);">自定义</span
                             >
                         {/if}
@@ -544,7 +550,7 @@
                 {/each}
                 {#if ratioOptions.length === 0}
                     <div
-                        class="rounded-none border border-dashed px-2 py-3 text-center text-[11px] text-(--theme-modal-text)/40"
+                        class="rounded-sm border border-dashed px-2 py-3 text-center text-xs text-(--theme-modal-text)/40"
                         style="border-color: var(--theme-divider-border);"
                     >
                         暂无可选取的倍率数据：请先在排轴页绑定该角色的技能倍率
@@ -557,9 +563,7 @@
                 class="flex shrink-0 items-center justify-between border-t pt-3"
                 style="border-color: var(--theme-divider-border);"
             >
-                <span
-                    class="flex items-center gap-1.5 text-[10px] font-black tracking-tight text-(--theme-modal-text)/50"
-                >
+                <span class="flex items-center gap-1.5 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
                     <Icon
                         icon="mdi:format-list-numbered"
                         class="size-4 shrink-0"
@@ -567,7 +571,7 @@
                     />
                     伤害段
                 </span>
-                <span class="text-[10px] text-(--theme-modal-text)/35">
+                <span class="text-xs text-(--theme-modal-text)/35">
                     {#if pickedOption}{pickedOption.name} · 共 {segmentHits.length} 段{:else}请先选倍率{/if}
                 </span>
             </div>
@@ -578,7 +582,7 @@
                             <button
                                 onclick={() => toggleSegment(i)}
                                 class={[
-                                    'rounded-none border px-1.5 py-0.5 text-[11px] tabular-nums transition-colors',
+                                    'rounded-sm border px-1.5 py-0.5 text-xs tabular-nums transition-colors',
                                     segmentSelected.has(i)
                                         ? 'border-(--theme-accent-bg) text-(--theme-accent-text)'
                                         : 'border-(--theme-divider-border) text-(--theme-modal-text)/50 hover:text-(--theme-modal-text)'
@@ -591,9 +595,9 @@
                         {/each}
                     </div>
                 {:else if pickedOption}
-                    <div class="py-2 text-[11px] text-(--theme-modal-text)/40">该倍率没有可拆分的分段</div>
+                    <div class="py-2 text-xs text-(--theme-modal-text)/40">该倍率没有可拆分的分段</div>
                 {:else}
-                    <div class="py-2 text-[11px] text-(--theme-modal-text)/40">
+                    <div class="py-2 text-xs text-(--theme-modal-text)/40">
                         在上方选一条倍率后，这里会列出它的每一段
                     </div>
                 {/if}
@@ -602,7 +606,7 @@
             <!-- 取用：常态显示，未选中不可点 -->
             <div class="shrink-0 space-y-1.5 border-t pt-3" style="border-color: var(--theme-divider-border);">
                 {#if segmentSummary}
-                    <div class="text-[11px] text-(--theme-modal-text)/70">
+                    <div class="text-xs text-(--theme-modal-text)/70">
                         合计 {segmentSummary.total}{segmentSummary.kind === '%' ? '%' : ''} → 写入
                         <b>{segmentSummary.ratio}{segmentSummary.kind === '%' ? '%' : ''}</b>
                         × <b>{segmentSummary.hits}</b> 段
@@ -613,12 +617,12 @@
                         {/if}
                     </div>
                 {:else}
-                    <div class="text-[11px] text-(--theme-modal-text)/35">未选中任何段</div>
+                    <div class="text-xs text-(--theme-modal-text)/35">未选中任何段</div>
                 {/if}
                 <button
                     onclick={applySegments}
                     disabled={selectedSegmentHits.length === 0}
-                    class="w-full rounded-none border px-2.5 py-1.5 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    class="w-full rounded-sm border px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);"
                 >
                     取用所选段{#if selectedSegmentHits.length > 0}（{selectedSegmentHits.length}）{/if}
@@ -629,36 +633,36 @@
         <!-- 右半：编辑区 -->
         <div class="min-w-0 flex-1 space-y-4">
             <div>
-                <label for="custom-name" class="text-[10px] text-(--theme-modal-text)/50 block mb-1.5">名称</label>
+                <label for="custom-name" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">名称</label>
                 <input
                     id="custom-name"
                     type="text"
                     bind:value={customName}
                     placeholder="输入名称"
-                    class="w-full rounded-none border px-3 py-2 text-xs outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/30"
+                    class="w-full rounded-sm border px-3 py-2 text-xs outline-none text-(--theme-modal-text) placeholder:text-(--theme-modal-text)/30"
                     style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                 />
             </div>
 
             <div>
-                <label for="custom-hits" class="text-[10px] text-(--theme-modal-text)/50 block mb-1.5">段数</label>
+                <label for="custom-hits" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">段数</label>
                 <input
                     id="custom-hits"
                     type="number"
                     min="1"
                     bind:value={customHitsCount}
-                    class="w-full rounded-none border px-3 py-2 text-xs tabular-nums outline-none text-(--theme-modal-text)"
+                    class="w-full rounded-sm border px-3 py-2 text-xs tabular-nums outline-none text-(--theme-modal-text)"
                     style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                 />
             </div>
 
             <div ondblclick={() => (hasFlat = true)}>
-                <label for="custom-flat" class="text-[10px] text-(--theme-modal-text)/50 block mb-1.5">固定值</label>
-                <div class="flex items-center rounded-none border" style="border-color: var(--theme-divider-border);">
+                <label for="custom-flat" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">固定值</label>
+                <div class="flex items-center rounded-sm border" style="border-color: var(--theme-divider-border);">
                     <button
                         onclick={() => (hasFlat = !hasFlat)}
                         class={[
-                            'rounded-none px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
+                            'rounded-sm px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
                             hasFlat
                                 ? 'text-(--theme-accent-text) bg-(--theme-accent-bg)/12'
                                 : 'text-(--theme-modal-text)/25 bg-transparent hover:text-(--theme-modal-text)/50'
@@ -687,12 +691,12 @@
             </div>
 
             <div ondblclick={() => (hasPct = true)}>
-                <label for="custom-pct" class="text-[10px] text-(--theme-modal-text)/50 block mb-1.5">百分比值</label>
-                <div class="flex items-center rounded-none border" style="border-color: var(--theme-divider-border);">
+                <label for="custom-pct" class="text-xs text-(--theme-modal-text)/50 block mb-1.5">百分比值</label>
+                <div class="flex items-center rounded-sm border" style="border-color: var(--theme-divider-border);">
                     <button
                         onclick={() => (hasPct = !hasPct)}
                         class={[
-                            'rounded-none px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
+                            'rounded-sm px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
                             hasPct
                                 ? 'text-(--theme-accent-text) bg-(--theme-accent-bg)/12'
                                 : 'text-(--theme-modal-text)/25 bg-transparent hover:text-(--theme-modal-text)/50'
@@ -719,14 +723,14 @@
                     <div class="relative shrink-0 w-24">
                         <button
                             onclick={() => (showUnitMenu = !showUnitMenu)}
-                            class="flex w-full items-center justify-between rounded-none px-3 py-1.5 text-xs text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
+                            class="flex w-full items-center justify-between rounded-sm px-3 py-1.5 text-xs text-(--theme-modal-text) transition-colors hover:bg-(--theme-modal-text)/5"
                         >
                             <span class="text-left">{customPctUnit}</span>
                             <Icon icon="mdi:chevron-down" class="size-3 text-(--theme-modal-text)/40 shrink-0" />
                         </button>
                         {#if showUnitMenu}
                             <div
-                                class="theme-scrollbar animate-pop-in absolute right-0 top-full z-10 mt-1 w-full max-h-48 overflow-y-auto rounded-none border bg-(--theme-modal-bg) py-1 backdrop-blur-lg"
+                                class="theme-scrollbar animate-pop-in absolute right-0 top-full z-10 mt-1 w-full max-h-48 overflow-y-auto rounded-sm border bg-(--theme-modal-bg) py-1 backdrop-blur-lg"
                                 style="border-color: var(--theme-divider-border);"
                                 onclick={(e) => e.stopPropagation()}
                                 out:fade={slideParams(MOTION_MS.fast)}
@@ -757,22 +761,48 @@
             </div>
 
             <div role="group" aria-label="属性">
-                <span class="text-[10px] text-(--theme-modal-text)/50 block mb-1.5">属性</span>
+                <span class="text-xs text-(--theme-modal-text)/50 block mb-1.5">属性</span>
                 <div class="flex flex-wrap gap-1.5">
                     {#each ELEMENTS as el (el)}
                         <button
                             onclick={() => (customElement = el)}
                             class={[
-                                'px-3 py-1.5 rounded-none text-xs font-medium transition-all border',
+                                'px-3 py-1.5 rounded-sm text-xs font-medium transition-all border',
                                 el === customElement
                                     ? 'text-(--theme-modal-text)'
                                     : 'text-(--theme-modal-text)/50 hover:text-(--theme-modal-text) bg-transparent hover:bg-(--theme-modal-text)/5 border-transparent'
                             ].join(' ')}
                             style={el === customElement
-                                ? `color: var(--theme-element-${el}, #71717a); background: color-mix(in srgb, var(--theme-element-${el}, #71717a) 15%, transparent); border-color: var(--theme-element-${el}, #71717a)`
+                                ? `color: var(--theme-element-${el}); background: color-mix(in srgb, var(--theme-element-${el}) 15%, transparent); border-color: var(--theme-element-${el})`
                                 : undefined}
                         >
                             {el}
+                        </button>
+                    {/each}
+                </div>
+            </div>
+
+            <div role="group" aria-label="伤害类型">
+                <span class="text-xs text-(--theme-modal-text)/50 block mb-1.5">伤害类型（至少 1 个）</span>
+                <div class="flex flex-wrap gap-1.5">
+                    {#each DAMAGE_TYPES as type (type)}
+                        {@const on = customDamageTypes.includes(type)}
+                        <button
+                            onclick={() =>
+                                (customDamageTypes = on
+                                    ? customDamageTypes.filter((t) => t !== type)
+                                    : [...customDamageTypes, type])}
+                            class={[
+                                'px-3 py-1.5 rounded-sm text-xs font-medium transition-all border',
+                                on
+                                    ? 'text-(--theme-accent-text)'
+                                    : 'text-(--theme-modal-text)/50 hover:text-(--theme-modal-text) bg-transparent hover:bg-(--theme-modal-text)/5 border-transparent'
+                            ].join(' ')}
+                            style={on
+                                ? 'background: color-mix(in srgb, var(--theme-accent-bg) 18%, transparent); border-color: color-mix(in srgb, var(--theme-accent-bg) 45%, transparent);'
+                                : undefined}
+                        >
+                            {DAMAGE_TYPE_SHORT[type] ?? type}
                         </button>
                     {/each}
                 </div>
@@ -784,14 +814,13 @@
             <div class="flex items-center gap-2">
                 <button
                     onclick={closeCustomModal}
-                    class="rounded-none px-3 py-1.5 text-xs text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10"
+                    class="rounded-sm px-3 py-1.5 text-xs text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10"
                     >取消</button
                 >
                 <button
                     onclick={() => confirmCustom(getSkillPickerCharacter())}
-                    class="rounded-none px-4 py-1.5 text-xs transition-all hover:brightness-125"
-                    style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #ffffff);"
-                    >确认</button
+                    class="rounded-sm px-4 py-1.5 text-xs transition-all hover:brightness-125"
+                    style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);">确认</button
                 >
             </div>
         </div>

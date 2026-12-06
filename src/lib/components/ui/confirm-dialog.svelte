@@ -74,9 +74,9 @@
                     bare
                     onclick={onconfirm}
                     backgroundImage={danger ? '' : 'var(--theme-accent-bg)'}
-                    textColor={danger ? '' : 'var(--theme-accent-text-on-bg, #ffffff)'}
+                    textColor={danger ? '' : 'var(--theme-accent-text-on-bg)'}
                     class={danger
-                        ? 'bg-red-500 text-white transition-all hover:brightness-110'
+                        ? 'bg-(--theme-danger-bg) text-(--theme-danger-text) transition-all hover:brightness-110'
                         : 'transition-all hover:brightness-125'}>{confirmLabel}</Button
                 >
             {/if}

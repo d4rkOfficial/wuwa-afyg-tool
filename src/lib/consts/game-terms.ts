@@ -19,12 +19,12 @@ export const ELEMENT_MAP: Record<number, string> = {
 } as const
 
 export const ELEMENT_COLORS: Record<string, string> = {
-    冷凝: '#0284c7',
-    热熔: '#ea580c',
-    导电: '#7c3aed',
-    气动: '#059669',
-    衍射: '#ca8a04',
-    湮灭: '#db2777'
+    冷凝: 'var(--theme-element-冷凝)',
+    热熔: 'var(--theme-element-热熔)',
+    导电: 'var(--theme-element-导电)',
+    气动: 'var(--theme-element-气动)',
+    衍射: 'var(--theme-element-衍射)',
+    湮灭: 'var(--theme-element-湮灭)'
 } as const
 
 export const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭'] as const
@@ -114,14 +114,15 @@ export type EnemyType = (typeof ENEMY_TYPES)[number]
 export const CHAR_LEVEL = 90
 
 // ── Phase ──
-export const PHASE_KEYS = ['team', 'timeline', 'calculation', 'config'] as const
+export const PHASE_KEYS = ['team', 'timeline', 'buff', 'calculation', 'config'] as const
 export type PhaseKey = (typeof PHASE_KEYS)[number]
 
 export const PHASE_LABELS: Record<PhaseKey, string> = {
-    team: '队伍配置',
+    team: '编队',
     timeline: '排轴',
+    buff: '增益',
     calculation: '拉表',
-    config: '词条/环境配置'
+    config: '配置'
 }
 
 // ── Echo Cost ──

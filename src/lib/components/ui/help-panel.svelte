@@ -28,7 +28,7 @@
     {/snippet}
     {#each state.items as item (item.name)}
         <div
-            class="mb-3 rounded-none border p-3 last:mb-0"
+            class="mb-3 rounded-sm border p-3 last:mb-0"
             style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
         >
             <div class="text-sm font-black tracking-tight text-(--theme-modal-text)">{item.name}</div>

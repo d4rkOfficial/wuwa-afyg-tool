@@ -9,7 +9,7 @@
      *   `<form>`**（`rg '<form'` 为 0 处），故默认值不影响任何表单行为。
      * - `$restProps`：除 `disabled` / `onclick` / `class` / `style` 外，`aria-label` / `title` /
      *   `data-press` / 其它 `data-*` 一律原样透传（全项目 51 处 `data-press="none"` 依赖这一点）。
-     * - `compact`：承接实测最高频的弹窗 footer 族 `h-7 rounded-none px-3 text-xs`（**10 处**）。
+     * - `compact`：承接实测最高频的弹窗 footer 族 `h-7 rounded-sm px-3 text-xs`（**10 处**）。
      *
      * **尺寸是「同位置二选一」而不是覆盖（重要：不要让调用方 class 去压）**：
      * `class` 走 `mergeClass`（只拼空格、**不去重**），同权重工具类谁生效只看产物 CSS 的顺序。
@@ -121,7 +121,7 @@
          *
          * 为什么必须有它（实测踩到）：Tailwind 同权重工具类按**字面量升序**发射
          * （`.py-1` 在 `.py-1.5` **之前**、`.px-2.5` 在 `.px-3` **之前**、`.gap-1` 在 `.gap-1.5` 之前），
-         * 所以调用方传**更小**的刻度会被基类**压过** —— 只有 `px-4` / `py-2` / `text-xs` / `text-[10px]`
+         * 所以调用方传**更小**的刻度会被基类**压过** —— 只有 `px-4` / `py-2` / `text-xs` / `text-xs`
          * 这类「字面量更大」的才能覆盖。于是「基类 px-3 py-1.5 + 调用方 px-2.5 py-1」是**静默失效**的。
          * `size="none"` 从根上避免这场博弈：基类不发，调用方说多少就是多少。
          */
@@ -160,7 +160,7 @@
             // （实测症状：AI 助手悬浮窗头部两个按钮昼夜反色）。AST 实测全项目 70 个 `ui/Button` 调用点
             // 全是 `bare`，其中只剩 7 处完全不给 `backgroundImage` —— 正是这条兜底色的受害者
             // （AI 助手头部 2 个 + 各弹窗里的暗淡图标钮 5 个）；另有 1 处按条件传
-            // （`confirm-dialog` 的危险分支传空串，修前同样被这条不透明兜底盖住了 class 里的 `bg-red-500`）。
+            // （`confirm-dialog` 的危险分支传空串，修前同样被这条不透明兜底盖住了 class 里的 `bg-(--theme-danger-bg)`）。
             backgroundImage
                 ? `background: ${backgroundImage}`
                 : isWidget || bare
@@ -180,7 +180,7 @@
     data-sf={isWidget ? 'widget' : undefined}
     data-sf-flat={isWidget ? '' : undefined}
     class={mergeClass([
-        'inline-flex items-center justify-center gap-1.5 rounded-none font-medium tracking-tight',
+        'inline-flex items-center justify-center gap-1.5 rounded-full font-medium tracking-tight',
         // `bare` 时用 `font-normal` 抵消基类的 `font-medium`：Tailwind preflight 对 button 设了
         // `font: inherit`（字重 400），而原生按钮没有 `font-medium`，故不抵消会出现
         // 「字重 500 vs 400」的**真实视觉差**。两者同为 font-weight 工具类、同权重，

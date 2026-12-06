@@ -1,27 +1,19 @@
-// 词条集域工具（快速词条方案）：读取标准14词条/自定义方案、改方案、套用到配队角色、从工坊同步
+// 词条集域工具（快速词条方案）：读取标准14词条/自定义方案、改方案、套用到编队角色、从工坊同步
 import { defineTool } from './registry'
 import {
     deleteSubstatPlan,
+    ensureStandardPlan,
     fetchSubstatPlansFromShare,
     getStoredStandardPlan,
     getSubstatPlans,
     listPlansFor,
     loadSubstatLibrary,
     renameSubstatPlan,
-    resetStandardPlan,
     saveSubstatPlan,
     type SubstatPlan
 } from '$lib/data/substat-library.svelte'
 import { syncSubstatPlansFromKuro } from '$lib/kuro-app/kuro-sync.svelte'
-import {
-    buildStandardSlots,
-    cloneSlots,
-    normalizeAnyPlanSlots,
-    planSubstatTotal,
-    STANDARD_PLAN_NAME,
-    STANDARD_SUBSTAT_TOTAL
-} from '$lib/substat/standard'
-import { ensureCharInfo, getCharInfoMap } from '$lib/data/char-info.svelte'
+import { cloneSlots, normalizeAnyPlanSlots, planSubstatTotal, STANDARD_PLAN_NAME } from '$lib/substat/standard'
 import { getConfig, setEchoSlots } from '$lib/project/config.store.svelte'
 import { getActiveProject, updateConfig } from '$lib/data/project.svelte'
 import { SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
@@ -51,25 +43,21 @@ const planSummary = (plan: SubstatPlan) => ({
     character: plan.character,
     name: plan.name,
     standard: plan.standard,
-    origin: plan.standard ? (plan.source === 'share' ? '工坊同步' : '本地修改') : '自定义',
+    origin: plan.standard ? (plan.note?.includes('自动生成') ? '工坊生成' : '工坊同步') : '自定义',
     cost: costString(plan.slots),
     substatTotal: planSubstatTotal(plan.slots)
 })
 
-/** @desc 某角色当前生效的标准14词条：库里存过的优先，否则按角色数据自动生成（未加载到角色数据时为 null） */
+/** @desc 某角色当前生效的标准14词条：向工坊请求（无数据库行时工坊按角色生成） */
 const standardSlotsFor = async (character: string): Promise<EchoSlotConfig[] | null> => {
-    const stored = getStoredStandardPlan(character)
-    if (stored) return stored.slots
-    await ensureCharInfo(character)
-    const info = getCharInfoMap()[character]
-    if (!info) return null
-    return buildStandardSlots({ element: info.element, statNodes: info.statNodes, tags: info.tags })
+    const stored = await ensureStandardPlan(character)
+    return stored?.slots ?? null
 }
 
 const standardOriginOf = (character: string) => {
     const stored = getStoredStandardPlan(character)
-    if (!stored) return '自动生成'
-    return stored.source === 'share' ? '工坊同步' : '本地修改'
+    if (!stored) return '未同步'
+    return stored.note?.includes('自动生成') ? '工坊生成' : '工坊同步'
 }
 
 /** @desc 按方案名或「标准」标记定位一个方案（标准方案在未指定名称时优先） */
@@ -173,7 +161,7 @@ defineTool('list_substat_plans', {
 
 defineTool('get_substat_plan', {
     description:
-        '查看某个声骸词条方案的完整 5 槽位明细（cost、主词条、第二主词条、副词条）。不传 name 时返回该角色的标准14词条（自动生成/工坊/本地修改都算）。',
+        '查看某个声骸词条方案的完整 5 槽位明细（cost、主词条、第二主词条、副词条）。不传 name 时返回该角色的标准14词条（工坊下发）。',
     parameters: {
         type: 'object',
         properties: {
@@ -208,13 +196,12 @@ defineTool('get_substat_plan', {
 
 defineTool('save_substat_plan', {
     description:
-        '新建或覆盖一条声骸词条方案（覆盖会先弹确认框）。standard=true 时写的是该角色的标准14词条，要求副词条恰好 14 条；自定义方案要求 5 个槽位、cost 取值 1/3/4 且合计 ≤12、每槽副词条 ≤5 且不重复。slots 里主词条可写字符串（如 "暴击率"，数值自动取满级），副词条可写 "暴击率" 或 {type:"暴击率",value:7.5}（数值自动吸附到合法档位）。',
+        '新建或覆盖一条**自定义**声骸词条方案（覆盖会先弹确认框）。要求 5 个槽位、cost 取值 1/3/4 且合计 ≤12、每槽副词条 ≤5 且不重复。标准 14 词条由工坊维护，不能用本工具写入。slots 里主词条可写字符串（如 "暴击率"，数值自动取满级），副词条可写 "暴击率" 或 {type:"暴击率",value:7.5}（数值自动吸附到合法档位）。',
     parameters: {
         type: 'object',
         properties: {
             character: { type: 'string', description: '角色名' },
-            name: { type: 'string', description: '方案名（standard=true 时忽略，固定为「标准14词条」）' },
-            standard: { type: 'boolean', description: '可选：true 表示写标准14词条' },
+            name: { type: 'string', description: '自定义方案名' },
             slots: {
                 type: 'array',
                 description: '5 个声骸槽位',
@@ -233,26 +220,21 @@ defineTool('save_substat_plan', {
                 }
             }
         },
-        required: ['character', 'slots']
+        required: ['character', 'name', 'slots']
     },
     dangerous: true,
     handler: async (args) => {
         const character = str(args.character)
         if (!character) throw new Error('缺少 character')
-        const standard = args.standard === true
-        const name = standard ? STANDARD_PLAN_NAME : str(args.name)
-        if (!standard && !name) throw new Error('自定义方案需要 name')
+        const name = str(args.name)
+        if (!name) throw new Error('自定义方案需要 name')
         const slots = parseInputSlots(args.slots)
         if (!slots) {
             throw new Error('方案结构非法：需要 5 个槽位、cost 取值 1/3/4、cost 合计 ≤12、每槽副词条 ≤5 且不重复')
         }
-        const total = planSubstatTotal(slots)
-        if (standard && total !== STANDARD_SUBSTAT_TOTAL) {
-            throw new Error(`标准14词条需要恰好 ${STANDARD_SUBSTAT_TOTAL} 条副词条，当前 ${total} 条`)
-        }
-        const id = await saveSubstatPlan({ character, name, standard, slots })
+        const id = await saveSubstatPlan({ character, name, standard: false, slots })
         if (!id) throw new Error('保存失败：方案结构非法')
-        return { character, name, standard, cost: costString(slots), substatTotal: total }
+        return { character, name, standard: false, cost: costString(slots), substatTotal: planSubstatTotal(slots) }
     }
 })
 
@@ -282,8 +264,7 @@ defineTool('rename_substat_plan', {
 })
 
 defineTool('delete_substat_plan', {
-    description:
-        '删除一条自定义声骸词条方案（不可恢复；标准14词条不能删除，需要清掉改动请用 reset_standard_substat_plan）。',
+    description: '删除一条自定义声骸词条方案（不可恢复）。标准 14 词条由工坊维护，不能删除。',
     parameters: {
         type: 'object',
         properties: {
@@ -299,8 +280,7 @@ defineTool('delete_substat_plan', {
         const name = str(args.name)
         const plan = listPlansFor(character).find((p) => p.name === name)
         if (!plan) throw new Error(`未找到方案「${name}」`)
-        if (plan.standard)
-            throw new Error('标准14词条不能删除（可用 reset_standard_substat_plan 恢复为自动生成/工坊版本）')
+        if (plan.standard) throw new Error('标准14词条由工坊维护，不能删除')
         const ok = await deleteSubstatPlan(plan.id)
         if (!ok) throw new Error('删除失败')
         return { character, name }
@@ -309,7 +289,7 @@ defineTool('delete_substat_plan', {
 
 defineTool('apply_substat_plan', {
     description:
-        '把某条声骸词条方案套用到当前配队里的该角色（替换其 5 个声骸词条）。不传 name 时套用标准14词条；该角色不在配队中会报错。',
+        '把某条声骸词条方案套用到当前编队里的该角色（替换其 5 个声骸词条）。不传 name 时套用标准14词条；该角色不在编队中会报错。',
     parameters: {
         type: 'object',
         properties: {
@@ -327,7 +307,7 @@ defineTool('apply_substat_plan', {
         const { plan, slots } = await findPlan(character, name, standard)
         if (!slots) throw new Error(standard ? `未找到「${character}」的标准14词条` : `未找到方案「${name}」`)
         const idx = getActiveProject()?.team.findIndex((s) => s.character === character) ?? -1
-        if (idx < 0) throw new Error(`「${character}」不在当前配队中，无法套用词条方案`)
+        if (idx < 0) throw new Error(`「${character}」不在当前编队中，无法套用词条方案`)
         if (!setEchoSlots(idx, cloneSlots(slots))) throw new Error('套用失败：声骸结构非法或 cost 合计超过 12')
         await updateConfig(getConfig())
         return {
@@ -342,11 +322,11 @@ defineTool('apply_substat_plan', {
 
 defineTool('export_substat_plan', {
     description:
-        '把当前配队中某角色**正在使用的 5 个声骸与副词条**快照成一条自定义词条方案（用于「先存快照 → 改配装/套用其它方案 → 对比 → 回滚」）。默认生成不重名的时间戳方案名；显式传 name 且已存在同名方案时必须传 overwrite=true 才会覆盖。回滚用 apply_substat_plan 套用该快照。',
+        '把当前编队中某角色**正在使用的 5 个声骸与副词条**快照成一条自定义词条方案（用于「先存快照 → 改配装/套用其它方案 → 对比 → 回滚」）。默认生成不重名的时间戳方案名；显式传 name 且已存在同名方案时必须传 overwrite=true 才会覆盖。回滚用 apply_substat_plan 套用该快照。',
     parameters: {
         type: 'object',
         properties: {
-            character: { type: 'string', description: '角色名（须在当前配队中）' },
+            character: { type: 'string', description: '角色名（须在当前编队中）' },
             name: { type: 'string', description: '可选：快照方案名；省略则自动生成时间戳名' },
             overwrite: { type: 'boolean', description: '可选：同名方案已存在时是否覆盖（默认 false）' }
         },
@@ -357,7 +337,7 @@ defineTool('export_substat_plan', {
         if (!character) throw new Error('缺少 character')
         await loadSubstatLibrary()
         const idx = getActiveProject()?.team.findIndex((s) => s.character === character) ?? -1
-        if (idx < 0) throw new Error(`「${character}」不在当前配队中，无法导出快照`)
+        if (idx < 0) throw new Error(`「${character}」不在当前编队中，无法导出快照`)
         const slots = cloneSlots(getConfig().characters[idx].echoes)
         const explicitName = str(args.name)
         const baseName = explicitName || `快照 ${new Date().toLocaleString('zh-CN', { hour12: false })}`
@@ -385,28 +365,8 @@ defineTool('export_substat_plan', {
     }
 })
 
-defineTool('reset_standard_substat_plan', {
-    description: '重置某角色的标准14词条：清掉本地修改/工坊同步的版本，回落到「工坊同步」或按角色数据自动生成。',
-    parameters: {
-        type: 'object',
-        properties: { character: { type: 'string', description: '角色名' } },
-        required: ['character']
-    },
-    dangerous: true,
-    handler: async (args) => {
-        await loadSubstatLibrary()
-        const character = str(args.character)
-        if (!character) throw new Error('缺少 character')
-        const before = standardOriginOf(character)
-        await resetStandardPlan(character)
-        const slots = await standardSlotsFor(character)
-        return { character, from: before, to: standardOriginOf(character), cost: slots ? costString(slots) : null }
-    }
-})
-
 defineTool('sync_substat_plans_from_share', {
-    description:
-        '从工坊同步全部角色的标准14词条集（只覆盖工坊来源的方案，本地修改与自定义方案不受影响；工坊已下线的会移除）。',
+    description: '拉取工坊已入库的全部标准14词条集（未入库的角色在打开词条集时按角色生成）。',
     parameters: { type: 'object', properties: {} },
     dangerous: true,
     handler: async () => {

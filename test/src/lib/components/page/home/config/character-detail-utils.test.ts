@@ -50,8 +50,7 @@ const globalBuff = (id: string, rules: BuffRule[], value: number): BuffInstance 
 })
 const calcState = (buff: BuffInstance): CalcState => ({
     buffSets: [buff],
-    damageEntryBuffSetIds: {},
-    damageEntryDamageTypes: {}
+    damageEntryBuffSetIds: {}
 })
 const critRateOf = (buff: BuffInstance): number => {
     const stats = computeCharStats(slot, 0, charInfoMap, weaponInfoMap, configState, calcState(buff))

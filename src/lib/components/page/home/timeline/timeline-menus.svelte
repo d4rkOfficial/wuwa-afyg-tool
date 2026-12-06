@@ -116,26 +116,26 @@
 </script>
 
 {#snippet shortcut(label: string)}
-    <span class="ml-auto pl-3 text-[10px] text-(--theme-context-menu-text)/30">{label}</span>
+    <span class="ml-auto pl-3 text-xs text-(--theme-context-menu-text)/30">{label}</span>
 {/snippet}
 
 {#snippet keyIcon(name: string, url: string, sizeClass: string)}
     {#if url}
         <img src={url} alt={name} draggable="false" class="{sizeClass} object-contain pointer-events-none" />
     {:else}
-        <span class="text-[10px] font-bold opacity-60">{keyFallback(name)}</span>
+        <span class="text-xs font-bold opacity-60">{keyFallback(name)}</span>
     {/if}
 {/snippet}
 
 {#snippet damageBinding(id: string, sourceType: 'op' | 'ref')}
     <div class="border-t my-1" style="border-color: var(--theme-divider-border);"></div>
     <div
-        class="flex items-center gap-1.5 px-3 py-1 text-[10px] font-black tracking-tight text-(--theme-context-menu-text)/50"
+        class="flex items-center gap-1.5 px-3 py-1 text-xs font-black tracking-tight text-(--theme-context-menu-text)/50"
     >
         <Icon icon="mdi:link-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         伤害绑定
     </div>
-    <div class="px-3 py-0.5 text-[10px] text-(--theme-context-menu-text)/40">直伤</div>
+    <div class="px-3 py-0.5 text-xs text-(--theme-context-menu-text)/40">直伤</div>
     {#if getDamageBlocks().some((d) => d.sourceId === id && d.trackIndex === 3 && d.skillHits.length > 0)}
         <button
             data-press="none"
@@ -155,7 +155,7 @@
             绑定直伤
         </button>
     {/if}
-    <div class="px-3 py-0.5 text-[10px] text-(--theme-context-menu-text)/40">效应/处决</div>
+    <div class="px-3 py-0.5 text-xs text-(--theme-context-menu-text)/40">效应/处决</div>
     {#if getDamageBlocks().some((d) => d.sourceId === id && d.trackIndex === 3 && d.nonDirectEntries.length > 0)}
         <button
             data-press="none"
@@ -183,7 +183,7 @@
         <button
             data-press="none"
             onclick={() => removeDamageBySource(id, 'all')}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-red-500 hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-danger-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
         >
             <Icon icon="mdi:restore" class="size-4 shrink-0" />
             重置伤害绑定
@@ -203,7 +203,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-        class="animate-pop-in theme-scrollbar fixed z-(--z-modal) min-w-44 max-h-[70vh] overflow-y-auto rounded-none border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
+        class="animate-pop-in theme-scrollbar fixed z-(--z-modal) min-w-44 max-h-[70vh] overflow-y-auto rounded-sm border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
         style="left: {cm.x}px; top: {cm.y}px; border-color: var(--theme-divider-border);"
         data-context-menu="true"
         use:clampMenu={{ x: cm.x, y: cm.y }}
@@ -211,7 +211,7 @@
         out:popOut={slideParams(MOTION_MS.fast)}
     >
         <div
-            class="flex items-center gap-1.5 px-3 py-1 text-[10px] font-black tracking-tight text-(--theme-context-menu-text)/50"
+            class="flex items-center gap-1.5 px-3 py-1 text-xs font-black tracking-tight text-(--theme-context-menu-text)/50"
         >
             <Icon icon="mdi:timeline-plus-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             参考线
@@ -257,7 +257,7 @@
                 onclick={() => {
                     removeLine(cm.id)
                 }}
-                class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-red-500 hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+                class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-danger-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
             >
                 <Icon icon="mdi:delete" class="size-4 shrink-0" />
                 删除参考线
@@ -294,7 +294,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-        class="animate-pop-in theme-scrollbar fixed z-(--z-modal) min-w-44 max-h-[70vh] overflow-y-auto rounded-none border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
+        class="animate-pop-in theme-scrollbar fixed z-(--z-modal) min-w-44 max-h-[70vh] overflow-y-auto rounded-sm border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
         style="left: {bm.x}px; top: {bm.y}px; border-color: var(--theme-divider-border);"
         data-block-menu="true"
         use:clampMenu={{ x: bm.x, y: bm.y }}
@@ -302,7 +302,7 @@
         out:popOut={slideParams(MOTION_MS.fast)}
     >
         <div
-            class="flex items-center gap-1.5 px-3 py-1 text-[10px] font-black tracking-tight text-(--theme-context-menu-text)/50"
+            class="flex items-center gap-1.5 px-3 py-1 text-xs font-black tracking-tight text-(--theme-context-menu-text)/50"
         >
             <Icon icon="mdi:keyboard-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             操作块
@@ -332,7 +332,7 @@
             onclick={() => {
                 removeBlock(bm.blockId)
             }}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-red-500 hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-danger-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
         >
             <Icon icon="mdi:delete" class="size-4 shrink-0" />
             删除操作块
@@ -355,7 +355,7 @@
         {/if}
         <div class="border-t my-1" style="border-color: var(--theme-divider-border);"></div>
         <div
-            class="flex items-center gap-1.5 px-3 py-1 text-[10px] font-black tracking-tight text-(--theme-context-menu-text)/50"
+            class="flex items-center gap-1.5 px-3 py-1 text-xs font-black tracking-tight text-(--theme-context-menu-text)/50"
         >
             特殊切人
         </div>
@@ -363,7 +363,7 @@
             {#each specialOptions as opt (opt.value)}
                 <button
                     onclick={() => setBlockSpecial(bm.blockId, opt.value)}
-                    class="flex-1 rounded-none px-2 py-1 text-xs font-medium transition-colors {special === opt.value
+                    class="flex-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors {special === opt.value
                         ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
                         : 'text-(--theme-context-menu-text)/70 hover:bg-(--theme-context-menu-bg-focused)'}"
                 >
@@ -384,7 +384,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-        class="animate-pop-in theme-scrollbar fixed z-(--z-modal) min-w-44 max-h-[70vh] overflow-y-auto rounded-none border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
+        class="animate-pop-in theme-scrollbar fixed z-(--z-modal) min-w-44 max-h-[70vh] overflow-y-auto rounded-sm border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
         style="left: {mm.x}px; top: {mm.y}px; border-color: var(--theme-divider-border);"
         data-context-menu="true"
         use:clampMenu={{ x: mm.x, y: mm.y }}
@@ -392,7 +392,7 @@
         out:popOut={slideParams(MOTION_MS.fast)}
     >
         <div
-            class="flex items-center gap-1.5 px-3 py-1 text-[10px] font-black tracking-tight text-(--theme-context-menu-text)/50"
+            class="flex items-center gap-1.5 px-3 py-1 text-xs font-black tracking-tight text-(--theme-context-menu-text)/50"
         >
             <Icon icon="mdi:select-all" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             多选 (操作块 {blockCount} · 参考线 {refCount})
@@ -430,7 +430,7 @@
                     removeSelection()
                 }
             }}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-red-500 hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-danger-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
         >
             <Icon icon="mdi:delete" class="size-4 shrink-0" />
             删除 ({totalCount} 项)
@@ -439,7 +439,7 @@
         <button
             data-press="none"
             onclick={() => (confirmMultiAction = 'reset')}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-red-500 hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-danger-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
         >
             <Icon icon="mdi:restore" class="size-4 shrink-0" />
             重置伤害绑定 ({totalCount} 项)
@@ -453,7 +453,7 @@
     {@const totalCount = blockCount + refCount}
     <Modal open={true} onclose={() => (confirmMultiAction = null)}>
         {#snippet title()}
-            <div class="flex items-center gap-2 text-red-500">
+            <div class="flex items-center gap-2 text-(--theme-danger-text)">
                 <Icon icon="mdi:alert-circle" class="size-4" />
                 危险操作
             </div>
@@ -465,7 +465,7 @@
             <div class="flex justify-end gap-2 mt-5">
                 <button
                     onclick={() => (confirmMultiAction = null)}
-                    class="h-8 rounded-none px-4 text-xs text-(--theme-modal-text)/60 transition-colors hover:bg-(--theme-modal-text)/10"
+                    class="h-8 rounded-sm px-4 text-xs text-(--theme-modal-text)/60 transition-colors hover:bg-(--theme-modal-text)/10"
                     style="background: var(--theme-input-bg);"
                 >
                     取消
@@ -475,7 +475,7 @@
                         removeSelection()
                         confirmMultiAction = null
                     }}
-                    class="h-8 rounded-none bg-red-500 px-4 text-xs text-white transition-colors hover:bg-red-600"
+                    class="h-8 rounded-sm bg-(--theme-danger-bg) px-4 text-xs text-(--theme-accent-text-on-bg) transition-colors hover:bg-(--theme-danger-bg)"
                 >
                     确认
                 </button>
@@ -490,7 +490,7 @@
     {@const totalCount = blockCount + refCount}
     <Modal open={true} onclose={() => (confirmMultiAction = null)}>
         {#snippet title()}
-            <div class="flex items-center gap-2 text-red-500">
+            <div class="flex items-center gap-2 text-(--theme-danger-text)">
                 <Icon icon="mdi:alert-circle" class="size-4" />
                 危险操作
             </div>
@@ -502,7 +502,7 @@
             <div class="flex justify-end gap-2 mt-5">
                 <button
                     onclick={() => (confirmMultiAction = null)}
-                    class="h-8 rounded-none px-4 text-xs text-(--theme-modal-text)/60 transition-colors hover:bg-(--theme-modal-text)/10"
+                    class="h-8 rounded-sm px-4 text-xs text-(--theme-modal-text)/60 transition-colors hover:bg-(--theme-modal-text)/10"
                     style="background: var(--theme-input-bg);"
                 >
                     取消
@@ -512,7 +512,7 @@
                         resetSelectionDamage()
                         confirmMultiAction = null
                     }}
-                    class="h-8 rounded-none bg-red-500 px-4 text-xs text-white transition-colors hover:bg-red-600"
+                    class="h-8 rounded-sm bg-(--theme-danger-bg) px-4 text-xs text-(--theme-accent-text-on-bg) transition-colors hover:bg-(--theme-danger-bg)"
                 >
                     确认
                 </button>
@@ -527,7 +527,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-        class="animate-pop-in fixed z-(--z-modal) max-w-[80vw] overflow-x-auto rounded-none border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
+        class="animate-pop-in fixed z-(--z-modal) max-w-[80vw] overflow-x-auto rounded-sm border bg-(--theme-context-menu-bg) text-(--theme-context-menu-text) py-1 backdrop-blur-lg"
         style="left: {tm.x}px; top: {tm.y}px; border-color: var(--theme-divider-border);"
         data-track-menu="true"
         use:clampMenu={{ x: tm.x, y: tm.y }}
@@ -596,7 +596,7 @@
                             setBlockKey(pickerBlockId, name)
                             setBlockKeyPickerId(null)
                         }}
-                        class="size-10 flex items-center justify-center rounded-none border transition-colors hover:bg-(--theme-modal-text)/10"
+                        class="size-10 flex items-center justify-center rounded-sm border transition-colors hover:bg-(--theme-modal-text)/10"
                         style="border-color: var(--theme-divider-border);"
                         title={name}
                     >
@@ -609,7 +609,7 @@
                             setBlockKey(pickerBlockId, btn.id)
                             setBlockKeyPickerId(null)
                         }}
-                        class="size-10 flex items-center justify-center rounded-none border transition-colors hover:bg-(--theme-modal-text)/10"
+                        class="size-10 flex items-center justify-center rounded-sm border transition-colors hover:bg-(--theme-modal-text)/10"
                         style="border-color: var(--theme-divider-border);"
                         title={btn.label}
                     >

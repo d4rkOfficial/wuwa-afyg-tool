@@ -1,7 +1,7 @@
 // 引用（转模）归属回归：`ZoneRef.characterIdx = -1` 必须读**本条目所属角色**的面板（出伤者）。
 //
 // 背景：Buff 集里的「出伤者」档导入后就是 -1。引擎三处 `panelOf` 都要把它归一到本条目角色：
-// 否则「通用（scope=all）套装 buff 按出伤者攻击换算」会读错人，实体不在配队时还会静默变 0
+// 否则「通用（scope=all）套装 buff 按出伤者攻击换算」会读错人，实体不在编队时还会静默变 0
 // （`buildEntryPanel(-1)` 因 `team[-1]` 为空直接返回空面板）。
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -106,7 +106,7 @@ describe('引用归属：-1 = 出伤者（本条目所属角色）', () => {
         assert.ok(damageWith([refBuff(0)]) > base, '引用 0 号位也仍生效（只是数值更小）')
     })
 
-    it('实体不在配队（归属槽位 -1）时不再静默变 0', () => {
+    it('实体不在编队（归属槽位 -1）时不再静默变 0', () => {
         // 这是 Buff 集「出伤者」导入后的典型形态：owner 为 -1、ref.characterIdx 也是 -1
         assert.ok(damageWith([refBuff(-1)]) > base, '引用必须按本条目角色解算，而不是空面板')
     })

@@ -107,179 +107,164 @@
 </script>
 
 <!-- Archive management -->
-<div class={mergeClass([className])} style={styleProp}>
-    <SectionTitle>
-        <Icon icon="mdi:archive-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        归档管理
-    </SectionTitle>
-    <p class="mb-3 text-[10px] leading-4 text-(--theme-modal-text)/40">
-        归档的工程不显示在侧边栏；可恢复、导出、分享或永久删除
-    </p>
-    {#if archivedProjects.length === 0}
-        <EmptyState
-            size="lg"
-            class="sf-radius rounded-none border-2 border-dashed"
-            style="border-color: var(--theme-divider-border);"
-        >
-            <div class="flex flex-col items-center gap-2">
-                <Icon icon="mdi:archive-outline" class="size-8 text-(--theme-modal-text)/20" />
-                <span>暂无归档的工程</span>
-            </div>
-        </EmptyState>
-    {:else}
-        <div class="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
-            {#each archivedProjects as p (p.id)}
-                {@const avatars = p.team.map((s) => (s.character ? charIconMap[s.character] : undefined))}
-                <div
-                    class="sf-radius group relative overflow-hidden border-2 p-4 transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
-                    style="border-color: var(--theme-card-border); background: var(--theme-card-bg);"
-                >
-                    <!-- 角色头像叠底（右下：1号大→3号小，向右递减；半透明 + 边缘淡出） -->
-                    {#if avatars[2]}
-                        <div
-                            class="pointer-events-none absolute -bottom-3 right-36 z-0 size-16 opacity-40"
-                            style="-webkit-mask-image: linear-gradient(to left, transparent, #000 40%), linear-gradient(to bottom, transparent, #000 40%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, #000 40%), linear-gradient(to bottom, transparent, #000 40%); mask-composite: intersect;"
-                        >
-                            <img src={avatars[2]} alt="" class="size-full object-cover" />
-                        </div>
-                    {/if}
-                    {#if avatars[1]}
-                        <div
-                            class="pointer-events-none absolute -bottom-3 right-[4.5rem] z-0 size-24 opacity-40"
-                            style="-webkit-mask-image: linear-gradient(to left, transparent, #000 40%), linear-gradient(to bottom, transparent, #000 40%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, #000 40%), linear-gradient(to bottom, transparent, #000 40%); mask-composite: intersect;"
-                        >
-                            <img src={avatars[1]} alt="" class="size-full object-cover" />
-                        </div>
-                    {/if}
-                    {#if avatars[0]}
-                        <div
-                            class="pointer-events-none absolute -bottom-3 right-0 z-0 size-32 opacity-40"
-                            style="-webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%);"
-                        >
-                            <img src={avatars[0]} alt="" class="size-full object-cover" />
-                        </div>
-                    {/if}
-
-                    <div class="relative z-10 flex items-baseline gap-2">
-                        <h4
-                            class="min-w-0 flex-1 truncate text-base font-black leading-tight tracking-tight text-(--theme-modal-text) [text-shadow:0_0_3px_var(--theme-halo-color)]"
-                        >
-                            {p.name}
-                        </h4>
-                        <span class="shrink-0 text-[10px] tracking-[0.22em] text-(--theme-muted-text)"
-                            >{formatArchiveDate(p.createdAt)}</span
-                        >
-                    </div>
-
-                    <!-- 工程信息：三角色配装（武器 / 首位声骸 / 套装 图标）-->
-                    <div
-                        class="relative z-10 mt-3 flex flex-col gap-1.5 border-t pt-3"
-                        style="border-color: var(--theme-divider-border);"
-                    >
-                        {#each p.team as slot, si (si)}
-                            {#if slot.character}
-                                <div class="flex flex-wrap items-center gap-1.5 text-[10px]" title={slot.character}>
-                                    {#if slot.weapon}
-                                        <span
-                                            class="sf-radius inline-flex items-center gap-1 border px-1.5 py-0.5 text-(--theme-modal-text)/65"
-                                            style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-modal-text) 5%, transparent);"
-                                        >
-                                            {#if weaponIcons[slot.weapon]}
-                                                <img
-                                                    src={weaponIcons[slot.weapon]}
-                                                    alt=""
-                                                    class="size-3.5 object-contain"
-                                                />
-                                            {/if}
-                                            {slot.weapon}
-                                        </span>
-                                    {/if}
-                                    {#if slot.echoes?.[0]?.name}
-                                        <span
-                                            class="sf-radius inline-flex items-center gap-1 border px-1.5 py-0.5 text-(--theme-modal-text)/65"
-                                            style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-modal-text) 5%, transparent);"
-                                            title="首位声骸"
-                                        >
-                                            {#if echoIcons[slot.echoes[0].name]}
-                                                <img
-                                                    src={echoIcons[slot.echoes[0].name]}
-                                                    alt=""
-                                                    class="size-3.5 rounded-full object-cover"
-                                                />
-                                            {/if}
-                                            {slot.echoes[0].name}
-                                        </span>
-                                    {/if}
-                                    {#each slot.triggerSets as ts, ti (ti)}
-                                        <span
-                                            class="sf-radius inline-flex items-center gap-1 border px-1.5 py-0.5 text-(--theme-modal-text)/65"
-                                            style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-modal-text) 5%, transparent);"
-                                        >
-                                            {#if setIcons[ts.name]}
-                                                <img
-                                                    src={setIcons[ts.name]}
-                                                    alt=""
-                                                    class="size-3.5 rounded-full object-cover"
-                                                />
-                                            {/if}
-                                            {ts.pieces}件
-                                        </span>
-                                    {/each}
-                                </div>
-                            {/if}
-                        {/each}
-                    </div>
-
-                    <div
-                        class="relative z-10 mt-3 flex flex-wrap items-center gap-1.5 border-t pt-2.5"
-                        style="border-color: var(--theme-divider-border);"
-                    >
-                        <Button
-                            variant="icon-text"
-                            size="none"
-                            bare
-                            onclick={() => handleUnarchive(p.id)}
-                            backgroundImage="color-mix(in srgb, var(--theme-accent-bg) 14%, transparent)"
-                            textColor="var(--theme-accent-text)"
-                            class={ACTION_BTN}
-                        >
-                            <Icon icon="mdi:archive-arrow-up-outline" class="size-3.5" />
-                            取消归档
-                        </Button>
-                        <Button
-                            variant="icon-text"
-                            size="none"
-                            bare
-                            onclick={() => handleArchiveExport(p.id)}
-                            class={ACTION_BTN}
-                        >
-                            <Icon icon="mdi:file-export" class="size-3.5" />
-                            导出
-                        </Button>
-                        <Button
-                            variant="icon-text"
-                            size="none"
-                            bare
-                            onclick={() => handleArchiveShare(p.id)}
-                            class={ACTION_BTN}
-                        >
-                            <Icon icon="mdi:share-variant" class="size-3.5" />
-                            分享(10分钟)
-                        </Button>
-                        <Button
-                            variant="icon-text"
-                            size="none"
-                            bare
-                            onclick={() => openArchiveDelete(p.id)}
-                            class={ACTION_BTN_DANGER}
-                            title="永久删除，不可恢复"
-                        >
-                            <Icon icon="mdi:delete-outline" class="size-3.5" />
-                            永久删除
-                        </Button>
-                    </div>
+<div class={mergeClass(['flex flex-col', className])} style={styleProp}>
+    <section class="bento flex flex-col gap-3 p-5" style="--i: 0">
+        <SectionTitle>
+            <Icon icon="mdi:archive-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+            归档管理
+        </SectionTitle>
+        {#if archivedProjects.length === 0}
+            <EmptyState size="lg" class="bento-flat">
+                <div class="flex flex-col items-center gap-2">
+                    <Icon icon="mdi:archive-outline" class="size-8 text-(--theme-modal-text)/20" />
+                    <span>暂无归档的工程</span>
                 </div>
-            {/each}
-        </div>
-    {/if}
+            </EmptyState>
+        {:else}
+            <div class="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+                {#each archivedProjects as p, index (p.id)}
+                    {@const avatars = p.team.map((s) => (s.character ? charIconMap[s.character] : undefined))}
+                    <div class="bento group relative overflow-hidden p-4" style="--i: {index + 1}">
+                        <!-- 角色头像叠底（右下：1号大→3号小，向右递减；半透明 + 边缘淡出） -->
+                        {#if avatars[2]}
+                            <div
+                                class="pointer-events-none absolute -bottom-3 right-36 z-0 size-16 opacity-40"
+                                style="-webkit-mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); mask-composite: intersect;"
+                            >
+                                <img src={avatars[2]} alt="" class="size-full object-cover" />
+                            </div>
+                        {/if}
+                        {#if avatars[1]}
+                            <div
+                                class="pointer-events-none absolute -bottom-3 right-[4.5rem] z-0 size-24 opacity-40"
+                                style="-webkit-mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); mask-composite: intersect;"
+                            >
+                                <img src={avatars[1]} alt="" class="size-full object-cover" />
+                            </div>
+                        {/if}
+                        {#if avatars[0]}
+                            <div
+                                class="pointer-events-none absolute -bottom-3 right-0 z-0 size-32 opacity-40"
+                                style="-webkit-mask-image: linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); mask-image: linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%);"
+                            >
+                                <img src={avatars[0]} alt="" class="size-full object-cover" />
+                            </div>
+                        {/if}
+
+                        <div class="relative z-10 flex items-baseline gap-2">
+                            <h4
+                                class="one-line min-w-0 flex-1 text-base font-black leading-tight tracking-tight text-(--theme-modal-text) [text-shadow:0_0_3px_var(--theme-halo-color)]"
+                            >
+                                {p.name}
+                            </h4>
+                            <span class="shrink-0 text-sm tracking-[0.18em] text-(--theme-muted-text)"
+                                >{formatArchiveDate(p.createdAt)}</span
+                            >
+                        </div>
+
+                        <!-- 工程信息：三角色配装（武器 / 首位声骸 / 套装 图标）-->
+                        <div class="relative z-10 mt-3 flex flex-col gap-1.5">
+                            {#each p.team as slot, si (si)}
+                                {#if slot.character}
+                                    <div class="flex flex-wrap items-center gap-1.5 text-sm" title={slot.character}>
+                                        {#if slot.weapon}
+                                            <span
+                                                class="glass inline-flex items-center gap-1 rounded-(--radius-xs) px-1.5 py-0.5 text-(--theme-modal-text)/65"
+                                            >
+                                                {#if weaponIcons[slot.weapon]}
+                                                    <img
+                                                        src={weaponIcons[slot.weapon]}
+                                                        alt=""
+                                                        class="size-3.5 object-contain"
+                                                    />
+                                                {/if}
+                                                {slot.weapon}
+                                            </span>
+                                        {/if}
+                                        {#if slot.echoes?.[0]?.name}
+                                            <span
+                                                class="glass inline-flex items-center gap-1 rounded-(--radius-xs) px-1.5 py-0.5 text-(--theme-modal-text)/65"
+                                                title="首位声骸"
+                                            >
+                                                {#if echoIcons[slot.echoes[0].name]}
+                                                    <img
+                                                        src={echoIcons[slot.echoes[0].name]}
+                                                        alt=""
+                                                        class="size-3.5 rounded-full object-cover"
+                                                    />
+                                                {/if}
+                                                {slot.echoes[0].name}
+                                            </span>
+                                        {/if}
+                                        {#each slot.triggerSets as ts, ti (ti)}
+                                            <span
+                                                class="glass inline-flex items-center gap-1 rounded-(--radius-xs) px-1.5 py-0.5 text-(--theme-modal-text)/65"
+                                            >
+                                                {#if setIcons[ts.name]}
+                                                    <img
+                                                        src={setIcons[ts.name]}
+                                                        alt=""
+                                                        class="size-3.5 rounded-full object-cover"
+                                                    />
+                                                {/if}
+                                                {ts.pieces}件
+                                            </span>
+                                        {/each}
+                                    </div>
+                                {/if}
+                            {/each}
+                        </div>
+
+                        <div
+                            class="glass relative z-10 mt-3 flex flex-wrap items-center gap-1.5 rounded-(--radius-sm) p-1.5"
+                        >
+                            <Button
+                                variant="icon-text"
+                                size="none"
+                                bare
+                                onclick={() => handleUnarchive(p.id)}
+                                backgroundImage="color-mix(in srgb, var(--theme-accent-bg) 14%, transparent)"
+                                textColor="var(--theme-accent-text)"
+                                class={ACTION_BTN}
+                            >
+                                <Icon icon="mdi:archive-arrow-up-outline" class="size-4" />
+                                取消归档
+                            </Button>
+                            <Button
+                                variant="icon-text"
+                                size="none"
+                                bare
+                                onclick={() => handleArchiveExport(p.id)}
+                                class={ACTION_BTN}
+                            >
+                                <Icon icon="mdi:file-export" class="size-4" />
+                                导出
+                            </Button>
+                            <Button
+                                variant="icon-text"
+                                size="none"
+                                bare
+                                onclick={() => handleArchiveShare(p.id)}
+                                class={ACTION_BTN}
+                            >
+                                <Icon icon="mdi:share-variant" class="size-4" />
+                                分享(10分钟)
+                            </Button>
+                            <Button
+                                variant="icon-text"
+                                size="none"
+                                bare
+                                onclick={() => openArchiveDelete(p.id)}
+                                class={ACTION_BTN_DANGER}
+                                title="永久删除，不可恢复"
+                            >
+                                <Icon icon="mdi:delete-outline" class="size-4" />
+                                永久删除
+                            </Button>
+                        </div>
+                    </div>
+                {/each}
+            </div>
+        {/if}
+    </section>
 </div>

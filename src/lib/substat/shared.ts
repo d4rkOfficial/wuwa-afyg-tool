@@ -4,7 +4,7 @@ import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
 import type { CharSubstatAnalysis, EchoContribution, ResultEntry, SubstatContribution } from '$lib/calc/result.types'
 import { cloneEchoesWithoutAllSubstats, computeAll, computeOneEntry, type ConditionProfile } from '$lib/calc/compute'
-import { buildStandardSlots } from './standard'
+import { getStoredStandardPlan } from '$lib/data/substat-library.svelte'
 
 /**
  * @desc 直伤贡献分析（副词条 / Buff）的共用底座。
@@ -189,14 +189,11 @@ export const prepareAnalysis = (inputs: AnalysisInputs): CharacterDamageContext[
          * 用同一套分数公式再算一遍 —— 「这套配装 vs 标准表」的对照基准。
          * 只重算该角色（其它角色声骸原样），与当前配置的分数完全同口径。
          */
-        const charInfo = inputs.charInfoMap[character]
-        const standard: StandardScore | null = charInfo
+        // 标准 14 词条由工坊下发；本地没有缓存时该项为 null（不再本地推导）
+        const standardPlan = getStoredStandardPlan(character)
+        const standard: StandardScore | null = standardPlan
             ? (() => {
-                  const slots = buildStandardSlots({
-                      element: charInfo.element,
-                      statNodes: charInfo.statNodes,
-                      tags: charInfo.tags
-                  })
+                  const slots = standardPlan.slots
                   const total = recompute({ echoes: slots })
                   const empty = recompute({ echoes: cloneEchoesWithoutAllSubstats(slots) })
                   const substat = total.norm - empty.norm

@@ -10,10 +10,10 @@
     import Icon from '@iconify/svelte'
     import { openHelp } from '$lib/data/help.svelte'
     import { ALGORITHM_HELP } from '$lib/result/consts'
-    import { CARD_SURFACE_STYLE, SECTION_LABEL, STAT_VALUE_MD, STAT_VALUE_SM } from '$lib/result/styles'
+    import { SECTION_LABEL, STAT_VALUE_MD, STAT_VALUE_SM } from '$lib/result/styles'
     import type { CharSubstatAnalysis } from '$lib/calc/result.types'
     import type { AlgorithmId, AlgorithmInfo } from '$lib/substat/types'
-    import { joinStyle, mergeClass } from '$lib/utils/component-style'
+    import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
     import { renderBarCharts, type BarChartInstance } from './chart-utils'
 
@@ -71,42 +71,36 @@
 </script>
 
 <section
-    class={mergeClass(['@container flex min-w-0 flex-col rounded-none border', className])}
-    style={joinStyle([CARD_SURFACE_STYLE, styleProp])}
+    class={mergeClass(['bento-flat @container flex min-w-0 flex-col overflow-hidden', className])}
+    style={styleProp}
 >
-    <div
-        class="flex flex-wrap items-center gap-2 border-b px-4 py-3"
-        style="border-color: var(--theme-divider-border);"
-    >
+    <div class="flex flex-wrap items-center gap-2 p-4">
         <div class="flex shrink-0 items-center gap-2">
             <Icon icon="mdi:chart-bar" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h3 class="text-sm font-black tracking-tight" style="color: var(--theme-modal-text);">副词条贡献</h3>
+            <h3 class="text-lg font-black tracking-tight" style="color: var(--theme-modal-text);">副词条贡献</h3>
             <button
                 onclick={() => openHelp('算法说明', helpItems)}
-                class="flex h-5 w-5 items-center justify-center rounded-none text-xs font-black transition-colors hover:bg-(--theme-modal-text)/10"
+                class="glass flex size-7 items-center justify-center rounded-full text-xs font-black transition-colors hover:opacity-80"
                 style="color: var(--theme-accent-text);"
                 title="算法说明"
             >
                 ?
             </button>
         </div>
-        <div
-            class="flex items-center gap-1 rounded-none border px-1 py-1"
-            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-        >
+        <div class="glass flex items-center gap-1 rounded-full p-1">
             {#each algorithmsInfo as algo (algo.id)}
                 <button
                     onclick={() => onSelectAlgorithm(algo.id)}
                     class={[
-                        'rounded-none px-2 py-1 text-[11px] transition-all',
+                        'rounded-full px-3 py-1.5 text-sm transition-all',
                         selectedAlgorithm === algo.id
                             ? 'font-black'
-                            : 'font-medium text-(--theme-modal-text)/50 hover:text-(--theme-modal-text)/70'
+                            : 'font-medium text-(--theme-modal-text)/50 hover:text-(--theme-modal-text)/80'
                     ].join(' ')}
                     style="background: {selectedAlgorithm === algo.id
                         ? 'var(--theme-accent-bg)'
                         : 'transparent'}; color: {selectedAlgorithm === algo.id
-                        ? 'var(--theme-accent-text-on-bg, #ffffff)'
+                        ? 'var(--theme-accent-text-on-bg)'
                         : ''};"
                     title={algo.description}
                 >
@@ -115,20 +109,20 @@
             {/each}
         </div>
         {#if computing}
-            <span class="ml-auto text-[10px]" style="color: var(--theme-accent-text); opacity: 0.6;">计算中…</span>
+            <span class="ml-auto text-xs" style="color: var(--theme-accent-text); opacity: 0.6;">计算中</span>
         {/if}
     </div>
 
     <div class="min-h-0 flex-1 p-4">
         {#if !analysis}
-            <div class="py-8 text-center text-xs" style="color: var(--theme-modal-text); opacity: 0.4;">
-                {computing ? '计算中…' : '暂无数据'}
+            <div class="bento-flat py-10 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
+                {computing ? '计算中' : '暂无数据'}
             </div>
         {:else}
             <!-- 统计头：角色总伤 / 副词条总贡献 / 总分（容器过窄时隐藏角色总伤，给后两张卡留出宽度） -->
             <div class="grid grid-cols-2 gap-2 @[700px]:grid-cols-3">
                 <div
-                    class="hidden rounded-none border px-3 py-2 @[700px]:block"
+                    class="bento-flat hidden px-3 py-2 @[700px]:block"
                     style="border-color: var(--theme-divider-border);"
                 >
                     <div class="{SECTION_LABEL} text-(--theme-modal-text)/45">角色总伤</div>
@@ -136,32 +130,29 @@
                         {Math.round(analysis.totalDamageNorm).toLocaleString()}
                     </div>
                     {#if analysis.totalDamageRig !== analysis.totalDamageNorm}
-                        <div class="text-[10px] tabular-nums" style={RIG_GRAD_TEXT}>
+                        <div class="text-xs tabular-nums" style={RIG_GRAD_TEXT}>
                             凹暴 {Math.round(analysis.totalDamageRig).toLocaleString()}
                         </div>
                     {/if}
                     {#if analysis.totalDamageNoCrit !== analysis.totalDamageNorm}
-                        <div class="text-[10px] tabular-nums" style={NOCRIT_GRAD_TEXT}>
+                        <div class="text-xs tabular-nums" style={NOCRIT_GRAD_TEXT}>
                             不暴 {Math.round(analysis.totalDamageNoCrit).toLocaleString()}
                         </div>
                     {/if}
                 </div>
-                <div class="rounded-none border px-3 py-2" style="border-color: var(--theme-divider-border);">
+                <div class="bento-flat px-3 py-2" style="border-color: var(--theme-divider-border);">
                     <div class="{SECTION_LABEL} text-(--theme-modal-text)/45">副词条总贡献</div>
                     <!-- 占比直接跟在数值后面（同一行括号），不单独占一行灰字 -->
                     <div class="mt-1 flex items-baseline gap-1 text-(--theme-accent-text)">
                         <span class={STAT_VALUE_SM}>
                             +{Math.round(analysis.substatTotalNorm).toLocaleString()}
                         </span>
-                        <span class="text-[11px] font-medium tabular-nums"
+                        <span class="text-xs font-medium tabular-nums"
                             >({analysis.substatTotalPctNorm.toFixed(1)}%)</span
                         >
                     </div>
                     {#if analysis.substatTotalRig !== analysis.substatTotalNorm || analysis.substatTotalNoCrit !== analysis.substatTotalNorm}
-                        <div
-                            class="mt-0.5 text-[10px] tabular-nums"
-                            style="color: var(--theme-modal-text); opacity: 0.55;"
-                        >
+                        <div class="mt-0.5 text-xs tabular-nums" style="color: var(--theme-modal-text); opacity: 0.55;">
                             {#if analysis.substatTotalRig !== analysis.substatTotalNorm}
                                 <span style={RIG_GRAD_TEXT}
                                     >凹暴 +{Math.round(analysis.substatTotalRig).toLocaleString()} ({analysis.substatTotalPctRig.toFixed(
@@ -180,7 +171,7 @@
                     {/if}
                 </div>
                 <div
-                    class="rounded-none border px-3 py-2"
+                    class="bento-flat px-3 py-2"
                     style="border-color: var(--theme-divider-border);"
                     title="总分 = 副词条贡献占角色总伤的百分比；表级14词分 = 把声骸换成「标准 14 词条」方案后的同样分数"
                 >
@@ -200,8 +191,8 @@
 
             {#if analysis.aggregated.length > 0}
                 <div class="pt-4">
-                    <div class="mb-1 text-[10px] font-medium" style="color: var(--theme-modal-text); opacity: 0.5;">
-                        词条类型汇总（按贡献降序）
+                    <div class="mb-1 text-xs font-medium" style="color: var(--theme-modal-text); opacity: 0.5;">
+                        词条类型汇总
                     </div>
                     <div class="w-full" style="height: {Math.max(140, analysis.aggregated.length * 26)}px">
                         <canvas bind:this={barCanvas}></canvas>
@@ -211,26 +202,26 @@
 
             <div class="mt-4 space-y-1.5">
                 {#each analysis.echoes as echo, ei (ei)}
-                    <div class="rounded-none border" style="border-color: var(--theme-divider-border);">
+                    <div class="bento-flat overflow-hidden">
                         <div class="px-3 py-2">
                             <!-- 只保留这块声骸的分数（右侧、放大）；没有底部「小计」行 -->
                             <div class="mb-1.5 flex items-start justify-between gap-2">
                                 <span
-                                    class="pt-0.5 text-[10px] font-medium"
+                                    class="pt-0.5 text-sm font-medium"
                                     style="color: var(--theme-modal-text); opacity: 0.6;"
                                 >
                                     Cost{echo.cost}{echo.mainStat ? ' · ' + echo.mainStat : ''}
                                 </span>
                                 <span class="{STAT_VALUE_MD} text-(--theme-accent-text)">
-                                    {echo.totalPctNorm.toFixed(1)}<span
-                                        class="ml-0.5 text-[10px] font-normal opacity-60">分</span
+                                    {echo.totalPctNorm.toFixed(1)}<span class="ml-0.5 text-xs font-normal opacity-60"
+                                        >分</span
                                     >
                                 </span>
                             </div>
                             <div class="space-y-0.5">
                                 {#each echo.substats as sub, si (si)}
                                     <div
-                                        class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]"
+                                        class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
                                         style="color: var(--theme-modal-text);"
                                     >
                                         <span class="shrink-0 tabular-nums">{sub.type} {sub.value}{sub.unit}</span>

@@ -11,6 +11,7 @@ import { migrateBuffFolderNaming } from './buff-folders'
 import {
     DEFAULT_SLOTS,
     asRecord,
+    isRecord,
     lockedOf,
     normalizeTeam,
     pickNum,
@@ -322,6 +323,73 @@ const migrateV9toV10: Migration = {
     }
 }
 
+/**
+ * @desc 迁移 v10 → v11：拉表拆分为增益 + 拉表。
+ *
+ * 旧 `calculation.data` 是完整 CalcState：Buff 实例/文件夹树归增益，条目绑定/显示名归拉表。
+ * 伤害类型改由工坊 info 提供，旧的 `damageEntryDamageTypes` 丢弃。
+ */
+const migrateV10toV11: Migration = {
+    from: 10,
+    to: 11,
+    migrate(raw) {
+        const encounter = asRecord(raw.encounter)
+        const phases = asRecord(raw.phases)
+        const encounterCalc = asRecord(encounter.calculation)
+        const phasesCalc = asRecord(phases.calculation)
+        const source = encounterCalc.data !== undefined ? encounterCalc.data : (phasesCalc.data ?? asRecord(raw.calc))
+        const calc = migrateCalcState(source)
+        const sourceRecord = asRecord(source)
+        const buffData = {
+            buffSets: calc.buffSets ?? (Array.isArray(raw.buffs) ? raw.buffs : []),
+            ...(calc.buffTree ? { buffTree: calc.buffTree } : {})
+        }
+        const tableData = {
+            damageEntryBuffSetIds: calc.damageEntryBuffSetIds ?? {},
+            ...(isRecord(sourceRecord.damageEntryDisplayNames)
+                ? { damageEntryDisplayNames: sourceRecord.damageEntryDisplayNames as Record<string, string> }
+                : calc.damageEntryDisplayNames
+                  ? { damageEntryDisplayNames: calc.damageEntryDisplayNames }
+                  : {})
+        }
+        const locked = encounterCalc.locked === true || phasesCalc.locked === true
+        const nextEncounter = {
+            ...encounter,
+            buff: { locked, data: buffData },
+            calculation: { locked, data: tableData }
+        }
+        const nextPhases =
+            Object.keys(phases).length > 0
+                ? {
+                      ...phases,
+                      buff: { locked, data: buffData },
+                      calculation: { locked, data: tableData }
+                  }
+                : phases
+        const customSkillHits = asRecord(raw.customSkillHits)
+        const normalizedHits = Object.fromEntries(
+            Object.entries(customSkillHits).map(([character, list]) => [
+                character,
+                (Array.isArray(list) ? list : []).map((hit) => {
+                    const record = asRecord(hit)
+                    const types = Array.isArray(record.damageTypes)
+                        ? (record.damageTypes as string[]).filter(Boolean)
+                        : []
+                    return { ...record, damageTypes: types.length > 0 ? types : ['其它类型伤害'] }
+                })
+            ])
+        )
+        return {
+            ...raw,
+            version: 11,
+            buffs: buffData.buffSets,
+            customSkillHits: normalizedHits,
+            encounter: nextEncounter,
+            ...(nextPhases !== phases ? { phases: nextPhases } : {})
+        }
+    }
+}
+
 export const PROJECT_MIGRATIONS: Migration[] = [
     migrateV0toV1,
     migrateV1toV2,
@@ -332,5 +400,6 @@ export const PROJECT_MIGRATIONS: Migration[] = [
     migrateV6toV7,
     migrateV7toV8,
     migrateV8toV9,
-    migrateV9toV10
+    migrateV9toV10,
+    migrateV10toV11
 ]

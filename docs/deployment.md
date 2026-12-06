@@ -1,6 +1,6 @@
 # 部署与构建
 
-工程介绍见 [README](../README.md)。相关文档：[upstream-integration.md](upstream-integration.md)（接入数据上游）、[tools.md](tools.md)（工具清单，自动生成）、[ws-remote.md](ws-remote.md)（WS 远程接管）。
+工程介绍见 [README](../README.md)。相关文档：[workshop-data.md](workshop-data.md)（默认工坊与数据接口）、[tools.md](tools.md)（工具清单，自动生成）、[ws-remote.md](ws-remote.md)（WS 远程接管）。
 
 ## 本地开发
 
@@ -58,7 +58,7 @@ push `main` 后 workflow 创建 `toolbox-<sha>` Release，上传 `manifest.json`
 
 ## 独立静态包（zip 分发）
 
-纯前端产物，游戏数据由浏览器直接向上游（`static.nanoka.cc`，已开放 CORS）读取，工程 / 计算 / 排轴 / 分享全部本地完成。
+纯前端产物，游戏数据由浏览器直接向默认工坊（`/api/game/*`，已开放 CORS）读取，工程 / 计算 / 排轴 / 分享全部本地完成。
 
 ```bash
 pnpm run package:standalone     # 等价于 node scripts/build-standalone.mjs
@@ -75,11 +75,11 @@ pnpm run package:standalone     # 等价于 node scripts/build-standalone.mjs
 
 与常规构建的差别（仅此构建生效，见 [`scripts/build-standalone.mjs`](../scripts/build-standalone.mjs)）：
 
-| 方面     | 有服务端的部署                 | 独立静态包（`STANDALONE=1`）                                                                                 |
-| -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| 适配器   | adapter-vercel / cloudflare    | adapter-static（`fallback: 200.html`）                                                                       |
-| 路由     | `trailingSlash: 'never'`       | `trailingSlash: 'always'`（目录 + index.html）                                                               |
-| 数据接口 | `/api/**` 由服务端转上游并缓存 | [`src/lib/api/local-api.ts`](../src/lib/api/local-api.ts) 在浏览器内就地解析同一批路径，直调 provider 适配器 |
+| 方面     | 有服务端的部署              | 独立静态包（`STANDALONE=1`）                                                |
+| -------- | --------------------------- | --------------------------------------------------------------------------- |
+| 适配器   | adapter-vercel / cloudflare | adapter-static（`fallback: 200.html`）                                      |
+| 路由     | `trailingSlash: 'never'`    | `trailingSlash: 'always'`（目录 + index.html）                              |
+| 数据接口 | 浏览器请求默认工坊          | 浏览器直接请求默认工坊（`localhost:3000` 或线上地址），不使用本站 `/api/**` |
 
 静态包不可用能力（调用时明确提示，不会静默算错）：
 

@@ -104,9 +104,9 @@
     }
 
     const FOOT_BTN =
-        'sf-radius rounded-none border border-(--theme-divider-border) px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text) disabled:pointer-events-none disabled:opacity-30'
+        'glass rounded-(--radius-sm) px-3 py-1.5 text-sm text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) disabled:pointer-events-none disabled:opacity-30'
     const STEP_BTN =
-        'flex size-5 shrink-0 items-center justify-center sf-radius rounded-none border text-[10px] tabular-nums transition-colors'
+        'glass flex size-6 shrink-0 items-center justify-center rounded-(--radius-xs) text-sm tabular-nums transition-colors'
     const STEP_BTN_TONE: Record<AskQuestionStatus, string> = {
         answered: 'border-(--theme-accent-bg) bg-(--theme-accent-bg)/20 font-black text-(--theme-accent-text)',
         skipped: 'border-(--theme-divider-border) text-(--theme-modal-text)/35 line-through',
@@ -169,22 +169,16 @@
 <div
     role="group"
     aria-labelledby={titleId}
-    class={mergeClass([embedded ? 'sf-radius rounded-none' : 'sf-radius rounded-none border px-3 py-2.5', className])}
-    style={embedded
-        ? joinStyle([styleProp])
-        : joinStyle([
-              'border-color: color-mix(in srgb, var(--theme-accent-bg) 45%, transparent);',
-              'background: color-mix(in srgb, var(--theme-input-bg) 80%, transparent);',
-              styleProp
-          ])}
+    class={mergeClass(['bento flex flex-col gap-2 p-3', embedded ? 'bento-static' : '', className])}
+    style="--i: 0; {joinStyle([styleProp])}"
 >
     <!-- 头部：AI 为什么问、这组问题的标题 -->
     <div class="flex items-start gap-2">
         <Icon icon="mdi:help-circle-outline" class="mt-px size-4 shrink-0" style="color: var(--theme-accent-text);" />
         <div class="min-w-0 flex-1 leading-tight">
-            <div id={titleId} class="text-xs font-black tracking-tight">{group.title || '需要你的确认'}</div>
+            <div id={titleId} class="one-line text-sm font-black tracking-tight">{group.title || '需要你的确认'}</div>
             {#if group.description}
-                <div class="mt-0.5 text-[10px] leading-relaxed text-(--theme-modal-text)/55">
+                <div class="mt-0.5 text-sm leading-relaxed text-(--theme-modal-text)/55">
                     {group.description}
                 </div>
             {/if}
@@ -192,8 +186,8 @@
     </div>
 
     <!-- 进度：第 N / M 题 + 题号点（点即跳题；底色/划线区分 已答/已忽略/未答） -->
-    <div class="mt-2 flex items-center gap-2 border-t pt-2" style="border-color: var(--theme-divider-border);">
-        <span class="shrink-0 text-[10px] tabular-nums text-(--theme-modal-text)/45">{progressText(index, total)}</span>
+    <div class="glass flex items-center gap-2 rounded-(--radius-sm) p-2">
+        <span class="shrink-0 text-sm tabular-nums text-(--theme-modal-text)/45">{progressText(index, total)}</span>
         <!-- p-1 + -m-1：overflow-x-auto 会同时裁掉纵向内容（CSS 会把另一轴算成 auto），
              题号按钮的选中描边是 1px 外扩的 box-shadow，不留内边距会被裁掉上下边 -->
         <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 -m-1">
@@ -215,16 +209,13 @@
 
     <!-- 当前题：题号 + 题型标记 + 正文 + 说明 -->
     <div class="mt-2 flex flex-wrap items-center gap-1.5">
-        <span id={questionLabelId} class="text-xs leading-snug font-black">{current.question}</span>
+        <span id={questionLabelId} class="one-line text-sm leading-snug font-black">{current.question}</span>
         {#each questionBadges(current) as badge (badge)}
-            <span
-                class="sf-radius rounded-none border border-(--theme-divider-border) px-1 py-px text-[9px] text-(--theme-modal-text)/45"
-                >{badge}</span
-            >
+            <span class="glass rounded-(--radius-xs) px-2 py-0.5 text-sm text-(--theme-modal-text)/45">{badge}</span>
         {/each}
     </div>
     {#if current.description}
-        <div class="mt-0.5 text-[10px] leading-relaxed text-(--theme-modal-text)/50">{current.description}</div>
+        <div class="mt-0.5 text-sm leading-relaxed text-(--theme-modal-text)/50">{current.description}</div>
     {/if}
 
     <!-- 作答区：是否型 = 两段等宽文字 tab；单选/多选 = 原生控件行（可带次行说明）
@@ -232,16 +223,13 @@
          也可能是界面自补的那一行（见下方渲染）；选中即展开输入框，勾选态与文本都存在 `customOn` / `customText` 上。 -->
     {#snippet optionRow(opt: AskCardOption, control: 'radio' | 'checkbox', custom: boolean)}
         {@const on = custom ? isCustomOn(draft, current.id) : isPicked(draft, current.id, opt.value)}
-        <div
-            class="sf-radius rounded-none border transition-colors hover:border-(--theme-accent-bg)"
-            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-        >
-            <label class="flex cursor-pointer items-start gap-2 px-2.5 py-2">
+        <div class="bento-flat transition-colors hover:border-(--theme-accent-bg)">
+            <label class="flex cursor-pointer items-start gap-2 px-3 py-2">
                 <input
                     type={control}
                     name={radioName}
-                    class="mt-0.5 size-3.5 shrink-0"
-                    style="accent-color: var(--theme-accent-bg, #6366f1);"
+                    class="mt-0.5 size-4 shrink-0"
+                    style="accent-color: var(--theme-accent-bg);"
                     checked={on}
                     onchange={() =>
                         (edits = custom
@@ -251,16 +239,16 @@
                               : toggleCheck(draft, current.id, opt.value))}
                 />
                 <span class="min-w-0 flex-1">
-                    <span class="block text-xs leading-snug">{opt.label}</span>
+                    <span class="one-line block text-sm leading-snug">{opt.label}</span>
                     {#if opt.description}
-                        <span class="mt-0.5 block text-[10px] leading-relaxed text-(--theme-modal-text)/45">
+                        <span class="mt-0.5 block text-sm leading-relaxed text-(--theme-modal-text)/45">
                             {opt.description}
                         </span>
                     {/if}
                 </span>
             </label>
             {#if custom && on}
-                <div class="border-t px-2.5 py-2" style="border-color: var(--theme-divider-border);">
+                <div class="glass mx-2 mb-2 rounded-(--radius-sm) p-2">
                     <input
                         type="text"
                         value={item.customText}
@@ -273,8 +261,8 @@
                             // 与窗口级 Enter 同一语义：非最后一题先推进，最后一题才提交
                             enterAction()
                         }}
-                        class="w-full sf-radius rounded-none border px-2 py-1 text-xs outline-none transition-colors"
-                        style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
+                        class="w-full rounded-(--radius-sm) bg-transparent px-2 py-1.5 text-sm outline-none transition-colors"
+                        style="color: var(--theme-modal-text);"
                     />
                 </div>
             {/if}
@@ -372,15 +360,15 @@
                 onclick={submit}
                 disabled={!submittable}
                 backgroundImage="var(--theme-accent-bg)"
-                textColor="var(--theme-accent-text-on-bg, #fff)"
-                class="px-2.5 py-1 text-[10px] font-black transition-all hover:brightness-110"
+                textColor="var(--theme-accent-text-on-bg)"
+                class="px-3 py-1.5 text-sm font-black transition-all hover:brightness-110"
                 title={submittable ? '提交这一组作答' : blockerText(blockers)}>确认答案</Button
             >
         {/if}
     </div>
     {#if blockers.length > 0}
-        <div class="mt-1.5 flex items-start gap-1 text-[10px] leading-relaxed text-amber-400/90">
-            <Icon icon="mdi:alert-circle-outline" class="mt-px size-3 shrink-0" />
+        <div class="mt-1.5 flex items-start gap-1 text-sm leading-relaxed text-(--theme-warning-text)">
+            <Icon icon="mdi:alert-circle-outline" class="mt-px size-4 shrink-0" />
             <span>{blockerText(blockers)}</span>
         </div>
     {/if}

@@ -18,10 +18,8 @@
     import Icon from '@iconify/svelte'
     import SectionTitle from '$lib/components/ui/section-title.svelte'
     import FieldLabel from '$lib/components/ui/field-label.svelte'
-    import SettingRow from '$lib/components/ui/setting-row.svelte'
-    import Tabs from '$lib/components/ui/tabs.svelte'
     import { addToast } from '$lib/data/toast.svelte'
-    import { getGenPrefs, isAiEnabled, updateGenPrefs, type DangerMode } from '$lib/data/ai-prefs.svelte'
+    import { getGenPrefs, updateGenPrefs, type DangerMode } from '$lib/data/ai-prefs.svelte'
     import {
         createBlankAiProfile,
         getActiveProfileId,
@@ -40,7 +38,7 @@
     import SkillSection from '$lib/components/page/home/settings/skill-section.svelte'
     import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
-    import { DANGER_MODE_OPTIONS, ROW_TABS, TAB_ACCENT } from '$lib/components/page/home/settings/utils'
+    import { DANGER_MODE_OPTIONS } from '$lib/components/page/home/settings/utils'
 
     interface Props extends ComponentsProps {
         /**
@@ -59,23 +57,6 @@
 
     const aiProfiles = $derived(getAiProfiles())
     const aiActiveId = $derived(getActiveProfileId())
-    /** @desc 开关的显示态 = 持久化启用态 */
-    const aiEnabled = $derived(isAiEnabled())
-
-    async function toggleAiEnabled() {
-        await updateGenPrefs({ enabled: !getGenPrefs().enabled })
-        addToast(getGenPrefs().enabled ? 'AI 助手已启用' : 'AI 助手已禁用', 'success')
-    }
-
-    // ── 文字 tab ──
-    /**
-     * @desc 「启用 AI 助手」是功能总开关，没有比「启用 / 禁用」更具体的语义轴
-     * （关闭 = 悬浮窗隐藏且所有 AI 功能不可用），故两个分段取「启用 / 禁用」而非「开 / 关」。
-     */
-    const AI_ENABLED_TABS = [
-        { value: 'on', label: '启用' },
-        { value: 'off', label: '禁用' }
-    ]
 
     async function setDangerMode(mode: DangerMode) {
         await updateGenPrefs({ dangerMode: mode })
@@ -118,42 +99,16 @@
     <SectionTitle>
         <Icon
             icon={tab === 'ai-conn' ? 'mdi:connection' : 'mdi:shield-account-outline'}
-            class="size-4 shrink-0"
+            class="size-5 shrink-0"
             style="color: var(--theme-accent-text);"
         />
-        {tab === 'ai-conn' ? '启用 / 接入配置' : '权限 / 提示词'}
+        {tab === 'ai-conn' ? '接入配置' : '权限 / 提示词'}
     </SectionTitle>
-    <p class="mb-3 text-[10px] leading-4 text-(--theme-modal-text)/40">
-        {tab === 'ai-conn'
-            ? '开关 AI 助手悬浮窗，并管理多组「提供商 / 模型 / API Key」，点击配置即可切换；API Key 只保存在本机'
-            : '设置 AI 助手执行危险操作前的确认方式，以及它的角色人设'}
-    </p>
     <div class="flex flex-col gap-2">
-        {#if tab === 'ai-conn'}
-            <!-- 启用 AI 助手（独立开关，立即保存） -->
-            <SettingRow>
-                <div class="min-w-0">
-                    <FieldLabel label="启用 AI 助手" hint="关闭后隐藏悬浮窗，AI 功能一并停用" />
-                </div>
-                <Tabs
-                    items={AI_ENABLED_TABS}
-                    value={aiEnabled ? 'on' : 'off'}
-                    onchange={(v) => {
-                        if ((v === 'on') !== aiEnabled) void toggleAiEnabled()
-                    }}
-                    compact
-                    class={ROW_TABS}
-                    {...TAB_ACCENT}
-                />
-            </SettingRow>
-        {/if}
         <div class="grid grid-cols-1 gap-2 xl:grid-cols-2 xl:gap-x-4">
             {#if tab === 'ai'}
                 <!-- 危险操作权限（独立设置，立即保存） -->
-                <div
-                    class="sf-radius rounded-none border px-3 py-2.5"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                >
+                <div class="bento-flat px-4 py-3">
                     <FieldLabel label="危险操作权限" hint="AI 删除工程、清空数据等操作前的确认方式" />
                     <div class="mt-2 flex flex-col gap-1">
                         {#each DANGER_MODE_OPTIONS as opt (opt.value)}
@@ -161,7 +116,7 @@
                             <button
                                 onclick={() => setDangerMode(opt.value)}
                                 class={[
-                                    'flex items-center gap-2 rounded-none border px-2.5 py-1.5 text-left transition-colors',
+                                    'flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors',
                                     active ? 'border-(--theme-accent-bg)' : 'hover:bg-(--theme-modal-text)/5'
                                 ].join(' ')}
                                 style={active
@@ -174,12 +129,9 @@
                                         ? 'size-3.5 shrink-0 text-(--theme-accent-text)'
                                         : 'size-3.5 shrink-0 text-(--theme-modal-text)/30'}
                                 />
-                                <span class="min-w-0 flex-1">
-                                    <span class="block text-xs font-medium text-(--theme-modal-text)/80"
-                                        >{opt.label}</span
-                                    >
-                                    <span class="block text-[10px] text-(--theme-modal-text)/40">{opt.desc}</span>
-                                </span>
+                                <span class="min-w-0 flex-1 one-line text-sm text-(--theme-modal-text)"
+                                    >{opt.label}</span
+                                >
                             </button>
                         {/each}
                     </div>
@@ -187,29 +139,23 @@
             {/if}
             {#if tab === 'ai-conn'}
                 <!-- AI配置文件设置：独占整行，内部列表双列 -->
-                <div
-                    class="sf-radius rounded-none border px-3 py-2.5 xl:col-span-2"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                >
+                <div class="bento-flat px-4 py-3 xl:col-span-2">
                     <div class="mb-2 flex items-center justify-between">
                         <FieldLabel label="AI 配置文件" class="mb-0" />
                         <button
                             onclick={handleAddAiProfile}
-                            class="inline-flex items-center gap-1 rounded-none px-2.5 py-1 text-[10px] font-medium transition-all hover:brightness-110"
-                            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);"
+                            class="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all hover:brightness-110"
+                            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                         >
                             <Icon icon="mdi:plus" class="size-3" />
                             新建
                         </button>
                     </div>
-                    <p class="mb-2 text-[10px] leading-4 text-(--theme-modal-text)/40">
-                        点击配置即可切换；右侧按钮用于编辑与删除
-                    </p>
                     <div class="mb-1.5 grid grid-cols-1 gap-1 xl:grid-cols-2 xl:gap-x-4">
                         {#each aiProfiles as p (p.id)}
                             {@const isActive = p.id === aiActiveId}
                             <div
-                                class="sf-radius flex items-center gap-2 rounded-none border px-2.5 py-1.5 transition-colors"
+                                class="flex items-center gap-2 rounded-xl bg-(--theme-input-bg) px-3 py-2 transition-colors"
                                 style="border-color: {isActive
                                     ? 'color-mix(in srgb, var(--theme-accent-bg) 45%, transparent)'
                                     : 'var(--theme-divider-border)'}; background: color-mix(in srgb, var(--theme-accent-bg) {isActive
@@ -233,26 +179,26 @@
                                         <span class="truncate">{p.label}</span>
                                         {#if isActive}
                                             <span
-                                                class="shrink-0 rounded-none bg-(--theme-accent-bg)/20 px-1 py-px text-[9px] text-(--theme-accent-text)"
+                                                class="shrink-0 rounded-xl bg-(--theme-accent-bg)/20 px-1 py-px text-xs text-(--theme-accent-text)"
                                                 >当前</span
                                             >
                                         {/if}
                                     </span>
-                                    <span class="w-full truncate pl-5 text-[10px] text-(--theme-modal-text)/40">
+                                    <span class="w-full truncate pl-5 text-xs text-(--theme-modal-text)/40">
                                         {p.model} · {p.baseUrl}
                                     </span>
                                 </button>
                                 <div class="flex shrink-0 items-center gap-0.5">
                                     <button
                                         onclick={() => setAiEditTarget(p)}
-                                        class="rounded-none p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-accent-text)"
+                                        class="rounded-xl p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-accent-text)"
                                         title="编辑此配置"
                                     >
                                         <Icon icon="mdi:pencil-outline" class="size-3.5" />
                                     </button>
                                     <button
                                         onclick={() => handleDeleteAiProfile(p)}
-                                        class="rounded-none p-1 text-(--theme-modal-text)/35 transition-colors hover:text-red-400"
+                                        class="rounded-xl p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-danger-text)"
                                         title="删除此配置"
                                     >
                                         <Icon icon="mdi:trash-can-outline" class="size-3.5" />
@@ -265,26 +211,20 @@
             {/if}
             {#if tab === 'ai'}
                 <!-- 提示词设置 -->
-                <div
-                    class="sf-radius rounded-none border px-3 py-2.5"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                >
+                <div class="bento-flat px-4 py-3">
                     <FieldLabel
                         label="提示词设置"
                         hint="人设提示词与模型配置分开保存；Buff 命名规则与黑话词典是内置技能"
                     />
                     <div class="mt-2 flex flex-col gap-1">
-                        <div
-                            class="sf-radius flex items-center gap-2 rounded-none border px-2.5 py-1.5"
-                            style="border-color: var(--theme-divider-border);"
-                        >
+                        <div class="flex items-center gap-2 rounded-xl bg-(--theme-input-bg) px-3 py-2">
                             <div class="min-w-0 flex-1">
                                 <FieldLabel label="人设提示词" hint="AI 助手的角色与行为规则" />
                             </div>
                             <button
                                 onclick={() => setPromptEditOpen(true)}
-                                class="inline-flex shrink-0 items-center gap-1 rounded-none px-2.5 py-1 text-[10px] font-medium transition-all hover:brightness-110"
-                                style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);"
+                                class="inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all hover:brightness-110"
+                                style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                             >
                                 <Icon icon="mdi:pencil-outline" class="size-3" />
                                 编辑
@@ -297,10 +237,7 @@
 
         <!-- 技能卡管理（主动 / 被动）：从助手头部 ⚡ 面板迁移至此 -->
         {#if tab === 'ai'}
-            <div
-                class="sf-radius mt-2 rounded-none border px-3 py-2.5"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-            >
+            <div class="bento-flat mt-2 px-4 py-3">
                 <SkillSection />
             </div>
         {/if}

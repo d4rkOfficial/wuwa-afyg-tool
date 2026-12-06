@@ -21,7 +21,7 @@ const ctxOf = (target: 'project' | 'buff-set'): GenerateToolContext => ({
 describe('条件规则：按生成目标裁剪', () => {
     it('Buff 集目标：钉死 charIdx 一律 0，且不出现工程侧独有的 buffActive', () => {
         const text = renderConditionRules('character', 'buff-set')
-        assert.match(text, /库内没有配队\/槽位概念/)
+        assert.match(text, /库内没有编队\/槽位概念/)
         assert.match(text, /charIdx \*\*一律写 0\*\*/)
         assert.doesNotMatch(text, /buffActive/)
         assert.doesNotMatch(text, /工程 Buff 配置/)
@@ -32,7 +32,7 @@ describe('条件规则：按生成目标裁剪', () => {
         assert.match(text, /工程 Buff 配置/)
         assert.match(text, /buffActive/)
         assert.match(text, /只写 0（本角色）或 -1（出伤者）/)
-        assert.doesNotMatch(text, /库内没有配队\/槽位概念/)
+        assert.doesNotMatch(text, /库内没有编队\/槽位概念/)
     })
 
     it('两种目标都带 rules 段（伤害名 / 面板 / 敌人类型多选 + 同类一条）', () => {
@@ -81,7 +81,7 @@ describe('系统提示装配', () => {
         }
         assert.match(rendered, /短名优先/, '自定义命名规则应注入')
         assert.match(rendered, /共鸣解放伤害/, '乘区白名单表应注入')
-        assert.match(rendered, /库内没有配队\/槽位概念/, 'Buff 集目标的槽位口径应注入')
+        assert.match(rendered, /库内没有编队\/槽位概念/, 'Buff 集目标的槽位口径应注入')
     })
 })
 

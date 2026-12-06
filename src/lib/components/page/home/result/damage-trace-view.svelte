@@ -33,11 +33,11 @@
     // 其中 4 个色值逐字取自 `$lib/calc/utils.ts` 的 `TYPE_COLORS`（base/weapon/echo/enemy
     // 对应「其它/协同/变奏技能/共鸣解放」）——这是刻意的同一套来源色，改一处要同步另一处。
     const SRC_COLOR: Record<TracePart['sourceType'], string> = {
-        base: '#9aa3ad',
-        weapon: '#e0a458',
-        echo: '#86b8a0',
+        base: 'var(--theme-type-其它)',
+        weapon: 'var(--theme-type-协同)',
+        echo: 'var(--theme-type-变奏技能)',
         buff: 'var(--theme-accent-text)',
-        enemy: '#d18a8a',
+        enemy: 'var(--theme-type-共鸣解放)',
         panel: 'var(--theme-modal-text)'
     }
 
@@ -301,7 +301,7 @@
     }}
 />
 
-<div bind:this={rootEl} class="space-y-2 text-xs {className}" style={styleProp || ''}>
+<div bind:this={rootEl} class="space-y-3 text-sm {className}" style={styleProp || ''}>
     <!-- 计算过程多项式链：每个单项式可 hover/click 查看来源（hover 预览，click 固定常开） -->
     <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
         {#each chips as c, i (i)}
@@ -317,19 +317,17 @@
                 onblur={() => {
                     if (!pinned) tip = null
                 }}
-                class="inline-flex cursor-help items-baseline gap-1 rounded-none border px-1.5 py-0.5 transition-all hover:opacity-75"
+                class="glass inline-flex cursor-help items-baseline gap-1.5 rounded-full px-3 py-1.5 transition-all hover:opacity-80"
                 style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-modal-bg) 30%, transparent);"
             >
-                <span class="text-[10px] font-medium" style="color: var(--theme-modal-text); opacity: 0.4;"
-                    >{c.label}</span
-                >
+                <span class="text-sm font-medium" style="color: var(--theme-modal-text); opacity: 0.5;">{c.label}</span>
                 <span class="font-mono font-black tabular-nums" style="color: var(--theme-accent-text);">{c.value}</span
                 >
             </button>
         {/each}
         <span class="select-none opacity-50">=</span>
         <span
-            class="rounded-none px-1.5 py-0.5 font-mono text-[13px] font-black tabular-nums [text-shadow:0_0_3px_var(--theme-halo-color)]"
+            class="rounded-full px-3 py-1.5 font-mono text-sm font-black tabular-nums [text-shadow:0_0_3px_var(--theme-halo-color)]"
             style="color: var(--theme-accent-text);"
         >
             {fmt(seg.expected)}
@@ -337,7 +335,7 @@
     </div>
 
     <!-- 汇总：合计期望 / 不暴击 / 暴击 / 未命中（三者都是「本条目全部段数」的合计，不是每段值） -->
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]" style="color: var(--theme-modal-text);">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" style="color: var(--theme-modal-text);">
         {#if missed}
             <span class="tabular-nums"
                 ><span style="color: var(--theme-rigcrit-from);">未命中</span> 合计期望
@@ -370,16 +368,16 @@
             role="tooltip"
             onpointerenter={clearClose}
             onpointerleave={scheduleClose}
-            class="animate-pop-in fixed z-(--z-top) w-[36rem] max-w-[85vw] overflow-hidden rounded-none border backdrop-blur-xl"
+            class="glass animate-pop-in fixed z-(--z-top) w-[36rem] max-w-[85vw] overflow-hidden rounded-(--radius-lg)"
             style="left: {tipPos.left}px; top: {tipPos.top}px; background: color-mix(in srgb, var(--theme-modal-bg) 94%, transparent); border-color: var(--theme-divider-border);"
         >
             <div
-                class="flex items-center justify-between gap-2 border-b px-3 py-1.5"
+                class="flex items-center justify-between gap-2 px-4 py-2.5"
                 style="border-color: var(--theme-divider-border);"
             >
-                <span class="text-[11px] font-black" style="color: var(--theme-modal-text);">{tip.chip.label}</span>
+                <span class="text-sm font-black" style="color: var(--theme-modal-text);">{tip.chip.label}</span>
                 <span class="flex items-center gap-2">
-                    <span class="font-mono text-[11px] font-black" style="color: var(--theme-accent-text);"
+                    <span class="font-mono text-sm font-black" style="color: var(--theme-accent-text);"
                         >{tip.chip.value}</span
                     >
                     <button
@@ -388,7 +386,7 @@
                             e.stopPropagation()
                             closeTip()
                         }}
-                        class="shrink-0 rounded-none text-[11px] leading-none transition-colors hover:opacity-70"
+                        class="shrink-0 rounded-full text-sm leading-none transition-colors hover:opacity-70"
                         style="color: var(--theme-modal-text); opacity: 0.5;"
                         aria-label="收起来源"
                     >
@@ -396,7 +394,7 @@
                     </button>
                 </span>
             </div>
-            <div class="theme-scrollbar max-h-56 space-y-1 overflow-y-auto px-3 py-2">
+            <div class="theme-scrollbar max-h-64 space-y-1.5 overflow-y-auto px-4 py-3">
                 {#each traceRows as row (row.key)}
                     {#if row.kind === 'folder'}
                         <div
@@ -408,7 +406,7 @@
                                 type="button"
                                 onclick={() => toggleTraceFolder(row.key)}
                                 aria-expanded={!collapsedTraceFolders.has(row.key)}
-                                class="flex size-4 shrink-0 items-center justify-center rounded-none transition-colors hover:bg-(--theme-modal-text)/10"
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-(--theme-modal-text)/10"
                                 title={row.path.join('\\')}
                             >
                                 <Icon
@@ -442,12 +440,12 @@
                     {/if}
                 {/each}
                 {#if !traceRows.length}
-                    <div class="text-[10px]" style="opacity: 0.5;">无细分来源</div>
+                    <div class="text-sm" style="opacity: 0.5;">无细分来源</div>
                 {/if}
             </div>
             {#if tip.chip.detail}
                 <div
-                    class="border-t px-3 py-1.5 text-[10px]"
+                    class="px-4 py-2.5 text-sm"
                     style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); opacity: 0.6;"
                 >
                     {tip.chip.detail}

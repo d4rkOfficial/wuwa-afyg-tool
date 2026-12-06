@@ -10,7 +10,6 @@
     import qrcode from 'qrcode-generator'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
-    import FieldLabel from '$lib/components/ui/field-label.svelte'
     import { mergeClass } from '$lib/utils/component-style'
     import { formatShareCountdown, isShareSnapshotExpired } from '$lib/data/share.utils'
     import type { ShareSnapshot } from '$lib/data/share.utils'
@@ -74,20 +73,29 @@
 
     {#if snapshot}
         <div class="grid grid-cols-2 gap-3">
-            {#each qrCards as card (card.key)}
-                <div class="flex flex-col items-center gap-2">
+            {#each qrCards as card, index (card.key)}
+                <div class="bento flex flex-col items-center gap-2 p-3" style="--i: {index}">
                     <!-- 二维码固定黑码白底：不跟主题走，深色主题下才扫得出来 -->
-                    <div class="aspect-square w-full max-w-[132px] p-2" style="background: #fff; color: #000;">
+                    <div
+                        class="aspect-square w-full max-w-[132px] rounded-(--radius-sm) p-2"
+                        style="background: var(--theme-mask-paper); color: var(--theme-mask-ink);"
+                    >
                         {@html card.svg}
                     </div>
-                    <span class="text-[11px] leading-none text-(--theme-modal-text)/60">{card.label}</span>
+                    <span class="flex size-6 items-center justify-center" title={card.label} aria-label={card.label}>
+                        <Icon
+                            icon={card.key === 'tool' ? 'mdi:tools' : 'mdi:flash-outline'}
+                            class="size-4"
+                            style="color: var(--theme-accent-text);"
+                        />
+                    </span>
                 </div>
             {/each}
         </div>
 
-        <div class="mt-4 flex flex-col gap-3">
-            <div>
-                <FieldLabel label="工具箱分享链接" />
+        <div class="mt-3 flex flex-col gap-2">
+            <div class="bento-flat flex items-center gap-2 p-2">
+                <Icon icon="mdi:link-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
                 <input
                     type="text"
                     readonly
@@ -96,12 +104,11 @@
                     onfocus={selectAll}
                     spellcheck="false"
                     aria-label="工具箱分享链接"
-                    class="mt-1 w-full cursor-text rounded-none border px-2.5 py-1.5 text-[11px] text-(--theme-modal-text) outline-none"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                    class="one-line min-w-0 flex-1 bg-transparent px-1 text-sm text-(--theme-modal-text) outline-none"
                 />
             </div>
-            <div>
-                <FieldLabel label="简表速览分享链接" />
+            <div class="bento-flat flex items-center gap-2 p-2">
+                <Icon icon="mdi:flash-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
                 <input
                     type="text"
                     readonly
@@ -110,19 +117,18 @@
                     onfocus={selectAll}
                     spellcheck="false"
                     aria-label="简表速览分享链接"
-                    class="mt-1 w-full cursor-text rounded-none border px-2.5 py-1.5 text-[11px] text-(--theme-modal-text) outline-none"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                    class="one-line min-w-0 flex-1 bg-transparent px-1 text-sm text-(--theme-modal-text) outline-none"
                 />
             </div>
         </div>
 
         <div
-            class="mt-4 flex items-center justify-center gap-1.5 border-t pt-3 text-[11px] text-(--theme-modal-text)/50"
-            style="border-color: var(--theme-divider-border);"
+            class="glass mt-3 flex items-center justify-center gap-2 rounded-(--radius-sm) px-3 py-2 text-sm text-(--theme-modal-text)/55"
         >
-            <Icon icon="mdi:timer-sand" class="size-3.5" />
-            <span>分享过期倒计时</span>
-            <span class="text-xs font-black tabular-nums text-(--theme-accent-text)">{remainingLabel}</span>
+            <span title="分享过期倒计时" aria-label="分享过期倒计时">
+                <Icon icon="mdi:timer-sand" class="size-4" />
+            </span>
+            <span class="text-sm font-black tabular-nums text-(--theme-accent-text)">{remainingLabel}</span>
         </div>
     {/if}
 </Modal>

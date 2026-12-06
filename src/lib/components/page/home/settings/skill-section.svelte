@@ -43,7 +43,7 @@
 
     /** @desc 次要动作按钮的统一规格（导出 / 导入 这一族；`bare` 档的 `ui/Button` 不带焦点层，故自带 outline） */
     const ACTION_BTN =
-        'h-7 shrink-0 gap-1 rounded-none border border-(--theme-divider-border) px-2.5 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text) focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-(--theme-accent-bg)'
+        'glass h-8 shrink-0 gap-1 rounded-(--radius-sm) px-2.5 text-sm text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-(--theme-accent-bg)'
 
     onMount(() => {
         void loadSkills()
@@ -97,137 +97,120 @@
     }
 </script>
 
-<div class={mergeClass(['flex flex-col gap-2', className])} style={styleProp}>
-    <div class="flex items-start gap-2">
-        <Icon
-            icon="mdi:lightning-bolt-outline"
-            class="mt-0.5 size-4 shrink-0"
-            style="color: var(--theme-accent-text);"
-        />
-        <div class="min-w-0 flex-1 text-xs leading-5 text-(--theme-modal-text)/60">
-            <span class="font-black text-(--theme-modal-text)/80">技能</span>
-            是给助手的操作规范：<span class="text-(--theme-accent-text)">主动</span>技能由助手判断需要时启用，
-            <span class="text-(--theme-accent-text)">被动</span
-            >技能每轮都会生效。内置技能可改描述、正文与启停，但不能删除。
-        </div>
-    </div>
-
-    <div class="flex items-center gap-1.5">
-        <span class="text-[10px] tabular-nums text-(--theme-modal-text)/40">
-            {enabledCount}/{skills.length} 启用
-        </span>
-        <div class="flex-1"></div>
-        <Button
-            variant="icon-text"
-            size="none"
-            bare
-            onclick={() => openEditor()}
-            backgroundImage="var(--theme-accent-bg)"
-            textColor="var(--theme-accent-text-on-bg)"
-            class="h-7 gap-1 px-2.5 text-xs font-medium transition-all hover:brightness-110"
-        >
-            <Icon icon="mdi:plus" class="size-3.5" />
-            新建技能
-        </Button>
-        <Button
-            variant="icon-text"
-            size="none"
-            bare
-            onclick={exportSkills}
-            class={ACTION_BTN}
-            title="导出全部技能为 JSON"
-        >
-            <Icon icon="mdi:download-outline" class="size-3.5" />
-            导出
-        </Button>
-        <input
-            type="file"
-            accept=".json,application/json"
-            class="hidden"
-            bind:this={importInput}
-            onchange={handleImport}
-        />
-        <Button
-            variant="icon-text"
-            size="none"
-            bare
-            onclick={() => importInput?.click()}
-            class={ACTION_BTN}
-            title="从 JSON 导入技能（同名跳过）"
-        >
-            <Icon icon="mdi:upload-outline" class="size-3.5" />
-            导入
-        </Button>
-    </div>
-
-    <div class="space-y-1.5">
-        {#each skills as skill (skill.id)}
-            <div
-                class="sf-radius flex items-center gap-2 border px-2.5 py-1.5"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+<div class={mergeClass(['flex flex-col', className])} style={styleProp}>
+    <section class="bento flex flex-col gap-3 p-5" style="--i: 0">
+        <div class="flex items-center gap-2">
+            <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+            <span class="one-line min-w-0 flex-1 text-sm font-black tracking-tight">技能</span>
+            <span class="shrink-0 text-sm tabular-nums text-(--theme-modal-text)/45">
+                {enabledCount}/{skills.length}
+            </span>
+            <Button
+                variant="icon-text"
+                size="none"
+                bare
+                onclick={() => openEditor()}
+                backgroundImage="var(--theme-accent-bg)"
+                textColor="var(--theme-accent-text-on-bg)"
+                class="h-8 gap-1 px-3 text-sm font-medium transition-all hover:brightness-110"
             >
-                <Tabs
-                    items={ENABLED_TABS}
-                    value={skill.enabled ? 'on' : 'off'}
-                    onchange={(v) => {
-                        if ((v === 'on') !== skill.enabled) void toggleSkillEnabled(skill.id)
-                    }}
-                    compact
-                    class={ROW_TABS}
-                    backgroundImage="var(--theme-accent-bg)"
-                    textColor="var(--theme-accent-text-on-bg)"
-                />
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5">
-                        <span class="truncate text-xs font-black tracking-tight">{skill.name}</span>
-                        <Chip
-                            class={skill.mode === 'passive'
-                                ? 'shrink-0 bg-(--theme-accent-bg)/20 text-(--theme-accent-text)'
-                                : 'shrink-0 text-(--theme-modal-text)/50'}
-                            style={skill.mode === 'active'
-                                ? 'background: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);'
-                                : ''}
-                        >
-                            {SKILL_MODE_LABELS[skill.mode]}
-                        </Chip>
-                        {#if skill.builtin}
-                            <span class="shrink-0 text-[10px] text-(--theme-modal-text)/40">内置</span>
-                        {/if}
-                        {#if !skill.enabled}
-                            <span class="shrink-0 text-[10px] text-(--theme-modal-text)/40">已禁用</span>
-                        {/if}
-                    </div>
-                    <div class="truncate text-[10px] text-(--theme-modal-text)/40">
-                        {skill.description || '（无描述）'}
-                    </div>
-                </div>
-                <button
-                    onclick={() => openEditor(skill)}
-                    class="shrink-0 rounded-none p-1 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                    title="编辑（名称 / 描述 / 正文 / 类型 / 启停）"
-                >
-                    <Icon icon="mdi:pencil-outline" class="size-3.5" />
-                </button>
-                {#if !skill.builtin}
-                    <button
-                        onclick={() => handleDelete(skill)}
-                        class="shrink-0 rounded-none p-1 text-(--theme-modal-text)/40 transition-colors hover:text-red-400"
-                        title="删除"
-                    >
-                        <Icon icon="mdi:delete-outline" class="size-3.5" />
-                    </button>
-                {/if}
-            </div>
-        {/each}
-        {#if skills.length === 0}
-            <EmptyState size="sm">暂无技能卡，点「新建技能」添加</EmptyState>
-        {/if}
-    </div>
+                <Icon icon="mdi:plus" class="size-4" />
+                新建技能
+            </Button>
+            <Button
+                variant="icon-text"
+                size="none"
+                bare
+                onclick={exportSkills}
+                class={ACTION_BTN}
+                title="导出全部技能为 JSON"
+            >
+                <Icon icon="mdi:download-outline" class="size-4" />
+                导出
+            </Button>
+            <input
+                type="file"
+                accept=".json,application/json"
+                class="hidden"
+                bind:this={importInput}
+                onchange={handleImport}
+            />
+            <Button
+                variant="icon-text"
+                size="none"
+                bare
+                onclick={() => importInput?.click()}
+                class={ACTION_BTN}
+                title="从 JSON 导入技能（同名跳过）"
+            >
+                <Icon icon="mdi:upload-outline" class="size-4" />
+                导入
+            </Button>
+        </div>
 
-    <p class="text-[10px] leading-4 text-(--theme-modal-text)/35">
-        导出格式为 <span class="font-mono">{'{ kind: "wuwa-afyg-skills", skills: [...] }'}</span
-        >，导入时同名技能自动跳过。
-    </p>
+        <div class="space-y-2">
+            {#each skills as skill, index (skill.id)}
+                <div class="bento-flat flex items-center gap-3 px-3 py-2.5" style="--i: {index + 1}">
+                    <Tabs
+                        items={ENABLED_TABS}
+                        value={skill.enabled ? 'on' : 'off'}
+                        onchange={(v) => {
+                            if ((v === 'on') !== skill.enabled) void toggleSkillEnabled(skill.id)
+                        }}
+                        compact
+                        class={ROW_TABS}
+                        backgroundImage="var(--theme-accent-bg)"
+                        textColor="var(--theme-accent-text-on-bg)"
+                    />
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="one-line text-sm font-black tracking-tight">{skill.name}</span>
+                            <Chip
+                                class={skill.mode === 'passive'
+                                    ? 'shrink-0 bg-(--theme-accent-bg)/20 text-(--theme-accent-text)'
+                                    : 'shrink-0 text-(--theme-modal-text)/50'}
+                                style={skill.mode === 'active'
+                                    ? 'background: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);'
+                                    : ''}
+                            >
+                                {SKILL_MODE_LABELS[skill.mode]}
+                            </Chip>
+                            {#if skill.builtin}
+                                <span class="shrink-0 text-sm text-(--theme-modal-text)/40">内置</span>
+                            {/if}
+                            {#if !skill.enabled}
+                                <span class="shrink-0 text-sm text-(--theme-modal-text)/40">已禁用</span>
+                            {/if}
+                        </div>
+                        {#if skill.description}
+                            <div class="one-line text-sm text-(--theme-modal-text)/40">
+                                {skill.description}
+                            </div>
+                        {/if}
+                    </div>
+                    <button
+                        onclick={() => openEditor(skill)}
+                        class="glass shrink-0 rounded-(--radius-xs) p-1.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                        title="编辑（名称 / 描述 / 正文 / 类型 / 启停）"
+                    >
+                        <Icon icon="mdi:pencil-outline" class="size-4" />
+                    </button>
+                    {#if !skill.builtin}
+                        <button
+                            onclick={() => handleDelete(skill)}
+                            class="glass shrink-0 rounded-(--radius-xs) p-1.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
+                            title="删除"
+                        >
+                            <Icon icon="mdi:delete-outline" class="size-4" />
+                        </button>
+                    {/if}
+                </div>
+            {/each}
+            {#if skills.length === 0}
+                <EmptyState size="sm">暂无技能卡</EmptyState>
+            {/if}
+        </div>
+    </section>
 </div>
 
 {#if editorOpen}

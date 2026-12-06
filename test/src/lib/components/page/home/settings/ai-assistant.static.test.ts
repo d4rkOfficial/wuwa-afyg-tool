@@ -30,7 +30,7 @@ test('助手回复直接贴左侧渲染 Markdown，放大 25%，不带前缀 / �
     assert.equal(source.includes('icon="mdi:format-text"'), false, '回复前缀图标不应出现在源码里')
     assert.match(
         source,
-        /act\.kind === 'text'[\s\S]*?<div class="ai-md min-w-0 max-w-full pl-1\.5 text-\[15px\] leading-relaxed">[\s\S]*?\{@html renderMd\(act\.text \?\? ''\)\}/
+        /act\.kind === 'text'[\s\S]*?<div class="ai-md min-w-0 max-w-full pl-1\.5 text-base leading-relaxed">[\s\S]*?\{@html renderMd\(act\.text \?\? ''\)\}/
     )
 })
 

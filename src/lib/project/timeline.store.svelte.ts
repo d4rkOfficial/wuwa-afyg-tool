@@ -39,7 +39,7 @@ import { customHitRatioBase as customHitRatio } from '$lib/timeline/custom-hit'
 import { isResponseHit } from '$lib/timeline/response'
 import { addToast } from '$lib/data/toast.svelte'
 import { getCharElementMap as getSharedCharElementMap, setCharElements } from '$lib/data/char-elements.svelte'
-import { getKeyMapEntries, getDefaultBlockKey } from '$lib/data/keymap.svelte'
+import { getKeyMapEntries, getDefaultBlockKey, type KeyMapEntry } from '$lib/data/keymap.svelte'
 import { getInputShortcutId } from '$lib/data/shortcuts.svelte'
 import { registerDragCancel } from '$lib/utils/drag-guard'
 import { syncRefLineTiming, timingRefLineIds, type TimingEntry } from '$lib/timeline/ref-line-timing'
@@ -348,18 +348,53 @@ export function setQuickCharIndex(i: number) {
     if (i >= 0 && i < count) _quickCharIndex = i
 }
 
+/** @desc 重置快速输入会话：清空输入栈、收起会被快速输入挡住/误触的浮层菜单 */
+const resetQuickSession = () => {
+    _quickStack = []
+    _contextMenu = null
+    _trackMenu = null
+    _blockMenu = null
+    _multiBlockMenu = null
+    _blockKeyPickerId = null
+}
+
 export function toggleQuickMode() {
     _quickMode = !_quickMode
     _quickCharIndex = 0
-    if (_quickMode) {
-        _quickStack = []
-        _contextMenu = null
-        _trackMenu = null
-        _blockMenu = null
-        _multiBlockMenu = null
-        _blockKeyPickerId = null
-    }
+    if (_quickMode) resetQuickSession()
     addToast(_quickMode ? '快速排轴模式已开启' : '快速排轴模式已关闭', _quickMode ? 'success' : 'info')
+}
+
+/**
+ * @desc 轨道索引 → 快速输入角色索引。
+ * 轨道列表只保留「角色 + 武器都配置」的槽位，空槽会让轨道索引与队伍槽位错位，
+ * 因此按角色名回查队伍槽位，再取该角色在有效槽位中的序号。
+ */
+const quickCharIndexForTrack = (trackIndex: number): number => {
+    const names = getTeamCharNames()
+    const name = names[trackIndex]
+    if (!name) return -1
+    const slot = _team.find((s) => s.character === name)
+    if (!slot?.character) return -1
+    const index = names.indexOf(slot.character)
+    return index >= 0 ? index : trackIndex
+}
+
+/**
+ * @desc 点轨道头像进入快速排轴并选中该角色。
+ * 已开启时只切换角色：不重置输入栈，重复点同一头像也无副作用。
+ */
+export function enterQuickMode(trackIndex: number) {
+    const charIndex = quickCharIndexForTrack(trackIndex)
+    if (charIndex < 0) return
+    if (_quickMode) {
+        _quickCharIndex = charIndex
+        return
+    }
+    _quickMode = true
+    _quickCharIndex = charIndex
+    resetQuickSession()
+    addToast('快速排轴模式已开启', 'success')
 }
 
 // 特殊切人状态：读取最新输入的操作块（dir=1 向前循环 none→intro→switchback，dir=-1 向后）
@@ -385,7 +420,10 @@ export function cycleQuickSpecial(dir: 1 | -1 = 1) {
         b.id === block.id ? { ...b, intro: next === 'intro', switchback: next === 'switchback' } : b
     )
     save()
-    addToast(next === 'none' ? '已取消特殊切人' : next === 'intro' ? '已设置变奏入场' : '已设置为切回', 'success')
+    addToast(
+        next === 'none' ? '已切换为常规切人' : next === 'intro' ? '已切换为变奏入场' : '已切换为切回角色',
+        'success'
+    )
 }
 
 export function quickCycleChar() {
@@ -409,15 +447,15 @@ function quickBlockWidth(key: string, desc: string): number {
 }
 
 /** @desc 操作块文本用的字体（与 DOM 的 text-sm + 全局衬线字体一致） */
-const BLOCK_FONT = "14px 'FangXinShu', system-ui, sans-serif"
+const BLOCK_FONT = "16px 'FangXinShu', system-ui, sans-serif"
 
 let _measureCtx: CanvasRenderingContext2D | null | undefined
-/** @desc 用 canvas 实测文本宽度（同字体），比「字符数 × 14px」的粗估准确（中英混排/数字尤甚） */
+/** @desc 用 canvas 实测文本宽度（同字体），比「字符数 × 16px」的粗估准确（中英混排/数字尤甚） */
 function measureTextWidth(text: string, font: string): number {
     if (_measureCtx === undefined) {
         _measureCtx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
     }
-    if (!_measureCtx) return text.length * 14
+    if (!_measureCtx) return text.length * 16
     _measureCtx.font = font
     return _measureCtx.measureText(text).width
 }
@@ -425,10 +463,10 @@ function measureTextWidth(text: string, font: string): number {
 function estimateInnerWidth(key: string, desc: string, chips = 0): number {
     const hasIcon =
         _uiBtnIcons.some(([n, url]) => n === key && url) || GAMEPAD_BUTTONS.some((b) => b.id === key && b.icon)
-    let inner = hasIcon ? 40 : measureTextWidth(key, BLOCK_FONT)
-    if (desc) inner += 4 + measureTextWidth(desc, BLOCK_FONT)
+    let inner = hasIcon ? 36 : measureTextWidth(key, BLOCK_FONT)
+    if (desc) inner += 6 + measureTextWidth(desc, BLOCK_FONT)
     inner += chips * 28
-    return Math.max(56, inner + 22)
+    return Math.max(72, inner + 24)
 }
 
 /** @desc 块宽估算缓存（key+desc → width；formatTimeline 每块调用，避免 O(N²) 同款查找） */
@@ -462,12 +500,14 @@ function estimateOpBlockWidth(block: OpBlock): number {
     return result
 }
 
-export function quickInput(rawKey: string): string | null {
+/** @desc 快速输入条目：按物理键排序，供悬浮按键条从左到右稳定排列 */
+export function getQuickEntries(): KeyMapEntry[] {
+    return [...getKeyMapEntries()].sort((a, b) => a.physical.localeCompare(b.physical))
+}
+
+/** @desc 快速输入核心（不依赖键盘事件）：键盘与悬浮按键条共用同一段追加逻辑 */
+const quickInputByKeyMapEntry = (entry: KeyMapEntry): string | null => {
     if (!_quickMode) return null
-    // 输入键由快捷键配置决定（与 keymap 存储的 physical 无关）；命中后按 keymap entry 取操作块键/标签
-    const entryId = getInputShortcutId(rawKey)
-    const entry = entryId ? getKeyMapEntries().find((e) => e.id === entryId) : undefined
-    if (!entry) return null
     const names = getTeamCharNames()
     if (names.length === 0 || _quickCharIndex >= names.length) return null
     const storedKey = getDefaultBlockKey(entry.id) || entry.blockKey
@@ -481,6 +521,22 @@ export function quickInput(rawKey: string): string | null {
     const id = addOpBlock(_quickCharIndex, pos, storedKey, '', 'none', true)
     if (id) _quickStack.push({ type: 'op', id })
     return id
+}
+
+export function quickInput(rawKey: string): string | null {
+    if (!_quickMode) return null
+    // 输入键由快捷键配置决定（与 keymap 存储的 physical 无关）；命中后按 keymap entry 取操作块键/标签
+    const entryId = getInputShortcutId(rawKey)
+    const entry = entryId ? getKeyMapEntries().find((e) => e.id === entryId) : undefined
+    if (!entry) return null
+    return quickInputByKeyMapEntry(entry)
+}
+
+/** @desc 悬浮按键条点击入口：直接按 keymap 条目 id 快速输入，不经过键盘事件 */
+export function quickInputByEntry(entryId: string): string | null {
+    const entry = getKeyMapEntries().find((e) => e.id === entryId)
+    if (!entry) return null
+    return quickInputByKeyMapEntry(entry)
 }
 
 // 快速添加参考线：插在当前排轴末尾（openEdit 时立即进入标签编辑）
@@ -1038,9 +1094,9 @@ export function vx(id: string, pos: number): number {
 
 export function elementColor(name: string): string {
     const char = _team.find((s) => s.character === name)
-    if (!char) return '#71717a'
+    if (!char) return 'var(--theme-muted-text)'
     const el = elementNameForChar(char)
-    return el ? `var(--theme-element-${el})` : '#71717a'
+    return el ? `var(--theme-element-${el})` : 'var(--theme-muted-text)'
 }
 
 function elementNameForChar(slot: CharSlot): string {
@@ -1090,7 +1146,7 @@ function estimateDamageWidth(d: DamageBlock): number {
         )
     }
     const maxChars = Math.max(...texts.map((t) => t.length), 0)
-    const singleTagW = maxChars * 5.5 + 22
+    const singleTagW = maxChars * 7 + 26
     const result = singleTagW + 8
     // 上限防护：粘贴/频繁增删导致 id 持续增长时避免 Map 无界膨胀
     if (_estWidthCache.size > 500) _estWidthCache.clear()
@@ -1102,7 +1158,7 @@ export function estimateDamageHeight(d: DamageBlock): number {
     const cached = _estHeightCache.get(d.id)
     if (cached !== undefined) return cached
     const count = d.skillHits.length + d.nonDirectEntries.length
-    const TAG_HEIGHT = 18
+    const TAG_HEIGHT = 24
     const PAD = 4
     const result = count * TAG_HEIGHT + PAD
     if (_estHeightCache.size > 500) _estHeightCache.clear()
@@ -1951,16 +2007,16 @@ export function setBlockSpecial(blockId: string, kind: 'none' | 'intro' | 'switc
         return
     }
     if (kind === 'switchback' && !block.switchback && !canSetSwitchback(blockId)) {
-        addToast('当前位置不能设置为切回', 'info')
+        addToast('当前位置不能切换为切回角色', 'info')
         return
     }
     _opBlocks = _opBlocks.map((b) =>
         b.id === blockId ? { ...b, intro: kind === 'intro', switchback: kind === 'switchback' } : b
     )
     save()
-    if (kind === 'intro') addToast('已设置变奏入场', 'success')
-    if (kind === 'switchback') addToast('已设置为切回', 'success')
-    if (kind === 'none') addToast('已取消特殊切人', 'success')
+    if (kind === 'intro') addToast('已切换为变奏入场', 'success')
+    if (kind === 'switchback') addToast('已切换为切回角色', 'success')
+    if (kind === 'none') addToast('已切换为常规切人', 'success')
 }
 
 function enforceIntro() {
@@ -2376,7 +2432,12 @@ export async function getFullSkillGroups(charName: string): Promise<SkillPickerG
         if (cached?.values?.length) {
             withEcho.push({
                 type: '声骸技能',
-                hits: cached.values.map(([n, v, e]) => ({ name: n, ratio: v, element: e }))
+                hits: cached.values.map(([n, v, e], index) => ({
+                    name: n,
+                    ratio: v,
+                    element: e,
+                    ...(cached.damageTypes?.[index]?.length ? { damageTypes: cached.damageTypes[index] } : {})
+                }))
             })
         }
     }
@@ -2392,16 +2453,20 @@ function buildSkillGroups(skills: SkillEntry[] | undefined): SkillPickerGroup[] 
     const groups: SkillPickerGroup[] = []
     if (!Array.isArray(skills)) return groups
     for (const skill of skills) {
-        const hits: { name: string; ratio: string; element: string }[] = []
-        for (const [name, value, element] of skill.values ?? []) {
-            if (value && element) hits.push({ name, ratio: value, element })
+        const hits: { name: string; ratio: string; element: string; damageTypes?: string[] }[] = []
+        for (const [index, [name, value, element]] of (skill.values ?? []).entries()) {
+            if (!value || !element) continue
+            const types = skill.damageTypes?.[index]
+            hits.push({ name, ratio: value, element, ...(types?.length ? { damageTypes: types } : {}) })
         }
         if (hits.length > 0) groups.push({ type: skill.type, hits })
     }
     return groups
 }
 
-export async function loadEchoSkill(echoName: string): Promise<{ values: [string, string, string][] } | null> {
+export async function loadEchoSkill(
+    echoName: string
+): Promise<{ values: [string, string, string][]; damageTypes?: string[][] } | null> {
     if (_echoSkillCache[echoName]) return _echoSkillCache[echoName]
     try {
         const info = await getEchoInfo(echoName)
@@ -2483,7 +2548,8 @@ export function applySkillHits() {
                     skillType,
                     hitName: displayName,
                     ratio,
-                    element: hit.element
+                    element: hit.element,
+                    ...(hit.damageTypes?.length ? { damageTypes: [...hit.damageTypes] } : {})
                 }
                 entry.hits = _skillPickerHitHits[`${character}|${skillType}|${hit.name}`] ?? 1
                 hits.push(entry)
@@ -2537,7 +2603,8 @@ function appendCustomGroups(groups: SkillPickerGroup[], charName: string): Skill
             hits: customHits.map((ch) => ({
                 name: ch.id,
                 ratio: customHitRatio(ch),
-                element: ch.element
+                element: ch.element,
+                damageTypes: ch.damageTypes
             }))
         }
     ]
@@ -2568,7 +2635,12 @@ async function appendEchoSkillToCache(cache: Record<string, SkillPickerGroup[]>,
     if (!echoName) return
     const cached = await loadEchoSkill(echoName)
     if (cached?.values?.length) {
-        const echoHits = cached.values.map(([n, v, e]) => ({ name: n, ratio: v, element: e }))
+        const echoHits = cached.values.map(([n, v, e], index) => ({
+            name: n,
+            ratio: v,
+            element: e,
+            ...(cached.damageTypes?.[index]?.length ? { damageTypes: cached.damageTypes[index] } : {})
+        }))
         const existing = cache[charName] ?? []
         cache[charName] = [...existing, { type: '声骸技能', hits: echoHits }]
     }

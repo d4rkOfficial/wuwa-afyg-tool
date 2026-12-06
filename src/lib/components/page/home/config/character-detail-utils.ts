@@ -36,7 +36,7 @@ export interface CharStats {
 
 export function charElementColorOf(name: string, charInfoMap: Record<string, CharacterInfo>): string {
     const info = charInfoMap[name]
-    if (!info) return '#71717a'
+    if (!info) return 'var(--theme-muted-text)'
     // info.element 已是属性中文名（如「冷凝」），与主题变量 --theme-element-* 的键一一对应
     return `var(--theme-element-${info.element})`
 }

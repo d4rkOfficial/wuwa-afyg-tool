@@ -102,7 +102,7 @@
         if (next === 'total' || next === 'pct') shareMode = next
     }
     /** @desc 页签尺寸：这两个小分段控件取 11px / px-2 py-0.5（`[&>button]:` 方能压过组件内建 text-sm px-3 py-1） */
-    const TABS_COMPACT_CLASS = '[&>button]:px-2 [&>button]:py-0.5 [&>button]:text-[11px]'
+    const TABS_COMPACT_CLASS = '[&>button]:px-2 [&>button]:py-0.5 [&>button]:text-xs'
 
     const CHAIN_RANGE = [0, 1, 2, 3, 4, 5, 6]
     const REFINEMENT_RANGE = [0, 1, 2, 3, 4, 5]
@@ -137,14 +137,11 @@
     }
     /** @desc 配置颜色：7 色循环保证同组内不重复；超出 7 个后每组透明度对半砍（100% → 50% → 25%…） */
     function configColor(i: number): string {
-        const base = PALETTE[i % PALETTE.length]
+        const base = `var(${PALETTE[i % PALETTE.length]})`
         const group = Math.floor(i / PALETTE.length)
         const alpha = 1 / Math.pow(2, group)
         if (alpha >= 1) return base
-        const r = parseInt(base.slice(1, 3), 16)
-        const g = parseInt(base.slice(3, 5), 16)
-        const b = parseInt(base.slice(5, 7), 16)
-        return `rgba(${r}, ${g}, ${b}, ${Math.round(alpha * 100) / 100})`
+        return `color-mix(in srgb, ${base} ${Math.round(alpha * 100)}%, transparent)`
     }
     let configs = $derived.by<Config[]>(() =>
         points.map((p, i) => {
@@ -176,7 +173,7 @@
                 entries: r.entries,
                 charSummaries: r.charSummaries,
                 totalDamage: r.totalDamage,
-                accent: 'var(--theme-accent-bg, #6366f1)'
+                accent: 'var(--theme-accent-bg)'
             }
         ]
     })
@@ -331,7 +328,7 @@
         effectDamages: Record<string, number>
         effectElements: Record<string, string>
     }
-    /** @desc 非配队条目的展示名：效应结算 →「XX效应伤害」，处决/响应 →「XX伤害」 */
+    /** @desc 非编队条目的展示名：效应结算 →「XX效应伤害」，处决/响应 →「XX伤害」 */
     const effectLabelOf = (e: ResultEntry) =>
         e.skillType === '效应结算' ? `${e.hitName}伤害` : `${e.hitName || e.displayName}伤害`
     function segmentsOf(entries: ResultEntry[]): Segment[] {
@@ -481,12 +478,10 @@
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
     }
 
-    /** @desc hex → rgba（hex 需为 #rrggbb） */
-    function hexToRgba(hex: string, alpha: number): string {
-        const r = parseInt(hex.slice(1, 3), 16)
-        const g = parseInt(hex.slice(3, 5), 16)
-        const b = parseInt(hex.slice(5, 7), 16)
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`
+    /** @desc 颜色 → 指定透明度（CSS color-mix，兼容主题 token） */
+    function hexToRgba(color: string, alpha: number): string {
+        if (alpha >= 1) return color
+        return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`
     }
 
     /** @desc 按位置淡化（与数据分析弹窗一致）：0 位全色，后续 alpha = max(0.42, 1 - index*0.18) */
@@ -499,13 +494,13 @@
     /** @desc 角色元素名 → 主题色（getCharElementMap 返回元素名如「冷凝」，需转 --theme-element-* 颜色） */
     function elementColor(character: string | null | undefined): string {
         const el = charElements[character ?? '']
-        return el ? cssVar(`--theme-element-${el}`, '#888') : '#888'
+        return el ? cssVar(`--theme-element-${el}`, '') : 'var(--theme-muted-text)'
     }
 
     function drawCurve() {
         if (!curveCanvas) return
         curveChart?.destroy()
-        const textColor = cssVar('--theme-modal-text', '#e2e8f0')
+        const textColor = cssVar('--theme-modal-text', '')
         const dur = totalDur || 150
         const hasTicks = validTimings.length > 0
         const stepped: boolean | 'before' | 'after' | 'middle' = curveTab === 'cumulative' ? 'after' : false
@@ -532,8 +527,8 @@
                     tooltip: {
                         bodyColor: textColor,
                         titleColor: textColor,
-                        backgroundColor: cssVar('--theme-modal-bg', '#1e293b'),
-                        borderColor: cssVar('--theme-divider-border', '#334155'),
+                        backgroundColor: cssVar('--theme-modal-bg', ''),
+                        borderColor: cssVar('--theme-divider-border', ''),
                         borderWidth: 1,
                         callbacks: {
                             label: (ctx) => `${ctx.dataset.label}: ${Math.round(ctx.parsed.y ?? 0).toLocaleString()}`
@@ -546,12 +541,12 @@
                         min: 0,
                         max: dur,
                         ticks: { display: hasTicks, color: textColor, stepSize: 10 },
-                        grid: { color: cssVar('--theme-divider-border', '#334155') }
+                        grid: { color: cssVar('--theme-divider-border', '') }
                     },
                     y: {
                         beginAtZero: true,
                         ticks: { color: textColor },
-                        grid: { color: cssVar('--theme-divider-border', '#334155') }
+                        grid: { color: cssVar('--theme-divider-border', '') }
                     }
                 }
             }
@@ -559,9 +554,9 @@
     }
 
     function drawBars() {
-        const textColor = cssVar('--theme-modal-text', '#e2e8f0')
+        const textColor = cssVar('--theme-modal-text', '')
         const labels = barConfigs.map((c) => c.label)
-        const grid = cssVar('--theme-divider-border', '#334155')
+        const grid = cssVar('--theme-divider-border', '')
         const isPct = shareMode === 'pct'
         const xTicks = {
             color: textColor,
@@ -570,7 +565,7 @@
         const tooltip = {
             bodyColor: textColor,
             titleColor: textColor,
-            backgroundColor: cssVar('--theme-modal-bg', '#1e293b'),
+            backgroundColor: cssVar('--theme-modal-bg', ''),
             borderColor: grid,
             borderWidth: 1,
             callbacks: {
@@ -654,7 +649,7 @@
                         datasets: types.map((t, ti) => ({
                             label: t,
                             data: data[ti],
-                            backgroundColor: PALETTE[(si + ti * 2) % PALETTE.length],
+                            backgroundColor: cssVar(PALETTE[(si + ti * 2) % PALETTE.length], ''),
                             stack: `char-${si}`
                         }))
                     },
@@ -715,7 +710,7 @@
     {#snippet title()}
         <Icon icon="mdi:compare-horizontal" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         <h2>链/阶对比</h2>
-        <div class="flex items-center gap-2 text-[11px] opacity-55">
+        <div class="flex items-center gap-2 text-xs opacity-55">
             {#if totalDur > 0}
                 <span class="tabular-nums">总时长 {totalDur.toFixed(1)}s</span>
             {/if}
@@ -725,7 +720,7 @@
             onclick={() => onback(points)}
             class="{getModalClosePosition() === 'top-left'
                 ? ''
-                : 'ml-auto '}inline-flex items-center gap-1 rounded-none p-1.5 text-xs transition-colors hover:opacity-70"
+                : 'ml-auto '}inline-flex items-center gap-1 rounded-full p-1.5 text-sm transition-colors hover:opacity-70"
             style="color: var(--theme-accent-text);"
             title="返回数据分析"
         >
@@ -735,7 +730,7 @@
     {/snippet}
 
     <!-- Body -->
-    <div class="theme-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+    <div class="theme-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {#if !eligibility.eligible}
             <div class="flex flex-col items-center gap-2 py-12 text-center text-sm opacity-60">
                 <Icon icon="mdi:lock-outline" class="size-8" />
@@ -746,18 +741,17 @@
             <div class="flex flex-wrap items-center gap-2">
                 <button
                     onclick={openPicker}
-                    class="inline-flex items-center gap-1.5 rounded-none border px-3 py-1.5 text-sm transition-colors hover:opacity-80"
+                    class="glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors hover:opacity-80"
                     style="background: color-mix(in srgb, var(--theme-accent-bg) 18%, transparent); color: var(--theme-accent-text); border-color: var(--theme-accent-bg);"
                 >
                     <Icon icon="mdi:sitemap" class="size-4" />
                     选择对比配置
                 </button>
                 {#if points.length > 0}
-                    <span class="text-xs opacity-50">已选 {points.length} 个：</span>
+                    <span class="text-xs opacity-50">已选 {points.length} 个</span>
                     {#each points as p, i (i)}
                         <span
-                            class="inline-flex items-center gap-1 rounded-none border px-2 py-0.5 text-[10px] tabular-nums tracking-[0.22em]"
-                            style="border-color: var(--theme-divider-border);"
+                            class="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs tabular-nums tracking-[0.1em]"
                         >
                             {compactLabel(p.chains, p.refinements)}
                             <button onclick={() => removePoint(i)} class="opacity-50 hover:opacity-100" title="移除"
@@ -765,23 +759,18 @@
                             >
                         </span>
                     {/each}
-                {:else}
-                    <span class="text-xs opacity-40">点击「选择对比配置」，为 3 个角色各自选链阶组成队伍配置</span>
                 {/if}
             </div>
 
             <!-- ── 队伍出伤曲线（常驻渲染，同图叠加）── -->
-            <section
-                class="rounded-none border p-3"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-            >
+            <section class="bento-flat p-4">
                 <div class="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <Icon
                         icon="mdi:chart-timeline-variant"
                         class="size-4 shrink-0"
                         style="color: var(--theme-accent-text);"
                     />
-                    <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">队伍出伤曲线</h3>
+                    <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">队伍出伤曲线</h3>
                     <Tabs
                         items={CURVE_TABS}
                         value={curveTab}
@@ -797,15 +786,11 @@
             {#if points.length > 0}
                 <!-- ── 配置 + DPS + 总伤 卡片组（并排；数值随下方选中的时段切换）── -->
                 <section class="space-y-2">
-                    <div class="flex items-center gap-2 text-[11px]" style="opacity: 0.6;">
-                        <Icon icon="mdi:cursor-default-click-outline" class="size-3.5" />
-                        <span>当前范围：{rangeLabel}（时长 {rangeSpan.toFixed(1)}s）· 点下方分段行可切换</span>
-                    </div>
                     <div class="theme-scrollbar flex gap-3 overflow-x-auto">
                         {#each rangeStats as stat (stat.config.key)}
                             {@const c = stat.config}
                             <div
-                                class="min-w-44 flex-1 shrink-0 rounded-none border p-3"
+                                class="bento-flat min-w-44 flex-1 shrink-0 p-4"
                                 style="border-color: {c.accent}; background: color-mix(in srgb, {c.accent} 16%, transparent);"
                             >
                                 <div class="flex items-center gap-1.5 text-sm font-black" style="color: {c.accent};">
@@ -813,13 +798,13 @@
                                 </div>
                                 <div class="mt-2 space-y-1.5">
                                     <div class="flex items-end justify-between gap-2">
-                                        <span class="pb-0.5 text-[10px] text-(--theme-modal-text)/40">DPS</span><span
+                                        <span class="pb-0.5 text-xs text-(--theme-modal-text)/40">DPS</span><span
                                             class="text-2xl font-black leading-none tabular-nums [text-shadow:0_0_3px_var(--theme-halo-color)]"
                                             style="color: {c.accent};">{stat.dps > 0 ? fmt(stat.dps) : '—'}</span
                                         >
                                     </div>
                                     <div class="flex items-center justify-between text-xs">
-                                        <span class="text-[10px] text-(--theme-modal-text)/40">总伤</span><span
+                                        <span class="text-xs text-(--theme-modal-text)/40">总伤</span><span
                                             class="tabular-nums font-black"
                                             style="color: {c.accent};">{fmt(stat.damage)}</span
                                         >
@@ -831,12 +816,9 @@
                 </section>
 
                 <!-- ── 分段 DPS（版式对齐数据分析页：区块头 + 时段单选 + 选中范围明细）── -->
-                <section
-                    class="rounded-none border"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                >
+                <section class="bento-flat overflow-hidden">
                     <div
-                        class="flex flex-wrap items-center gap-2 border-b px-4 py-3"
+                        class="flex flex-wrap items-center gap-2 p-4"
                         style="border-color: var(--theme-divider-border);"
                     >
                         <Icon
@@ -844,20 +826,17 @@
                             class="size-4 shrink-0"
                             style="color: var(--theme-accent-text);"
                         />
-                        <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">分段 DPS</h3>
-                        <span class="text-[10px] text-(--theme-modal-text)/40"
-                            >点击时段行切换上方卡片与明细的统计范围（默认总计）</span
-                        >
+                        <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">分段 DPS</h3>
                     </div>
-                    <div class="px-4 py-3">
+                    <div class="px-4 pb-4">
                         {#if validTimings.length === 0}
-                            <p class="text-xs opacity-40">配置时间记点后显示分段 DPS</p>
+                            <p class="text-sm opacity-50">暂无分段数据</p>
                         {:else}
                             <div class="overflow-x-auto">
-                                <table class="w-full text-xs">
+                                <table class="w-full text-sm">
                                     <thead>
                                         <tr style="color: var(--theme-modal-text); opacity: 0.5;">
-                                            <th class="py-1.5 pr-2 text-left font-medium">时段</th>
+                                            <th class="py-2.5 pr-2 text-left font-medium">时段</th>
                                             <TableCell as="th" size="head" class="font-medium">跨度</TableCell>
                                             {#each configs as c (c.key)}
                                                 <TableCell
@@ -874,10 +853,11 @@
                                             {@const span = seg.endSeconds - seg.startSeconds}
                                             <!-- svelte-ignore a11y_click_events_have_key_events -->
                                             <tr
-                                                class="cursor-pointer border-t transition-colors"
+                                                class="cursor-pointer transition-colors {si % 2 === 1
+                                                    ? 'bg-(--theme-modal-text)/3'
+                                                    : ''}"
                                                 data-press="row"
-                                                style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); background: {activeRange ===
-                                                si
+                                                style="color: var(--theme-modal-text); background: {activeRange === si
                                                     ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
                                                     : 'transparent'};"
                                                 onclick={() => (selectedRange = si)}
@@ -885,11 +865,11 @@
                                                 tabindex="0"
                                                 title="点击查看该时段数据"
                                             >
-                                                <td class="py-2 pr-2 text-[10px] tabular-nums" style="opacity: 0.45;">
+                                                <td class="py-2.5 pr-2 text-sm tabular-nums" style="opacity: 0.45;">
                                                     {seg.startSeconds.toFixed(1)}s — {seg.endSeconds.toFixed(1)}s
                                                 </td>
                                                 <td
-                                                    class="px-2 py-2 text-right text-[10px] tabular-nums"
+                                                    class="px-2 py-2.5 text-right text-sm tabular-nums"
                                                     style="opacity: 0.45;"
                                                 >
                                                     {span.toFixed(1)}s
@@ -897,7 +877,7 @@
                                                 {#each rangeStats as stat, ci (stat.config.key)}
                                                     {@const segDamage =
                                                         (configSegments[ci] ?? [])[si]?.totalDamage ?? 0}
-                                                    <td class="px-2 py-2 text-right">
+                                                    <td class="px-2 py-2.5 text-right">
                                                         <div
                                                             class="text-sm font-black tabular-nums"
                                                             style="color: {stat.config.accent};"
@@ -906,7 +886,7 @@
                                                                 ? Math.round(segDamage / span).toLocaleString()
                                                                 : '—'}
                                                         </div>
-                                                        <div class="text-[10px] tabular-nums" style="opacity: 0.45;">
+                                                        <div class="text-xs tabular-nums" style="opacity: 0.45;">
                                                             {Math.round(segDamage).toLocaleString()}
                                                         </div>
                                                     </td>
@@ -915,10 +895,9 @@
                                         {/each}
                                         <!-- svelte-ignore a11y_click_events_have_key_events -->
                                         <tr
-                                            class="cursor-pointer border-t transition-colors"
+                                            class="cursor-pointer transition-colors"
                                             data-press="row"
-                                            style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); background: {activeRange ===
-                                            'total'
+                                            style="color: var(--theme-modal-text); background: {activeRange === 'total'
                                                 ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
                                                 : 'transparent'};"
                                             onclick={() => (selectedRange = 'total')}
@@ -927,17 +906,17 @@
                                             title="点击查看总计数据"
                                         >
                                             <td
-                                                class="py-2 pr-2 text-[10px] font-black tracking-[0.22em]"
+                                                class="py-2.5 pr-2 text-sm font-black tracking-[0.12em]"
                                                 style="opacity: 0.6;"
                                             >
                                                 总计
                                             </td>
-                                            <TableCell class="text-[10px] tabular-nums" style="opacity: 0.45;"
+                                            <TableCell class="text-xs tabular-nums" style="opacity: 0.45;"
                                                 >{totalDur.toFixed(1)}s</TableCell
                                             >
                                             {#each totalStats as stat (stat.config.key)}
                                                 <td
-                                                    class="px-2 py-2 text-right text-sm font-black tabular-nums"
+                                                    class="px-2 py-2.5 text-right text-sm font-black tabular-nums"
                                                     style="color: {stat.config.accent};"
                                                 >
                                                     {Math.round(stat.dps).toLocaleString()}
@@ -955,15 +934,15 @@
                                         class="text-sm font-black tracking-tight"
                                         style="color: var(--theme-modal-text);">{rangeLabel} 明细</span
                                     >
-                                    <span class="text-[10px] text-(--theme-modal-text)/40"
+                                    <span class="text-xs text-(--theme-modal-text)/40"
                                         >时长 {rangeSpan.toFixed(1)}s</span
                                     >
                                 </div>
                                 <div class="overflow-x-auto">
-                                    <table class="w-full text-xs">
+                                    <table class="w-full text-sm">
                                         <thead>
                                             <tr style="color: var(--theme-modal-text); opacity: 0.5;">
-                                                <th class="py-1.5 pr-2 text-left font-medium">配置</th>
+                                                <th class="py-2.5 pr-2 text-left font-medium">配置</th>
                                                 <TableCell as="th" size="head" class="font-medium">段总伤</TableCell>
                                                 {#each team as slot, si (si)}
                                                     {#if slot.character}
@@ -982,12 +961,9 @@
                                         </thead>
                                         <tbody>
                                             {#each rangeStats as stat (stat.config.key)}
-                                                <tr
-                                                    class="border-t"
-                                                    style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
-                                                >
+                                                <tr style="color: var(--theme-modal-text);">
                                                     <td
-                                                        class="py-2 pr-2 font-medium"
+                                                        class="py-2.5 pr-2 font-medium"
                                                         style="color: {stat.config.accent};"
                                                     >
                                                         {stat.config.label}
@@ -1012,7 +988,7 @@
                                                         >
                                                     {/each}
                                                     <td
-                                                        class="px-2 py-2 text-right text-sm font-black tabular-nums"
+                                                        class="px-2 py-2.5 text-right text-sm font-black tabular-nums"
                                                         style="color: var(--theme-accent-text);"
                                                     >
                                                         {stat.dps > 0 ? Math.round(stat.dps).toLocaleString() : '—'}
@@ -1029,22 +1005,19 @@
             {:else}
                 <div class="flex flex-col items-center gap-2 py-12 text-center text-sm opacity-50">
                     <Icon icon="mdi:plus-circle-outline" class="size-8" />
-                    <span>选择对比配置后展示配置卡片与分段 DPS</span>
+                    <span>暂无对比配置</span>
                 </div>
             {/if}
 
             <!-- ── 伤害占比（常驻，条形图）：全队占比 + 每角色直伤类型占比 ── -->
-            <section
-                class="rounded-none border p-3"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-            >
+            <section class="bento-flat p-4">
                 <div class="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <Icon
                         icon="mdi:compare-horizontal"
                         class="size-4 shrink-0"
                         style="color: var(--theme-accent-text);"
                     />
-                    <h3 class="text-base font-black tracking-tight text-(--theme-modal-text)">全队伤害占比</h3>
+                    <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">全队伤害占比</h3>
                     <Tabs
                         items={SHARE_TABS}
                         value={shareMode}
@@ -1059,11 +1032,8 @@
                 </div>
             </section>
 
-            <section
-                class="rounded-none border p-3"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-            >
-                <div class="mb-2 text-sm font-black tracking-tight text-(--theme-modal-text)">角色直伤类型伤害占比</div>
+            <section class="bento-flat p-4">
+                <div class="mb-2 text-lg font-black tracking-tight text-(--theme-modal-text)">角色直伤类型伤害占比</div>
                 <div class="space-y-4">
                     {#each team as slot, si (si)}
                         <div>
@@ -1086,23 +1056,19 @@
     {#snippet title()}
         <Icon icon="mdi:sitemap" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         <h3>选择对比配置</h3>
-        <span class="text-[10px] text-(--theme-modal-text)/40">三个角色各自勾选多个 (链,阶)，自动组合成队伍配置</span>
     {/snippet}
     <div class="theme-scrollbar min-h-0 flex-1 space-y-4 overflow-auto p-4">
         {#each team as slot, si (si)}
-            <div
-                class="rounded-none border p-3"
-                style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-            >
+            <div class="bento-flat p-4">
                 <div class="mb-2 flex items-center gap-2">
                     <span class="text-sm font-black" style="color: var(--theme-modal-text);">
                         {slot.character ?? `槽${si + 1}`}
                     </span>
-                    <span class="ml-auto text-[10px] tabular-nums tracking-[0.22em] text-(--theme-modal-text)/40"
+                    <span class="ml-auto text-xs tabular-nums tracking-[0.22em] text-(--theme-modal-text)/40"
                         >已选 {perCharSel[si].length} 个</span
                     >
                 </div>
-                <table class="w-full border-separate border-spacing-0.5 text-center text-[11px]">
+                <table class="w-full border-separate border-spacing-1 text-center text-sm">
                     <thead>
                         <tr>
                             <th class="w-9"></th>
@@ -1127,7 +1093,7 @@
                                     <td>
                                         <button
                                             onclick={() => toggleSel(si, ch, rf)}
-                                            class="flex h-7 w-full items-center justify-center border border-dashed text-[10px] transition-colors"
+                                            class="flex h-9 w-full items-center justify-center rounded-(--radius-xs) border border-dashed text-sm transition-colors"
                                             style={cellStyle(checked)}
                                             title="{ch}+{rf}"
                                         >
@@ -1142,24 +1108,21 @@
             </div>
         {/each}
         <p
-            class="text-center text-[10px] {matrixCount > MAX_PICKER_CONFIGS
-                ? 'text-red-500'
+            class="text-center text-sm {matrixCount > MAX_PICKER_CONFIGS
+                ? 'text-(--theme-danger-text)'
                 : 'text-(--theme-modal-text)/40'}"
         >
             {matrixCount > MAX_PICKER_CONFIGS
                 ? '配置太多，超过限制，为避免卡顿，无法确认。'
-                : `将按三个角色的选择组合成 ${matrixCount} 个团队配置（笛卡尔积）`}
+                : `共 ${matrixCount} 个团队配置`}
         </p>
     </div>
     {#snippet footer()}
-        <div
-            class="flex shrink-0 items-center gap-2 border-t px-5 py-2.5"
-            style="border-color: var(--theme-divider-border);"
-        >
+        <div class="flex shrink-0 items-center gap-2 px-5 py-3" style="border-color: var(--theme-divider-border);">
             <button
                 onclick={() => (perCharSel = [[], [], []])}
                 disabled={perCharSel.every((s) => s.length === 0)}
-                class="inline-flex items-center gap-1 rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text) disabled:opacity-30"
+                class="glass inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) disabled:opacity-30"
                 style="border-color: var(--theme-divider-border);"
                 title="清空全部角色的选择"
             >
@@ -1168,13 +1131,13 @@
             <div class="flex-1"></div>
             <button
                 onclick={() => (pickerOpen = false)}
-                class="inline-flex items-center gap-1 rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                class="glass inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text)"
                 style="border-color: var(--theme-divider-border);">取消</button
             >
             <button
                 onclick={confirmMatrix}
                 disabled={perCharSel.some((s) => s.length === 0) || matrixCount > MAX_PICKER_CONFIGS}
-                class="rounded-none px-3 py-1 text-[10px] font-medium transition-all enabled:hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
+                class="rounded-full px-4 py-1.5 text-sm font-medium transition-all enabled:hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
                 style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
             >
                 确认（{matrixCount} 个）

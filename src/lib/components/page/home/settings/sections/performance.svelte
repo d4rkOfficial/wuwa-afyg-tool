@@ -33,55 +33,51 @@
 </script>
 
 <!-- 性能相关 -->
-<div class={mergeClass([className])} style={styleProp}>
-    <SectionTitle>
-        <Icon icon="mdi:speedometer" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        性能设置
-    </SectionTitle>
-    <p class="mb-3 text-[10px] leading-4 text-(--theme-modal-text)/40">
-        选择界面渲染方式，以及刷新结果时要不要重新读取工程数据
-    </p>
-    <!-- 渲染加速（GPU）：拖拽/动画走合成层 -->
-    <SettingRow>
-        <div class="min-w-0">
-            <FieldLabel label="渲染加速" hint="让排轴页的拖拽、框选与悬浮窗更流畅；显示异常时可关闭" />
-        </div>
-        <Tabs
-            items={GPU_ACCEL_TABS}
-            value={segValue(getGpuAccel())}
-            onchange={(v) => setGpuAccel(segBool(v))}
-            compact
-            class={ROW_TABS}
-            {...TAB_ACCENT}
-        />
-    </SettingRow>
-    <SettingRow class="mt-2">
-        <div class="min-w-0">
-            <FieldLabel
-                label="刷新结果重载数据"
-                hint="重新读取角色的阶段、武器与声骸信息，结果更准但更慢；关闭则直接重算"
+<div class={mergeClass(['flex flex-col', className])} style={styleProp}>
+    <section class="bento flex flex-col gap-2 p-5" style="--i: 0">
+        <SectionTitle>
+            <Icon icon="mdi:speedometer" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+            性能设置
+        </SectionTitle>
+        <!-- 渲染加速（GPU）：拖拽/动画走合成层 -->
+        <SettingRow>
+            <div class="min-w-0">
+                <FieldLabel label="渲染加速" />
+            </div>
+            <Tabs
+                items={GPU_ACCEL_TABS}
+                value={segValue(getGpuAccel())}
+                onchange={(v) => setGpuAccel(segBool(v))}
+                compact
+                class={ROW_TABS}
+                {...TAB_ACCENT}
             />
-        </div>
-        <Tabs
-            items={RELOAD_ON_RESULT_TABS}
-            value={segValue(getReloadOnResultRefresh())}
-            onchange={(v) => setReloadOnResultRefresh(segBool(v))}
-            compact
-            class={ROW_TABS}
-            {...TAB_ACCENT}
-        />
-    </SettingRow>
-    <SettingRow class="mt-2">
-        <div class="min-w-0">
-            <FieldLabel label="链/阶变动重载数据" hint="调整共鸣链或武器精炼档位时是否同步重新读取工程数据" />
-        </div>
-        <Tabs
-            items={RELOAD_ON_PROFILE_TABS}
-            value={segValue(getReloadOnProfileChange())}
-            onchange={(v) => setReloadOnProfileChange(segBool(v))}
-            compact
-            class={ROW_TABS}
-            {...TAB_ACCENT}
-        />
-    </SettingRow>
+        </SettingRow>
+        <SettingRow>
+            <div class="min-w-0">
+                <FieldLabel label="刷新结果重载数据" />
+            </div>
+            <Tabs
+                items={RELOAD_ON_RESULT_TABS}
+                value={segValue(getReloadOnResultRefresh())}
+                onchange={(v) => setReloadOnResultRefresh(segBool(v))}
+                compact
+                class={ROW_TABS}
+                {...TAB_ACCENT}
+            />
+        </SettingRow>
+        <SettingRow>
+            <div class="min-w-0">
+                <FieldLabel label="链/阶变动重载数据" />
+            </div>
+            <Tabs
+                items={RELOAD_ON_PROFILE_TABS}
+                value={segValue(getReloadOnProfileChange())}
+                onchange={(v) => setReloadOnProfileChange(segBool(v))}
+                compact
+                class={ROW_TABS}
+                {...TAB_ACCENT}
+            />
+        </SettingRow>
+    </section>
 </div>

@@ -160,10 +160,7 @@
     {/snippet}
 
     {#snippet footer()}
-        <div
-            class="flex items-center justify-end gap-2 border-t pt-3"
-            style="border-color: var(--theme-divider-border);"
-        >
+        <div class="glass flex items-center justify-end gap-2 rounded-(--radius-lg) px-3 py-2">
             <Button variant="text" size="none" bare onclick={onclose} class={ACTION_BTN}>取消</Button>
             <Button
                 variant="icon-text"
@@ -176,198 +173,179 @@
                 textColor="var(--theme-accent-text-on-bg)"
                 class={ACTION_BTN_ACCENT}
             >
-                <Icon icon="mdi:content-save-outline" class="size-3.5" />
+                <Icon icon="mdi:content-save-outline" class="size-4" />
                 保存
             </Button>
         </div>
     {/snippet}
 
     {#if draft}
-        <div class="flex flex-col gap-3">
-            <label class="block">
-                <FieldLabel label="配置名" class="mb-1" />
-                <input
-                    type="text"
-                    value={draft.label}
-                    oninput={(e) => setDraft({ label: (e.currentTarget as HTMLInputElement).value })}
-                    placeholder="如 本地 Ollama"
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                    style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                />
-            </label>
-            <label class="block">
-                <FieldLabel label="AI 服务地址" class="mb-1" />
-                <div class="relative flex items-stretch gap-1.5" bind:this={providerPickerAnchor}>
-                    <input
-                        type="url"
-                        value={draft.baseUrl}
-                        oninput={(e) => setDraft({ baseUrl: (e.currentTarget as HTMLInputElement).value })}
-                        placeholder="https://api.example.com/v1"
-                        class="min-w-0 flex-1 rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                        style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                    />
-                    <button
-                        type="button"
-                        title="选择主流提供商预设"
-                        onclick={() => (providerPickerOpen = !providerPickerOpen)}
-                        class={[
-                            'flex size-8 shrink-0 items-center justify-center rounded-none border transition-colors',
-                            providerPickerOpen
-                                ? 'text-(--theme-accent-text)'
-                                : 'text-(--theme-modal-text)/40 hover:text-(--theme-modal-text)/70'
-                        ].join(' ')}
-                        style="background: var(--theme-input-bg); border-color: {providerPickerOpen
-                            ? 'color-mix(in srgb, var(--theme-accent-bg) 40%, transparent)'
-                            : 'var(--theme-divider-border)'};"
-                    >
-                        <Icon icon="mdi:view-grid-outline" class="size-4" />
-                    </button>
-                    {#if providerPickerOpen}
-                        <div
-                            class="sf-radius animate-pop-in theme-scrollbar absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-none border py-1"
-                            style="background: color-mix(in srgb, var(--theme-modal-bg) 94%, transparent); border-color: var(--theme-divider-border);"
-                        >
-                            <div class="px-2.5 py-1 text-[10px] text-(--theme-modal-text)/40">
-                                主流提供商（点击自动填入服务地址与模型示例）
-                            </div>
-                            {#each AI_PROVIDER_PRESETS as preset (preset.id)}
-                                <button
-                                    type="button"
-                                    onclick={() => applyPreset(preset)}
-                                    title={preset.baseUrl}
-                                    class={[
-                                        'flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors',
-                                        matchedPreset?.id === preset.id
-                                            ? 'bg-(--theme-accent-bg)/10 text-(--theme-accent-text)'
-                                            : 'text-(--theme-modal-text)/70 hover:bg-(--theme-modal-text)/5'
-                                    ].join(' ')}
-                                >
-                                    <span class="min-w-0 flex-1 truncate text-xs">{preset.label}</span>
-                                    <span class="max-w-[55%] truncate text-[10px] text-(--theme-modal-text)/35">
-                                        {preset.baseUrl}
-                                    </span>
-                                </button>
-                            {/each}
-                        </div>
-                    {/if}
+        <div class="flex flex-col gap-2">
+            <div class="bento flex flex-col gap-2 p-3" style="--i: 0">
+                <div class="bento-flat p-3">
+                    <label class="block">
+                        <FieldLabel label="配置名" class="mb-1" />
+                        <input
+                            type="text"
+                            value={draft.label}
+                            oninput={(e) => setDraft({ label: (e.currentTarget as HTMLInputElement).value })}
+                            placeholder="如 本地 Ollama"
+                            class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                    </label>
                 </div>
-                {#if matchedPreset?.guide}
-                    <p class="mt-1 text-[10px] leading-relaxed text-(--theme-modal-text)/40">
-                        {matchedPreset.guide}
-                    </p>
-                {/if}
-            </label>
-            <label class="block">
-                <FieldLabel label="模型名" class="mb-1" />
-                <input
-                    type="text"
-                    value={draft.model}
-                    oninput={(e) => setDraft({ model: (e.currentTarget as HTMLInputElement).value })}
-                    placeholder={matchedPreset?.modelHint ?? '模型名'}
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                    style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                />
-            </label>
-            <label class="block">
-                <FieldLabel label="AI API Key" class="mb-1" />
-                <input
-                    type="password"
-                    value={draft.apiKey}
-                    oninput={(e) => setDraft({ apiKey: (e.currentTarget as HTMLInputElement).value })}
-                    placeholder="sk-..."
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                    style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                />
-                {#if matchedPreset}
-                    <p class="mt-1 text-[10px] text-(--theme-modal-text)/40">
-                        {#if matchedPreset.apiKeyHref}
-                            API Key 在
-                            <a
-                                href={matchedPreset.apiKeyHref}
-                                target="_blank"
-                                rel="noreferrer"
-                                class="text-(--theme-accent-text) hover:underline">{matchedPreset.apiKeyLabel}</a
+                <div class="bento-flat p-3">
+                    <FieldLabel label="AI 服务地址" class="mb-1" />
+                    <div class="relative flex items-stretch gap-1.5" bind:this={providerPickerAnchor}>
+                        <input
+                            type="url"
+                            value={draft.baseUrl}
+                            oninput={(e) => setDraft({ baseUrl: (e.currentTarget as HTMLInputElement).value })}
+                            placeholder="https://api.example.com/v1"
+                            class="min-w-0 flex-1 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                        <button
+                            type="button"
+                            title="选择主流提供商预设"
+                            onclick={() => (providerPickerOpen = !providerPickerOpen)}
+                            class={[
+                                'glass flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm) transition-colors',
+                                providerPickerOpen
+                                    ? 'text-(--theme-accent-text)'
+                                    : 'text-(--theme-modal-text)/40 hover:text-(--theme-modal-text)/70'
+                            ].join(' ')}
+                        >
+                            <Icon icon="mdi:view-grid-outline" class="size-4" />
+                        </button>
+                        {#if providerPickerOpen}
+                            <div
+                                class="glass animate-pop-in theme-scrollbar absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-(--radius-md) py-1"
                             >
-                            获取
-                        {:else}
-                            {matchedPreset.apiKeyLabel}
+                                {#each AI_PROVIDER_PRESETS as preset (preset.id)}
+                                    <button
+                                        type="button"
+                                        onclick={() => applyPreset(preset)}
+                                        title={preset.baseUrl}
+                                        class={[
+                                            'flex w-full items-center gap-2 px-3 py-2 text-left transition-colors',
+                                            matchedPreset?.id === preset.id
+                                                ? 'bg-(--theme-accent-bg)/10 text-(--theme-accent-text)'
+                                                : 'text-(--theme-modal-text)/70 hover:bg-(--theme-modal-text)/5'
+                                        ].join(' ')}
+                                    >
+                                        <span class="one-line min-w-0 flex-1 text-sm">{preset.label}</span>
+                                        <span class="one-line max-w-[55%] text-sm text-(--theme-modal-text)/35">
+                                            {preset.baseUrl}
+                                        </span>
+                                    </button>
+                                {/each}
+                            </div>
                         {/if}
-                    </p>
-                {/if}
-            </label>
-            <div>
-                <FieldLabel label="思考强度" class="mb-1" />
-                <Tabs
-                    items={REASONING_TABS}
-                    value={draft.reasoningEffort ?? 'medium'}
-                    onchange={pickReasoning}
-                    compact
-                    class={ROW_TABS}
-                    {...TAB_ACCENT}
-                />
-            </div>
-            <label class="block">
-                <FieldLabel label="上下文窗口（token）" class="mb-1" />
-                <input
-                    type="text"
-                    inputmode="numeric"
-                    bind:value={contextWindowText}
-                    placeholder={String(DEFAULT_CONTEXT_WINDOW)}
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                    style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                />
-                <p class="mt-1 text-[10px] leading-relaxed text-(--theme-modal-text)/40">
-                    助手输入区那个用量圈的分母。服务商不会下发窗口大小，故需按模型填写（默认
-                    {DEFAULT_CONTEXT_WINDOW}）；留空或填非法值会回落默认。
-                </p>
-            </label>
-            <label class="block">
-                <FieldLabel label="单次最大输出（token）" class="mb-1" />
-                <input
-                    type="text"
-                    inputmode="numeric"
-                    bind:value={maxOutputText}
-                    placeholder={String(DEFAULT_MAX_OUTPUT_TOKENS)}
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                    style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                />
-                <p class="mt-1 text-[10px] leading-relaxed text-(--theme-modal-text)/40">
-                    单次回复最多能写多少 token（含思考）。偏小时回复会在半句处截断（默认
-                    {DEFAULT_MAX_OUTPUT_TOKENS}）；请按模型真实上限填写，超出上限服务商会直接报错。
-                </p>
-            </label>
-            <label class="block">
-                <FieldLabel label="工具轮次上限" class="mb-1" />
-                <input
-                    type="text"
-                    inputmode="numeric"
-                    bind:value={maxToolRoundsText}
-                    placeholder={String(DEFAULT_MAX_TOOL_ROUNDS)}
-                    class="w-full rounded-none border px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                    style="background: var(--theme-input-bg); color: var(--theme-modal-text); border-color: var(--theme-divider-border);"
-                />
-                <p class="mt-1 text-[10px] leading-relaxed text-(--theme-modal-text)/40">
-                    一个回合内最多「模型 → 工具 → 模型」循环多少次（默认 {DEFAULT_MAX_TOOL_ROUNDS}）。查数据 + 改配置 +
-                    校验这类任务容易超过旧上限，到顶时助手会明确提示而不是静默停止。
-                    <br />
-                    注意：Buff 生成工具**内部的工具轮次不受此项限制**（可一直查下去），只有用户按「停止」才会中断。
-                </p>
-            </label>
-            <div>
-                <FieldLabel label="请求方式" class="mb-1" />
-                <Tabs
-                    items={REQUEST_MODE_TABS}
-                    value={requestMode}
-                    onchange={pickRequestMode}
-                    compact
-                    class={ROW_TABS}
-                    {...TAB_ACCENT}
-                />
-                <p class="mt-1 text-[10px] leading-relaxed text-(--theme-modal-text)/40">
-                    自动 = 本地服务与已知支持 CORS 的地址直连，其余经站点转发；浏览器直连 =
-                    所有请求都由浏览器直接发出（不经过 Cloudflare / Vercel 转发，不受平台请求体与时长限制）。
-                    直连要求端点自身放行 CORS（预检需允许 Authorization 头），否则浏览器会拦下请求。
-                </p>
+                    </div>
+                </div>
+                <div class="bento-flat p-3">
+                    <label class="block">
+                        <FieldLabel label="模型名" class="mb-1" />
+                        <input
+                            type="text"
+                            value={draft.model}
+                            oninput={(e) => setDraft({ model: (e.currentTarget as HTMLInputElement).value })}
+                            placeholder={matchedPreset?.modelHint ?? '模型名'}
+                            class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                    </label>
+                </div>
+                <div class="bento-flat p-3">
+                    <label class="block">
+                        <FieldLabel label="AI API Key" class="mb-1" />
+                        <div class="flex items-center gap-2">
+                            <input
+                                type="password"
+                                value={draft.apiKey}
+                                oninput={(e) => setDraft({ apiKey: (e.currentTarget as HTMLInputElement).value })}
+                                placeholder="sk-..."
+                                class="min-w-0 flex-1 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                                style="color: var(--theme-modal-text);"
+                            />
+                            {#if matchedPreset?.apiKeyHref}
+                                <a
+                                    href={matchedPreset.apiKeyHref}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    class="glass flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm) text-(--theme-accent-text)"
+                                    title={matchedPreset.apiKeyLabel}
+                                    aria-label={matchedPreset.apiKeyLabel}
+                                >
+                                    <Icon icon="mdi:open-in-new" class="size-4" />
+                                </a>
+                            {/if}
+                        </div>
+                    </label>
+                </div>
+                <div class="bento-flat flex items-center justify-between gap-3 p-3">
+                    <FieldLabel label="思考强度" />
+                    <Tabs
+                        items={REASONING_TABS}
+                        value={draft.reasoningEffort ?? 'medium'}
+                        onchange={pickReasoning}
+                        compact
+                        class={ROW_TABS}
+                        {...TAB_ACCENT}
+                    />
+                </div>
+                <div class="bento-flat p-3">
+                    <label class="block">
+                        <FieldLabel label="上下文窗口（token）" class="mb-1" />
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            bind:value={contextWindowText}
+                            placeholder={String(DEFAULT_CONTEXT_WINDOW)}
+                            class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                    </label>
+                </div>
+                <div class="bento-flat p-3">
+                    <label class="block">
+                        <FieldLabel label="单次最大输出（token）" class="mb-1" />
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            bind:value={maxOutputText}
+                            placeholder={String(DEFAULT_MAX_OUTPUT_TOKENS)}
+                            class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                    </label>
+                </div>
+                <div class="bento-flat p-3">
+                    <label class="block">
+                        <FieldLabel label="工具轮次上限" class="mb-1" />
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            bind:value={maxToolRoundsText}
+                            placeholder={String(DEFAULT_MAX_TOOL_ROUNDS)}
+                            class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                    </label>
+                </div>
+                <div class="bento-flat flex items-center justify-between gap-3 p-3">
+                    <FieldLabel label="请求方式" />
+                    <Tabs
+                        items={REQUEST_MODE_TABS}
+                        value={requestMode}
+                        onchange={pickRequestMode}
+                        compact
+                        class={ROW_TABS}
+                        {...TAB_ACCENT}
+                    />
+                </div>
             </div>
         </div>
     {/if}

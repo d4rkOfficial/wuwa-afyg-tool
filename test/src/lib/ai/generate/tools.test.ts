@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createBuffSetDataSource, createProjectDataSource, executeGenerateTool } from '$lib/ai/generate/tools'
+import { GAME_API_BASE } from '$lib/api/consts'
 
 const character = {
     element: '热熔',
@@ -40,7 +41,7 @@ for (const createSource of [createBuffSetDataSource, createProjectDataSource]) {
             { name: '固有技能', text: character.statNodes[0].desc },
             { name: '共鸣链一', text: character.chains[0].desc }
         ])
-        assert.deepEqual(requests, Array(2).fill(`/api/v1/info/character/${encodeURIComponent('甲 / 乙')}`))
+        assert.deepEqual(requests, Array(2).fill(`${GAME_API_BASE}/info/character/${encodeURIComponent('甲 / 乙')}`))
     })
 
     test(`${target} 生成器角色不存在时详情和术语返回可识别的错误`, async (t) => {
@@ -58,7 +59,7 @@ for (const createSource of [createBuffSetDataSource, createProjectDataSource]) {
         const unavailable = JSON.parse(
             await executeGenerateTool(context(), 'get_character_terms', { entityName: '甲' })
         )
-        assert.equal(unavailable.error, 'v1 接口失败（HTTP 503）')
+        assert.equal(unavailable.error, '工坊数据失败（HTTP 503）')
         fetch.mock.mockImplementation(async () => Response.json({ error: '角色数据不可用' }))
         const invalid = JSON.parse(await executeGenerateTool(context(), 'get_character_terms', { entityName: '甲' }))
         assert.deepEqual(invalid, { error: '角色数据不可用' })

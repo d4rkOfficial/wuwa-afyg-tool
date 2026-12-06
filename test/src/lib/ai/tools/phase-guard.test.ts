@@ -7,7 +7,7 @@ import '$lib/ai/tools/calculation'
 
 test('环节锁定时写工具返回可读错误（不会静默成功）', async () => {
     const project = createProjectData('锁定测试工程')
-    project.encounter.calculation.locked = true
+    project.encounter.buff.locked = true
     __seedProjectsForTest([project], project.id)
     try {
         const out = JSON.parse(await executeTool({}, 'create_buff_conf', { name: '锁定测试' })) as {
@@ -16,7 +16,7 @@ test('环节锁定时写工具返回可读错误（不会静默成功）', async
         }
         assert.equal(out.ok, false)
         assert.match(out.error ?? '', /锁定/)
-        assert.match(out.error ?? '', /拉表/)
+        assert.match(out.error ?? '', /增益/)
     } finally {
         __seedProjectsForTest([], '')
     }
@@ -24,7 +24,7 @@ test('环节锁定时写工具返回可读错误（不会静默成功）', async
 
 test('解锁后同一写工具不被锁定守卫拦截', async () => {
     const project = createProjectData('解锁测试工程')
-    project.encounter.calculation.locked = false
+    project.encounter.buff.locked = false
     __seedProjectsForTest([project], project.id)
     try {
         const out = JSON.parse(await executeTool({}, 'create_buff_conf', { name: '解锁测试' })) as {

@@ -24,7 +24,7 @@ import type { DangerMode } from '$lib/data/ai-prefs.svelte'
  * 指示块才能与分段对齐（见 `ui/tabs` 顶部注释的取舍）。
  * `shrink-0` 保证窄屏时被压缩的是左侧文案列（它有 `min-w-0`）而不是控件本身。
  */
-export const ROW_TABS = 'w-44 shrink-0'
+export const ROW_TABS = 'w-full'
 
 /**
  * @desc 分段控件选中态的默认配色（指示块底色 + 选中项文字色）。
@@ -51,12 +51,12 @@ export const DANGER_MODE_OPTIONS: { value: DangerMode; label: string; desc: stri
  * @desc 行内动作按钮的三档统一规格（「恢复默认」等行内动作共用一套内边距 / 字号）。
  *
  * 用法：`ui/Button` 传 `variant="text" size="none" bare`（需要禁用态再传 `keepDisabled`）+
- * 本规格作为 `class`。**刻意不写 `gap-*` / `rounded-none` / `font-medium`**：那是 `ui/Button`
+ * 本规格作为 `class`。**刻意不写 `gap-*` / `rounded-sm` / `font-medium`**：那是 `ui/Button`
  * 基类已有的同权重类，重复写只会让「谁生效」取决于产物 CSS 顺序（见 `ui/tabs` 记过的 `w-fit` 坑）。
  * `focus-visible:outline-*` 是因为 `bare` 档关掉了元件自带的焦点层，而设置里手写按钮原本没有任何焦点提示。
  */
 const ACTION_BTN_BASE =
-    'h-7 shrink-0 rounded-none px-2.5 text-xs transition-colors focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-(--theme-accent-bg)'
+    'h-7 shrink-0 rounded-sm px-2.5 text-xs transition-colors focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-(--theme-accent-bg)'
 
 /** @desc 次要动作：恢复默认 / 明细 / 导出 / 分享 / 取消 … */
 export const ACTION_BTN = `${ACTION_BTN_BASE} border border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:text-(--theme-modal-text)`
@@ -65,7 +65,7 @@ export const ACTION_BTN = `${ACTION_BTN_BASE} border border-(--theme-divider-bor
 export const ACTION_BTN_ACCENT = `${ACTION_BTN_BASE} font-medium hover:brightness-110`
 
 /** @desc 危险动作：永久删除 / 全部清理 / 退出登录 … */
-export const ACTION_BTN_DANGER = `${ACTION_BTN_BASE} border border-(--theme-divider-border) text-(--theme-modal-text)/50 hover:border-red-500/50 hover:text-red-500`
+export const ACTION_BTN_DANGER = `${ACTION_BTN_BASE} border border-(--theme-divider-border) text-(--theme-modal-text)/50 hover:border-(--theme-danger-border) hover:text-(--theme-danger-text)`
 
 /** @desc 两段布尔项：入参是 on / off 两个分段各自的文案 */
 export const pair = (on: string, off: string) => [

@@ -24,6 +24,8 @@
     interface Props extends ComponentsProps {
         open: boolean
         onclose?: () => void
+        /** @desc 是否渲染全屏背板；false 时只保留可定位面板（用于并列独立弹窗） */
+        backdrop?: boolean
         backdropClose?: boolean
         /** @desc 弹窗整体不滚动，由内容自行管理内部滚动（内部列表滚动） */
         noScroll?: boolean
@@ -41,6 +43,8 @@
         hideClose?: boolean
         /** @desc 层级档位（默认 modal；弹窗内再开弹窗用 nested / deep） */
         layer?: Layer
+        /** @desc 关闭按钮位置覆盖；默认跟随用户偏好 */
+        closePosition?: 'auto' | 'left' | 'right'
         /** @desc 是否响应 Esc 关闭。设为 false 表示由宿主自行处理 Esc（如"Esc=保存并关闭"） */
         escapable?: boolean
         /**
@@ -58,11 +62,13 @@
     let {
         open,
         onclose,
+        backdrop = true,
         backdropClose = false,
         noScroll = false,
         flush = false,
         hideClose = false,
         layer = 'modal',
+        closePosition = 'auto',
         escapable = true,
         blockPageShortcuts = false,
         backgroundImage,
@@ -77,7 +83,10 @@
     let mergedStyle = $derived(mergeComponentsStyle({ backgroundImage, textColor, style: styleProp }))
 
     /** @desc 关闭按钮是否放在左上（跟随用户偏好）。抽成 $derived 供标题行与角按钮共用。 */
-    const closeAtTopLeft = $derived(getModalClosePosition() === 'top-left')
+    const closeAtTopLeft = $derived(
+        closePosition === 'left' ? true : closePosition === 'right' ? false : getModalClosePosition() === 'top-left'
+    )
+    const closeTopClass = $derived(flush ? 'top-4' : 'top-6')
 
     const LAYER_CLASS: Record<Layer, string> = {
         modal: 'z-(--z-modal)',
@@ -125,77 +134,66 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
         class={mergeClass([
-            'animate-fade-in fixed inset-0 flex items-center justify-center backdrop-blur-sm',
+            'animate-fade-in fixed inset-0 flex items-center justify-center p-4',
+            backdrop ? 'backdrop-blur-md' : 'pointer-events-none',
             LAYER_CLASS[layer]
         ])}
-        style="background: var(--theme-overlay-bg, rgba(0,0,0,0.5))"
-        onclick={handleBackdropClick}
+        style={backdrop ? 'background: var(--theme-overlay-bg);' : 'background: transparent;'}
+        onclick={backdrop ? handleBackdropClick : undefined}
         onkeydown={handleKeydown}
         out:fade={{ duration: motionDuration(130) }}
     >
-        <!-- @desc 面板底：**只取 modal 表面底色，不做自己的毛玻璃**（`data-sf-flat`）。
-             为什么：面板自带 `backdrop-filter` 时，`animate-pop-in`（transform: scale + translateY）会让
-             浏览器**每一帧都要重新采样并模糊整个面板背后的画面**；而默认「弹窗毛玻璃」强度是 32px，
-             这次重算是十几帧 × 大面积模糊 —— 打开弹窗时那一下卡顿就是它（与数据量无关，所以
-             「数据已经算好了」照样卡）。毛玻璃观感仍由外层遮罩的 `backdrop-blur-sm` 提供：
-             面板是半透明底色叠在「已经模糊过的整屏」之上，观感一致而动画期间零重算。 -->
         <div
             data-sf="modal"
-            data-sf-flat
             use:focusTrap
             tabindex="-1"
             class={mergeClass([
-                'animate-pop-in theme-glass-surface theme-scrollbar relative max-h-[85vh] min-w-80 rounded-none shadow-2xl',
+                'bento animate-pop-in relative flex max-h-[88vh] min-w-80 flex-col overflow-hidden rounded-3xl',
+                backdrop ? '' : 'pointer-events-auto',
                 flush ? 'p-0' : 'p-6',
-                footer || noScroll ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+                footer || noScroll ? '' : 'overflow-y-auto',
                 'text-(--theme-modal-text)',
                 className || ''
             ])}
-            style="max-width: calc(100vw - 40px); {mergedStyle}"
+            style="max-width: calc(100vw - 32px); {mergedStyle}"
             role="dialog"
             aria-modal="true"
             out:popOut
         >
             {#if title}
                 <div
-                    class="mb-4 flex items-center gap-2 border-b pb-2.5 text-base font-black tracking-tight {flush
+                    class="modal-title mb-4 flex shrink-0 items-center gap-2 text-lg font-semibold {flush
                         ? 'pl-6 pt-6'
-                        : ''} {hideClose ? '' : 'pr-6'} {footer ? 'shrink-0' : ''}"
-                    style="border-color: var(--theme-divider-border);"
+                        : ''} {hideClose ? '' : 'pr-8'}"
                 >
                     {#if !hideClose && closeAtTopLeft}
-                        <!-- 左上角模式：关闭按钮进入标题行，形成「关闭 | 图标 标题」 -->
                         <button
                             onclick={onclose}
-                            class="shrink-0 rounded-none p-1 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)/70"
+                            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-modal-text)/55"
                             aria-label="Close"
                         >
-                            <Icon icon="mdi:close" class="size-4.5" />
+                            <Icon icon="mdi:close" class="size-5" />
                         </button>
-                        <span class="h-4 w-px shrink-0" style="background: var(--theme-divider-border);"></span>
                     {/if}
                     {@render title()}
                 </div>
             {/if}
             {#if !hideClose && !(title && closeAtTopLeft)}
-                <!-- @desc 角上的关闭按钮：`top-6` 对齐面板内边距（`p-6`），使按钮与标题行首行齐平。
-                     注意 `hideClose` 必须在**这条路径**上也生效，否则无标题的弹窗（如工坊 iframe）
-                     也会渲染出这个按钮。 -->
                 <button
                     onclick={onclose}
-                    class="absolute top-6 rounded-none p-1 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-modal-text)/70 {closeAtTopLeft
-                        ? 'left-3'
-                        : 'right-3'}"
+                    class="absolute {closeTopClass} flex size-9 items-center justify-center rounded-full bg-(--theme-card-bg) text-(--theme-modal-text)/55 transition-colors hover:text-(--theme-modal-text) {closeAtTopLeft
+                        ? 'left-4'
+                        : 'right-4'}"
                     aria-label="Close"
                 >
-                    <Icon icon="mdi:close" class="size-4.5" />
+                    <Icon icon="mdi:close" class="size-5" />
                 </button>
             {/if}
             {#if footer}
                 <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto">
                     {@render children?.()}
                 </div>
-                <div class="shrink-0">
+                <div class="shrink-0 pt-4">
                     {@render footer()}
                 </div>
             {:else if noScroll}

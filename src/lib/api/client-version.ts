@@ -1,13 +1,8 @@
-// ── 客户端版本助手 ────────────────────────────────────────────────────────
-// 客户端展示/对比当前数据版本用。版本最终由服务端 provider 决定，客户端统一
-// 通过本地端点 /api/v1/version/latest 获取，不感知具体上游。
-// 无服务端的独立静态包（STANDALONE=1）由 `$lib/api/local-api` 在浏览器内解析同一路径并
-// 直接问上游 manifest —— 调用方看到的仍是同一个函数。
-// 若其它代码需要拿到 nanoka 的模块态版本，请通过该端点，而不要直接读上游。
+// ── 数据版本 ──────────────────────────────────────────────────────────────
+// 版本只由默认工坊的 /api/game/version/available 决定，工具箱不直连上游。
 
 import { browser } from '$app/environment'
-import { fetchApiJson } from './local-api'
-import { providerQuery } from './provider'
+import { gameFetch } from './client'
 import { readStorage, writeStorage } from '$lib/utils/safe-storage'
 
 const VERSION_KEY = 'wuwa-afyg:ww-version'
@@ -24,14 +19,19 @@ export function resetVersionPromise(): void {
     _versionPromise = null
 }
 
+interface VersionResponse {
+    latest?: string
+    available?: string[]
+}
+
 export async function ensureVersion(): Promise<void> {
     if (!_versionPromise) {
         _versionPromise = (async () => {
             try {
-                const v = await fetchApiJson<unknown>(`/api/v1/version/latest${providerQuery()}`)
-                if (typeof v === 'string' && v) {
-                    _wwVersion = v
-                    if (browser) writeStorage(VERSION_KEY, v)
+                const data = await gameFetch<VersionResponse>('/version/available')
+                if (typeof data.latest === 'string' && data.latest) {
+                    _wwVersion = data.latest
+                    if (browser) writeStorage(VERSION_KEY, data.latest)
                 }
             } catch {
                 // keep fallback
@@ -39,4 +39,14 @@ export async function ensureVersion(): Promise<void> {
         })()
     }
     return _versionPromise
+}
+
+/** @desc 工坊提供的历史版本（设置/诊断用） */
+export async function getAvailableVersions(): Promise<string[]> {
+    try {
+        const data = await gameFetch<VersionResponse>('/version/available')
+        return data.available ?? []
+    } catch {
+        return []
+    }
 }

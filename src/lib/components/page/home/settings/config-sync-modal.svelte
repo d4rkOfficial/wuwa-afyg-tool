@@ -56,14 +56,14 @@
 
     /** @desc 次要动作按钮规格（与设置弹窗内的行内动作钮同档） */
     const ACTION_BTN =
-        'h-7 shrink-0 gap-1 rounded-none border border-(--theme-divider-border) px-2.5 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text) focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-(--theme-accent-bg)'
-    const PRIMARY_BTN = 'h-8 justify-center gap-1.5 px-3 text-xs font-medium transition-all hover:brightness-110'
-    const CARD_STYLE = 'border-color: var(--theme-divider-border); background: var(--theme-input-bg);'
+        'h-7 shrink-0 gap-1 bento-flat border-(--theme-divider-border) px-2.5 text-sm text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text) focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-(--theme-accent-bg)'
+    const PRIMARY_BTN = 'h-9 justify-center gap-1.5 px-3 text-sm font-medium transition-all hover:brightness-110'
+    const CARD_STYLE = ''
     const CHECKBOX = 'size-4 shrink-0 accent-(--theme-accent-bg)'
     const ACTIVE_SURFACE = 'background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);'
     /** @desc 侧栏统一的列表行：整行可点，勾选态只靠半透明底色 + 右侧对勾表达 */
     const SCOPE_ROW =
-        'flex w-full items-center gap-2 sf-radius px-2 py-1.5 text-left transition-colors hover:bg-(--theme-modal-text)/5'
+        'bento-flat flex w-full items-center gap-2 px-2.5 py-2 text-left transition-colors hover:bg-(--theme-modal-text)/5'
     const CATEGORY_ICONS: Record<string, string> = {
         settings: 'mdi:cog-outline',
         libraries: 'mdi:database-outline'
@@ -252,13 +252,10 @@
         <span>配置同步</span>
     {/snippet}
 
-    <div class="flex h-full min-h-0">
+    <div class="flex h-full min-h-0 gap-2 p-2">
         <!-- ── 左：勾选范围（大类 / 分组 / 逐条）── -->
-        <aside
-            class="flex w-72 shrink-0 flex-col border-r"
-            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-        >
-            <div class="theme-scrollbar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pt-3 pb-4">
+        <aside class="glass flex w-72 shrink-0 flex-col overflow-hidden rounded-(--radius-lg)" style="--i: 0">
+            <div class="theme-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-2">
                 {#each CONFIG_CATEGORIES as cat (cat.id)}
                     {@const categoryKeys = configKeysOfCategory(cat.id)}
                     {@const categorySelected = countSelected(categoryKeys, selectedKeys)}
@@ -269,18 +266,15 @@
                             class={SCOPE_ROW}
                             style={categorySelected > 0 ? ACTIVE_SURFACE : ''}
                         >
-                            <Icon
-                                icon={CATEGORY_ICONS[cat.id]}
-                                class="size-3.5 shrink-0 text-(--theme-modal-text)/55"
-                            />
-                            <span class="min-w-0 flex-1 truncate text-xs font-black tracking-tight">{cat.label}</span>
-                            <span class="shrink-0 text-[10px] tabular-nums text-(--theme-modal-text)/40">
+                            <Icon icon={CATEGORY_ICONS[cat.id]} class="size-4 shrink-0 text-(--theme-modal-text)/55" />
+                            <span class="min-w-0 flex-1 truncate text-sm font-black tracking-tight">{cat.label}</span>
+                            <span class="shrink-0 text-sm tabular-nums text-(--theme-modal-text)/40">
                                 {categorySelected}/{categoryKeys.length}
                             </span>
                             {#if areAllSelected(categoryKeys, selectedKeys)}
                                 <Icon
                                     icon="mdi:check"
-                                    class="size-3.5 shrink-0"
+                                    class="size-4 shrink-0"
                                     style="color: var(--theme-accent-text);"
                                 />
                             {/if}
@@ -299,18 +293,18 @@
                                 >
                                     <Icon
                                         icon={GROUP_ICONS[g.id]}
-                                        class="size-3.5 shrink-0 text-(--theme-modal-text)/45"
+                                        class="size-4 shrink-0 text-(--theme-modal-text)/45"
                                     />
-                                    <span class="min-w-0 flex-1 truncate text-xs text-(--theme-modal-text)/80">
+                                    <span class="min-w-0 flex-1 truncate text-sm text-(--theme-modal-text)/80">
                                         {g.label}
                                     </span>
-                                    <span class="shrink-0 text-[10px] tabular-nums text-(--theme-modal-text)/35">
+                                    <span class="shrink-0 text-sm tabular-nums text-(--theme-modal-text)/35">
                                         {groupSelected}/{groupKeys.length}
                                     </span>
                                     {#if areAllSelected(groupKeys, selectedKeys)}
                                         <Icon
                                             icon="mdi:check"
-                                            class="size-3.5 shrink-0"
+                                            class="size-4 shrink-0"
                                             style="color: var(--theme-accent-text);"
                                         />
                                     {/if}
@@ -326,19 +320,19 @@
                                             title={entry.key}
                                         >
                                             <span
-                                                class="flex size-4 shrink-0 items-center justify-center border text-[9px] font-black text-(--theme-modal-text)/55"
+                                                class="flex size-4 shrink-0 items-center justify-center border text-sm font-black text-(--theme-modal-text)/55"
                                                 style="border-color: var(--theme-divider-border);"
                                                 aria-hidden="true"
                                             >
                                                 {entry.label.charAt(0)}
                                             </span>
-                                            <span class="min-w-0 flex-1 truncate text-xs text-(--theme-modal-text)/70">
+                                            <span class="min-w-0 flex-1 truncate text-sm text-(--theme-modal-text)/70">
                                                 {entry.label}
                                             </span>
                                             {#if selectedKeys.has(entry.key)}
                                                 <Icon
                                                     icon="mdi:check"
-                                                    class="size-3.5 shrink-0"
+                                                    class="size-4 shrink-0"
                                                     style="color: var(--theme-accent-text);"
                                                 />
                                             {/if}
@@ -353,21 +347,21 @@
         </aside>
 
         <!-- ── 右：一次只做一件事（导出 / 导入）── -->
-        <section class="flex min-w-0 flex-1 flex-col">
-            <div class="flex flex-wrap items-center gap-3 px-5 pt-4">
+        <section class="bento flex min-w-0 flex-1 flex-col overflow-hidden rounded-(--radius-lg) p-3" style="--i: 1">
+            <div class="flex flex-wrap items-center gap-3 pb-2">
                 <Tabs items={MODE_TABS} value={mode} onchange={pickMode} compact class="min-w-56" {...TAB_ACCENT} />
-                <span class="min-w-0 flex-1 text-right text-[10px] tabular-nums text-(--theme-modal-text)/40">
+                <span class="one-line min-w-0 flex-1 text-right text-sm tabular-nums text-(--theme-modal-text)/50">
                     设置 {settingsSelected}/{SETTINGS_TOTAL} · 本地库 {librariesSelected}/{LIBRARIES_TOTAL} · 已存 {categoryCounts.settings +
                         categoryCounts.libraries}
                 </span>
             </div>
 
-            <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
                 {#if mode === 'export'}
                     <div class="flex flex-col gap-4">
                         <div class="flex items-start gap-3">
                             <div
-                                class="flex size-11 shrink-0 items-center justify-center rounded-none border"
+                                class="flex size-11 shrink-0 items-center justify-center bento-flat"
                                 style={CARD_STYLE}
                             >
                                 <Icon
@@ -377,9 +371,9 @@
                                 />
                             </div>
                             <div class="min-w-0 flex-1">
-                                <div class="truncate text-xs font-black tracking-tight">{fileName}</div>
+                                <div class="truncate text-sm font-black tracking-tight">{fileName}</div>
                                 <div
-                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-(--theme-modal-text)/45"
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-(--theme-modal-text)/45"
                                 >
                                     <span>v2 JSON</span>
                                     <span class="text-(--theme-modal-text)/20">·</span>
@@ -391,25 +385,12 @@
                         </div>
 
                         <label
-                            class="flex cursor-pointer items-start gap-2.5 rounded-none border px-2.5 py-2"
+                            class="flex cursor-pointer items-start gap-2.5 bento-flat px-2.5 py-2"
                             style={CARD_STYLE}
                         >
                             <input type="checkbox" bind:checked={includeApiKey} class={CHECKBOX} />
-                            <span class="min-w-0 flex-1 text-xs text-(--theme-modal-text)/70">
-                                包含 AI API Key
-                                <span class="mt-0.5 block text-[10px] leading-4 text-(--theme-modal-text)/40">
-                                    默认不导出；含密钥的文件请勿分享给他人
-                                </span>
-                            </span>
+                            <span class="min-w-0 flex-1 text-sm text-(--theme-modal-text)/70"> 包含 AI API Key </span>
                         </label>
-
-                        <div
-                            class="rounded-none border px-2.5 py-2 text-[10px] leading-4 text-(--theme-modal-text)/40"
-                            style={CARD_STYLE}
-                        >
-                            只写入<b class="font-black text-(--theme-modal-text)/60">已勾选且当前有保存值</b
-                            >的条目；工程数据不在此范围，请用工程导出。
-                        </div>
 
                         <Button
                             variant="icon-text"
@@ -419,10 +400,10 @@
                             onclick={handleExport}
                             disabled={busy || selectedTotal === 0}
                             backgroundImage="var(--theme-accent-bg)"
-                            textColor="var(--theme-accent-text-on-bg, #fff)"
+                            textColor="var(--theme-accent-text-on-bg)"
                             class={mergeClass([PRIMARY_BTN, 'w-full'])}
                         >
-                            <Icon icon="mdi:download-outline" class="size-3.5" />
+                            <Icon icon="mdi:download-outline" class="size-4" />
                             导出为 JSON
                         </Button>
                     </div>
@@ -447,35 +428,33 @@
                                 ondragleave={() => (dragActive = false)}
                                 ondrop={handleDrop}
                                 class={mergeClass([
-                                    'flex flex-col items-center justify-center gap-2 rounded-none border border-dashed px-4 py-8 transition-colors',
+                                    'flex flex-col items-center justify-center gap-2 bento-flat border-dashed px-4 py-8 transition-colors',
                                     dragActive
                                         ? 'border-(--theme-accent-bg)'
                                         : 'border-(--theme-divider-border) hover:border-(--theme-accent-bg)/60'
                                 ])}
                                 style={dragActive ? ACTIVE_SURFACE : 'background: var(--theme-input-bg);'}
+                                aria-label="导入 JSON"
+                                title="导入 JSON"
                             >
                                 <Icon
                                     icon="mdi:cloud-upload-outline"
                                     class="size-6"
                                     style="color: var(--theme-accent-text); opacity: 0.7;"
                                 />
-                                <span class="text-xs font-black">拖入 JSON 文件，或点击选择</span>
-                                <span class="text-[10px] text-(--theme-modal-text)/40">
-                                    选中后先预览；确认前不会写入任何配置
-                                </span>
                             </button>
                         {:else}
-                            <div class="flex items-center gap-2 rounded-none border px-2.5 py-2" style={CARD_STYLE}>
+                            <div class="flex items-center gap-2 bento-flat px-2.5 py-2" style={CARD_STYLE}>
                                 <Icon
                                     icon="mdi:file-document-outline"
                                     class="size-4 shrink-0"
                                     style="color: var(--theme-accent-text);"
                                 />
                                 <div class="min-w-0 flex-1">
-                                    <div class="truncate text-xs font-black" title={pendingFileName}>
+                                    <div class="truncate text-sm font-black" title={pendingFileName}>
                                         {pendingFileName}
                                     </div>
-                                    <div class="text-[10px] text-(--theme-modal-text)/40">
+                                    <div class="text-sm text-(--theme-modal-text)/40">
                                         {legacyLine} · {new Date(pending.exportedAt).toLocaleString('zh-CN', {
                                             hour12: false
                                         })} · 文件内 {summary?.count ?? 0} 项
@@ -493,7 +472,7 @@
                                         type="button"
                                         onclick={() => (importMode = m.value)}
                                         class={mergeClass([
-                                            'flex flex-col gap-1 rounded-none border px-2.5 py-2 text-left transition-colors',
+                                            'flex flex-col gap-1 bento-flat px-2.5 py-2 text-left transition-colors',
                                             importMode === m.value
                                                 ? 'border-(--theme-accent-bg)'
                                                 : 'border-(--theme-divider-border) hover:border-(--theme-accent-bg)/50'
@@ -502,23 +481,21 @@
                                             ? ACTIVE_SURFACE
                                             : 'background: var(--theme-input-bg);'}
                                     >
-                                        <span class="flex items-center gap-1.5 text-xs font-black">
+                                        <span class="flex items-center gap-1.5 text-sm font-black">
                                             <Icon
                                                 icon={m.icon}
-                                                class="size-3.5"
+                                                class="size-4"
                                                 style="color: var(--theme-accent-text);"
                                             />
                                             {m.label}
                                         </span>
-                                        <span class="text-[10px] leading-4 text-(--theme-modal-text)/45">{m.desc}</span>
                                     </button>
                                 {/each}
                             </div>
 
-                            <div class="rounded-none border" style={CARD_STYLE}>
+                            <div class="bento-flat" style={CARD_STYLE}>
                                 <div
-                                    class="flex flex-wrap items-center gap-x-2 border-b px-2.5 py-1.5 text-[10px] text-(--theme-modal-text)/45"
-                                    style="border-color: var(--theme-divider-border);"
+                                    class="glass flex flex-wrap items-center gap-x-2 rounded-(--radius-xs) px-2.5 py-1.5 text-sm text-(--theme-modal-text)/45"
                                 >
                                     <span class="font-black text-(--theme-modal-text)/70">
                                         将导入 {importableCount} 条
@@ -526,7 +503,7 @@
                                     <span class="text-(--theme-modal-text)/20">·</span>
                                     <span>范围 = 左侧已勾选的 {selectedTotal} 条</span>
                                     {#if summary && summary.unknownKeys.length > 0}
-                                        <span class="ml-auto text-amber-400/80"
+                                        <span class="ml-auto text-(--theme-warning-text)"
                                             >忽略未登记项 {summary.unknownKeys.length} 个</span
                                         >
                                     {/if}
@@ -535,17 +512,17 @@
                                     {#each previewCategories as cat (cat.id)}
                                         <div class="flex flex-wrap items-center gap-1">
                                             <span
-                                                class="mr-1 w-12 shrink-0 text-[10px] font-black tracking-tight text-(--theme-modal-text)/70"
+                                                class="mr-1 w-12 shrink-0 text-sm font-black tracking-tight text-(--theme-modal-text)/70"
                                                 >{cat.label}</span
                                             >
                                             {#each cat.groups as g (g.id)}
                                                 {@const none = g.selectedCount === 0}
                                                 {@const partial = !none && g.selectedCount < g.selectable}
                                                 <span
-                                                    class="rounded-none border px-1.5 py-0.5 text-[10px] {none
+                                                    class="bento-flat px-1.5 py-0.5 text-sm {none
                                                         ? 'border-(--theme-divider-border) text-(--theme-modal-text)/25 line-through'
                                                         : partial
-                                                          ? 'border-amber-400/30 text-amber-400/80'
+                                                          ? 'border-(--theme-warning-border) text-(--theme-warning-text)'
                                                           : 'border-(--theme-accent-bg)/45 text-(--theme-modal-text)/70'}"
                                                     title={none ? '未勾选，不会导入' : `命中 ${g.selectedCount} 条`}
                                                 >
@@ -558,7 +535,7 @@
                                         </div>
                                     {/each}
                                     {#if summary && summary.unknownKeys.length > 0}
-                                        <div class="pt-1 text-[10px] leading-4 text-amber-400/70">
+                                        <div class="pt-1 text-sm leading-4 text-(--theme-warning-text)">
                                             未登记的键会忽略：{summary.unknownKeys.join('、')}
                                         </div>
                                     {/if}
@@ -566,7 +543,7 @@
                             </div>
 
                             {#if importableCount === 0}
-                                <div class="text-[10px] text-amber-400/80">
+                                <div class="text-sm text-(--theme-warning-text)">
                                     文件里没有落在当前勾选范围内的条目：先在左侧调整传输范围，或换一个文件。
                                 </div>
                             {/if}
@@ -580,10 +557,10 @@
                                     onclick={confirmImport}
                                     disabled={busy || importableCount === 0}
                                     backgroundImage="var(--theme-accent-bg)"
-                                    textColor="var(--theme-accent-text-on-bg, #fff)"
+                                    textColor="var(--theme-accent-text-on-bg)"
                                     class={PRIMARY_BTN}
                                 >
-                                    <Icon icon="mdi:check" class="size-3.5" />
+                                    <Icon icon="mdi:check" class="size-4" />
                                     确认导入（{importableCount} 条）
                                 </Button>
                                 <Button
@@ -602,10 +579,10 @@
 
                         {#if importError}
                             <div
-                                class="flex items-start gap-1.5 rounded-none border px-2.5 py-1.5 text-[10px] text-red-400"
-                                style="border-color: color-mix(in srgb, red 40%, transparent); background: color-mix(in srgb, red 8%, transparent);"
+                                class="flex items-start gap-1.5 bento-flat px-2.5 py-1.5 text-sm text-(--theme-danger-text)"
+                                style="border-color: var(--theme-danger-border); background: var(--theme-danger-bg);"
                             >
-                                <Icon icon="mdi:alert-circle-outline" class="mt-px size-3.5 shrink-0" />
+                                <Icon icon="mdi:alert-circle-outline" class="mt-px size-4 shrink-0" />
                                 <span class="min-w-0 flex-1">{importError}</span>
                             </div>
                         {/if}

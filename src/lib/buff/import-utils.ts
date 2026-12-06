@@ -38,7 +38,7 @@ export function toImportItem(
 
 /**
  * @desc 实体全部 Buff → 导入条目：多主人时 self（主人专属）按每个主人生成独立条目，其它 scope 单条（引用第一主人）。
- * 每条都带上**该实体在当前配队里的真实归属槽位**，供导入时重指链阶规则与引用。
+ * 每条都带上**该实体在当前编队里的真实归属槽位**，供导入时重指链阶规则与引用。
  */
 export function buildEntityImportItems(
     entity: BuffLibraryEntity,

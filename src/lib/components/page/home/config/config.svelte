@@ -11,9 +11,7 @@
         updateSubstatValue,
         getCalcState
     } from '$lib/project/config.store.svelte'
-    import { RESISTANCE_KEYS } from '$lib/project/config.consts'
-    import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
-    import { simulateEnhancement } from '$lib/consts/substat-roll-data'
+    import { MAIN_STAT_POOL } from '$lib/consts/stat-data'
     import { addToast } from '$lib/data/toast.svelte'
     import type { CharSlot } from '$lib/types/project'
     import type { ConfigState } from '$lib/calc/config.types'
@@ -24,10 +22,10 @@
     import RandomEnhanceModal from './random-enhance-modal.svelte'
     import EchoSlotCard from './echo-slot-card.svelte'
     import SubstatPickerModal from './substat-picker-modal.svelte'
-    import { slide } from 'svelte/transition'
     import Icon from '@iconify/svelte'
     import { fallbackIcon } from '$lib/utils/icons'
     import type { ComponentsProps } from '$lib/types'
+    import { mergeClass } from '$lib/utils/component-style'
 
     interface Props extends ComponentsProps {
         team: [CharSlot, CharSlot, CharSlot]
@@ -168,7 +166,7 @@
     })
 
     let config = $derived(getConfig())
-    let charNames = $derived(team.map((s) => s.character).filter((c): c is string => c !== null))
+    let tabCharacters = $derived(team.map((s) => s.character))
     let charIcons = $derived(getCharIconMap())
     let charCostStrings = $derived(
         [0, 1, 2].map((ci) =>
@@ -179,14 +177,7 @@
         )
     )
 
-    const TAB_LABELS = ['角色1', '角色2', '角色3', '敌人配置']
-    const COST_OPTIONS = [4, 3, 1]
-
-    function costBtnCls(cost: number): string {
-        if (cost === 4) return 'bg-(--theme-accent-bg)/25 text-(--theme-accent-text)'
-        if (cost === 3) return 'bg-(--theme-accent-bg)/15 text-(--theme-accent-text)'
-        return 'bg-(--theme-accent-bg)/8 text-(--theme-accent-text)'
-    }
+    const TAB_LABELS = ['角色1', '角色2', '角色3', '敌人']
 
     function handleSetCost(ci: number, si: number, cost: number) {
         const slots = config.characters[ci].echoes
@@ -243,25 +234,6 @@
         }
     }
 
-    const DAMAGE_SHORT: Record<string, string> = {
-        普攻伤害加成: '普攻加成',
-        重击伤害加成: '重击加成',
-        共鸣技能伤害加成: '共技加成',
-        共鸣解放伤害加成: '共解加成'
-    }
-    function shortLabel(label: string): string {
-        return DAMAGE_SHORT[label] ?? label
-    }
-
-    function getTierIndex(option: (typeof SUBSTAT_OPTIONS)[number], value: number): number {
-        if (value <= 0) return -1
-        let closest = 0
-        for (let i = 0; i < option.tiers.length; i++) {
-            if (Math.abs(option.tiers[i] - value) < Math.abs(option.tiers[closest] - value)) closest = i
-        }
-        return closest
-    }
-
     function startDrag(e: PointerEvent, ci: number, si: number, idx: number) {
         if ((e.target as HTMLElement).closest('input')) return
         const el = e.currentTarget as HTMLElement
@@ -272,8 +244,8 @@
     function onDragMove(e: PointerEvent) {
         if (!dragState) return
         const el = e.currentTarget as HTMLElement
-        const card = el.closest('.rounded-none') as HTMLElement | null
-        const container = el.closest('.space-y-1') as HTMLElement | null
+        const card = el.closest('[data-echo-card]') as HTMLElement | null
+        const container = el.closest('[data-substat-list]') as HTMLElement | null
         if (!card || !container) return
 
         const cr = card.getBoundingClientRect()
@@ -309,101 +281,100 @@
     }
 </script>
 
-<div
-    data-sf="content"
-    class="flex h-full flex-col p-5 {className}"
-    style="color: var(--theme-modal-text); {styleProp || ''}"
->
-    <!-- Tabs -->
-    <div class="mb-4 flex gap-2 border-b pb-2.5" style="border-color: var(--theme-divider-border);">
+<div data-sf="content" class={mergeClass(['flex h-full min-h-0 flex-col p-4 sm:p-5', className])} style={styleProp}>
+    <div
+        role="tablist"
+        aria-label="配置目标"
+        class="bento-flat mb-3 grid shrink-0 grid-cols-2 gap-1.5 rounded-xl p-1.5 sm:grid-cols-4"
+    >
         {#each TAB_LABELS as label, i (i)}
             {@const isActive = i < 3 ? activeTab === `char${i}` : activeTab === 'enemy'}
+            {@const name = i < 3 ? tabCharacters[i] : null}
+            {@const accent = name ? elementColor(name) : 'var(--theme-accent-text)'}
             <button
+                type="button"
+                role="tab"
+                aria-selected={isActive}
                 onclick={() => {
                     selectTab(i < 3 ? (`char${i}` as ConfigTab) : 'enemy')
                 }}
-                class={[
-                    'rounded-none border px-3 py-1.5 text-xs font-black tracking-tight transition-colors flex items-center gap-2',
-                    isActive && i < 3 && 'border-current',
-                    isActive &&
-                        i >= 3 &&
-                        'border-(--theme-divider-border) bg-(--theme-modal-text)/10 text-(--theme-modal-text)',
-                    !isActive &&
-                        'border-transparent text-(--theme-modal-text)/40 hover:border-(--theme-divider-border) hover:text-(--theme-modal-text)/70'
-                ].join(' ')}
-                style={isActive && i < 3
-                    ? `background: color-mix(in srgb, ${elementColor(charNames[i] ?? '')} 18%, transparent); color: ${elementColor(charNames[i] ?? '')};`
+                class={mergeClass([
+                    'relative flex min-w-0 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors',
+                    isActive ? 'border-(--theme-accent-bg)' : 'border-transparent hover:bg-(--theme-card-bg)'
+                ])}
+                style={isActive
+                    ? `--tab-accent: ${accent}; background: color-mix(in srgb, var(--tab-accent) 13%, var(--theme-card-bg)); color: var(--tab-accent);`
                     : ''}
             >
-                {#if i < 3 && charNames[i]}
-                    {#if charIcons[charNames[i]]}
+                <span
+                    class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-(--theme-input-bg)"
+                >
+                    {#if i === 3}
+                        <Icon icon="mdi:skull-outline" class="size-5" />
+                    {:else if name && charIcons[name]}
                         <img
-                            src={charIcons[charNames[i]]}
+                            src={charIcons[name]}
                             alt=""
                             use:fallbackIcon={'/icons/placeholder-character.svg'}
-                            class="size-5 rounded-full shrink-0"
+                            class="size-full object-cover"
                         />
                     {:else}
-                        <div
-                            class="size-5 rounded-full bg-(--theme-modal-text)/10 flex items-center justify-center text-[10px] shrink-0"
-                        >
-                            {charNames[i]!.charAt(0)}
-                        </div>
+                        <Icon icon="mdi:account-details-outline" class="size-5 text-(--theme-card-text)/35" />
                     {/if}
-                    <span>{charNames[i]}</span>
-                    <span class="text-[10px] opacity-50">({charCostStrings[i]})</span>
-                {:else if i === 3}
-                    <Icon icon="mdi:skull-outline" class="size-4 shrink-0" />
-                    {label}
-                {:else}
-                    {label}
-                {/if}
+                </span>
+                <span class="min-w-0 flex-1">
+                    {#if i === 3}
+                        <span class="one-line block text-sm font-black">{label}</span>
+                        <span class="one-line mt-0.5 block text-xs opacity-50">{config.enemy.type}</span>
+                    {:else}
+                        <span class="one-line block text-sm font-black">{name ?? label}</span>
+                        {#if name}
+                            <span class="one-line mt-0.5 block text-xs tabular-nums opacity-50"
+                                >{charCostStrings[i]}</span
+                            >
+                        {:else}
+                            <span class="mt-1 block h-2.5 w-12 rounded-full bg-(--theme-card-text)/12"></span>
+                        {/if}
+                    {/if}
+                </span>
             </button>
         {/each}
     </div>
 
-    <!-- Content -->
     {#if activeTab === 'enemy'}
-        <div class="flex-1 overflow-y-auto" bind:this={enemyAreaEl}>
+        <div class="min-h-0 flex-1 overflow-y-auto pr-0.5" bind:this={enemyAreaEl}>
             <EnemyPanel />
         </div>
     {:else}
         {@const ci = parseInt(activeTab.replace('char', ''))}
-        <div class="flex flex-col flex-1 min-h-0">
-            <div class="relative flex-1 min-h-0">
-                <div
-                    class="flex flex-wrap content-start gap-4 overflow-y-auto pb-2 hide-scrollbar absolute inset-0"
-                    bind:this={charAreaEl}
-                    onscroll={closeMainStatMenu}
-                >
-                    {#each config.characters[ci].echoes as slot, si (si)}
-                        <EchoSlotCard
-                            class="w-72 shrink-0"
-                            {slot}
-                            costTabsAside
-                            otherCost={config.characters[ci].echoes.reduce(
-                                (sum, e, i) => sum + (i === si ? 0 : e.cost),
-                                0
-                            )}
-                            mainStatTriggerKey={`${ci}:${si}`}
-                            oncost={(c) => handleSetCost(ci, si, c)}
-                            onmainstat={() => toggleMainStatMenu(ci, si)}
-                            onclearsubstats={() => handleClearSubstats(ci, si)}
-                            onaddsubstat={() =>
-                                (showSubstatModal =
-                                    showSubstatModal?.ci === ci && showSubstatModal?.si === si ? null : { ci, si })}
-                            onsubstatvalue={(idx, value) => handleUpdateSubstatValue(ci, si, idx, value)}
-                            onenhance={() => (showEnhanceModal = { ci, si })}
-                            dragIndex={dragState?.ci === ci && dragState?.si === si ? dragState.idx : null}
-                            dropIndex={dragState?.ci === ci && dragState?.si === si ? dragState.dropIdx : null}
-                            dragOutside={dragState?.outside ?? false}
-                            ondragstart={(e, idx) => startDrag(e, ci, si, idx)}
-                            ondragmove={onDragMove}
-                            ondragend={(e, idx) => onDragEnd(e, ci, si, idx)}
-                        />
-                    {/each}
-                </div>
-            </div>
+        <div
+            class="grid min-h-0 flex-1 auto-rows-max content-start items-start gap-3 overflow-y-auto pr-0.5 sm:grid-cols-2 xl:grid-cols-3"
+            bind:this={charAreaEl}
+            onscroll={closeMainStatMenu}
+        >
+            {#each config.characters[ci].echoes as slot, si (si)}
+                <EchoSlotCard
+                    index={si}
+                    {slot}
+                    costTabsAside
+                    otherCost={config.characters[ci].echoes.reduce((sum, e, i) => sum + (i === si ? 0 : e.cost), 0)}
+                    mainStatTriggerKey={`${ci}:${si}`}
+                    oncost={(c) => handleSetCost(ci, si, c)}
+                    onmainstat={() => toggleMainStatMenu(ci, si)}
+                    onclearsubstats={() => handleClearSubstats(ci, si)}
+                    onaddsubstat={() =>
+                        (showSubstatModal =
+                            showSubstatModal?.ci === ci && showSubstatModal?.si === si ? null : { ci, si })}
+                    onsubstatvalue={(idx, value) => handleUpdateSubstatValue(ci, si, idx, value)}
+                    onenhance={() => (showEnhanceModal = { ci, si })}
+                    dragIndex={dragState?.ci === ci && dragState?.si === si ? dragState.idx : null}
+                    dropIndex={dragState?.ci === ci && dragState?.si === si ? dragState.dropIdx : null}
+                    dragOutside={dragState?.outside ?? false}
+                    ondragstart={(e, idx) => startDrag(e, ci, si, idx)}
+                    ondragmove={onDragMove}
+                    ondragend={(e, idx) => onDragEnd(e, ci, si, idx)}
+                />
+            {/each}
         </div>
     {/if}
 
@@ -422,17 +393,19 @@
         >
             <div
                 bind:this={mainStatMenuEl}
-                class="animate-pop-in theme-scrollbar absolute max-h-48 overflow-y-auto rounded-none border py-1 backdrop-blur-xl"
+                class="animate-pop-in glass theme-scrollbar absolute max-h-56 overflow-y-auto rounded-xl border p-1.5"
                 style="left: {mainStatMenuPos?.left ?? 0}px; top: {mainStatMenuPos?.top ??
                     0}px; width: {mainStatMenuPos?.width ??
-                    0}px; background: color-mix(in srgb, var(--theme-modal-bg) 82%, transparent); border-color: var(--theme-divider-border);"
+                    0}px; background: color-mix(in srgb, var(--theme-modal-bg) 92%, transparent); border-color: var(--theme-divider-border);"
                 onclick={(e) => e.stopPropagation()}
             >
                 <button
                     onclick={() => handleSetMainStat(menu.ci, menu.si, null)}
-                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-input-bg)"
-                    >未选择</button
+                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-input-bg)"
                 >
+                    <Icon icon="mdi:close" class="size-4 shrink-0" />
+                    <span class="one-line flex-1">未选择</span>
+                </button>
                 {#each (MAIN_STAT_POOL as Record<string, { label: string; maxValue: number; unit: string }[]>)[slot.cost] || [] as opt (opt.label)}
                     <button
                         onclick={() =>
@@ -441,13 +414,15 @@
                                 value: opt.maxValue,
                                 unit: opt.unit
                             })}
-                        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] text-(--theme-modal-text) transition-colors hover:bg-(--theme-input-bg)"
+                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-input-bg)"
                     >
-                        <span class="flex-1 font-black">{opt.label}</span>
-                        <span class="font-black text-(--theme-modal-text)/40">{opt.maxValue}{opt.unit}</span>
+                        <span class="one-line min-w-0 flex-1 font-black">{opt.label}</span>
+                        <span class="one-line shrink-0 text-xs font-black text-(--theme-modal-text)/40"
+                            >{opt.maxValue}{opt.unit}</span
+                        >
                         {#if slot.mainStat?.type === opt.label}<Icon
                                 icon="mdi:check"
-                                class="size-3 text-(--theme-accent-text)"
+                                class="size-4 shrink-0 text-(--theme-accent-text)"
                             />{/if}
                     </button>
                 {/each}

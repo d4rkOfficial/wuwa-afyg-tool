@@ -3,18 +3,28 @@
     import type { ComponentsProps } from '$lib/types'
     import Icon from '@iconify/svelte'
     import { fallbackIcon } from '$lib/utils/icons'
-    import { ELEMENT_ORDER } from '$lib/consts/game-terms'
+    import { ELEMENT_ORDER, ELEMENT_COLORS } from '$lib/consts/game-terms'
+    import { getElementIcons } from '$lib/api/data-cache'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import PickerSearch from './picker-search.svelte'
     import PickerFooter from './picker-footer.svelte'
     import { mergeClass } from '$lib/utils/component-style'
-    import { pickerCardClass } from '$lib/utils/picker-card-class'
+    import { pickerCardClass } from './picker-card-class'
 
     interface GroupData {
         rover: Character[]
         fiveStar: Character[]
         fourStar: Character[]
+    }
+
+    const ELEMENT_FALLBACK: Record<string, string> = {
+        冷凝: 'mdi:snowflake',
+        热熔: 'mdi:fire',
+        导电: 'mdi:lightning-bolt',
+        气动: 'mdi:weather-windy',
+        衍射: 'mdi:white-balance-sunny',
+        湮灭: 'mdi:moon-waning-crescent'
     }
 
     interface Props extends ComponentsProps {
@@ -25,6 +35,7 @@
         icons: Record<string, string>
         elementIcons?: Record<string, string>
         currentName?: string
+        layer?: 'modal' | 'nested' | 'deep'
     }
 
     let {
@@ -35,6 +46,7 @@
         icons,
         elementIcons = {},
         currentName,
+        layer = 'modal',
         class: className,
         style: styleProp
     }: Props = $props()
@@ -42,6 +54,14 @@
     let query = $state('')
     let groupRefs: Record<string, HTMLDivElement | null> = {}
     let localSelected = $state<Character | null>(null)
+    let loadedElementIcons = $state<Record<string, string>>({})
+
+    const activeElementIcons = $derived(Object.keys(elementIcons).length > 0 ? elementIcons : loadedElementIcons)
+
+    $effect(() => {
+        if (!open || Object.keys(elementIcons).length > 0) return
+        void getElementIcons().then((map) => (loadedElementIcons = map))
+    })
 
     $effect(() => {
         if (open) {
@@ -95,17 +115,12 @@
     }
 </script>
 
-<Modal {open} {onclose} class={mergeClass(['w-170 max-w-[90vw] min-h-[50vh]', className])} style={styleProp}>
+<Modal {open} {onclose} {layer} class={mergeClass(['w-170 max-w-[90vw] min-h-[50vh]', className])} style={styleProp}>
     {#snippet title()}
         <PickerSearch bind:value={query} placeholder="搜索角色..." />
     {/snippet}
 
-    <!-- @desc 单列滚动 + 右侧固定锚点列：**只由弹窗外壳滚动**（外壳的 body 已是 `overflow-y-auto`），
-         所以这里不自开滚动容器、也不锁高度 —— `flex h-full min-h-0 overflow-hidden`
-         + 左列 `overflow-y-auto` 依赖 `h-full` 能解析到 body 高度，实测解析不出来时整块内容
-         由外壳滚动，右侧那列六属性按钮就跟着列表一起滚走了。 -->
     <div class="flex">
-        <!-- Content area (left) -->
         <div class="min-w-0 flex-1 p-4">
             {#if showSearchResults}
                 {#if searchResults.length === 0}
@@ -113,44 +128,7 @@
                 {:else}
                     <div class="flex flex-wrap gap-2">
                         {#each searchResults as c (c.name)}
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <div
-                                data-press=""
-                                onclick={() => toggleSelect(c)}
-                                onkeydown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault()
-                                        toggleSelect(c)
-                                    }
-                                }}
-                                role="button"
-                                tabindex="0"
-                                data-sf="widget"
-                                data-sf-flat
-                                style="--sf-base: var(--theme-input-bg)"
-                                class={pickerCardClass(isSelected(c), 'w-[100px]')}
-                            >
-                                <div class="size-14 overflow-hidden rounded-full bg-(--theme-modal-text)/10">
-                                    {#if icons[c.name]}
-                                        <img
-                                            src={icons[c.name]}
-                                            alt={c.name}
-                                            use:fallbackIcon={'/icons/placeholder-character.svg'}
-                                            class="size-full object-cover"
-                                        />
-                                    {:else}
-                                        <div
-                                            class="flex size-full items-center justify-center text-xs text-(--theme-modal-text)/40"
-                                        >
-                                            {c.name.charAt(0)}
-                                        </div>
-                                    {/if}
-                                </div>
-                                <span class="truncate text-[11px] font-black leading-tight text-(--theme-modal-text)"
-                                    >{c.name}</span
-                                >
-                            </div>
+                            {@render characterCard(c)}
                         {/each}
                     </div>
                 {/if}
@@ -160,55 +138,22 @@
                     {#if group && (group.rover.length > 0 || group.fiveStar.length > 0 || group.fourStar.length > 0)}
                         <div bind:this={groupRefs[el]} class="mb-4">
                             <div
-                                class="mb-2 flex items-center gap-1.5 border-t pt-3 text-xs font-black tracking-tight text-(--theme-modal-text)/80"
-                                style="border-color: var(--theme-divider-border);"
+                                class="mb-3 flex items-center gap-2 px-1 text-sm font-black tracking-tight text-(--theme-modal-text)/70"
                             >
-                                {#if elementIcons[el]}
-                                    <img src={elementIcons[el]} alt={el} class="size-4 object-contain" />
+                                {#if activeElementIcons[el]}
+                                    <img src={activeElementIcons[el]} alt="" class="size-5 shrink-0 object-contain" />
+                                {:else}
+                                    <Icon
+                                        icon={ELEMENT_FALLBACK[el] ?? 'mdi:circle'}
+                                        class="size-5 shrink-0"
+                                        style="color: {ELEMENT_COLORS[el] ?? 'var(--theme-accent-text)'};"
+                                    />
                                 {/if}
-                                {el}
+                                <span class="one-line">{el}</span>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 {#each ([] as Character[]).concat(group.rover, group.fiveStar, group.fourStar) as c (c.name)}
-                                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                                    <div
-                                        data-press=""
-                                        onclick={() => toggleSelect(c)}
-                                        onkeydown={(e) => {
-                                            if (e.key === 'Enter' || e.key === ' ') {
-                                                e.preventDefault()
-                                                toggleSelect(c)
-                                            }
-                                        }}
-                                        role="button"
-                                        tabindex="0"
-                                        data-sf="widget"
-                                        data-sf-flat
-                                        style="--sf-base: var(--theme-input-bg)"
-                                        class={pickerCardClass(isSelected(c), 'w-[100px]')}
-                                    >
-                                        <div class="size-14 overflow-hidden rounded-full bg-(--theme-modal-text)/10">
-                                            {#if icons[c.name]}
-                                                <img
-                                                    src={icons[c.name]}
-                                                    alt={c.name}
-                                                    use:fallbackIcon={'/icons/placeholder-character.svg'}
-                                                    class="size-full object-cover"
-                                                />
-                                            {:else}
-                                                <div
-                                                    class="flex size-full items-center justify-center text-xs text-(--theme-modal-text)/40"
-                                                >
-                                                    {c.name.charAt(0)}
-                                                </div>
-                                            {/if}
-                                        </div>
-                                        <span
-                                            class="truncate text-[11px] font-black leading-tight text-(--theme-modal-text)"
-                                            >{c.name}</span
-                                        >
-                                    </div>
+                                    {@render characterCard(c)}
                                 {/each}
                             </div>
                         </div>
@@ -217,27 +162,24 @@
             {/if}
         </div>
 
-        <!-- Element nav sidebar (right)：整列铺满分隔线，按钮组 `sticky` 钉在弹窗右侧内顶部，
-             列表（外壳 body）怎么滚都不会带走它 -->
         {#if !showSearchResults}
-            <div
-                class="flex w-10 shrink-0 flex-col items-center border-l"
-                style="border-color: var(--theme-divider-border)"
-            >
-                <div class="sticky top-3 flex flex-col items-center gap-2">
+            <div class="w-14 shrink-0 p-3">
+                <div class="sticky top-3 flex flex-col items-center gap-2 rounded-xl bg-(--theme-input-bg) p-1.5">
                     {#each ELEMENT_ORDER as el (el)}
                         <button
+                            type="button"
                             onclick={() => scrollToElement(el)}
-                            data-sf="widget"
-                            data-sf-flat
-                            class="flex size-7 items-center justify-center rounded-none p-0.5 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-modal-text)/5 hover:text-(--theme-modal-text)"
-                            style="--sf-base: var(--theme-input-bg)"
-                            title={el}
+                            class="flex size-9 items-center justify-center rounded-lg p-1 text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)"
+                            aria-label={el}
                         >
-                            {#if elementIcons[el]}
-                                <img src={elementIcons[el]} alt={el} class="size-full object-contain" />
+                            {#if activeElementIcons[el]}
+                                <img src={activeElementIcons[el]} alt="" class="size-full object-contain" />
                             {:else}
-                                <Icon icon="mdi:circle" class="size-3.5" />
+                                <Icon
+                                    icon={ELEMENT_FALLBACK[el] ?? 'mdi:circle'}
+                                    class="size-5"
+                                    style="color: {ELEMENT_COLORS[el] ?? 'var(--theme-accent-text)'};"
+                                />
                             {/if}
                         </button>
                     {/each}
@@ -250,3 +192,30 @@
         <PickerFooter onconfirm={handleConfirm} />
     {/snippet}
 </Modal>
+
+{#snippet characterCard(c: Character)}
+    <button
+        type="button"
+        data-press=""
+        onclick={() => toggleSelect(c)}
+        class={pickerCardClass(isSelected(c), 'w-[120px]')}
+    >
+        <span class="size-14 shrink-0 overflow-hidden rounded-full bg-(--theme-input-bg)">
+            {#if icons[c.name]}
+                <img
+                    src={icons[c.name]}
+                    alt=""
+                    use:fallbackIcon={'/icons/placeholder-character.svg'}
+                    class="size-full object-cover"
+                />
+            {:else}
+                <span class="flex size-full items-center justify-center text-sm text-(--theme-modal-text)/40">
+                    {c.name.charAt(0)}
+                </span>
+            {/if}
+        </span>
+        <span class="one-line w-full text-center text-sm font-black leading-tight text-(--theme-modal-text)"
+            >{c.name}</span
+        >
+    </button>
+{/snippet}

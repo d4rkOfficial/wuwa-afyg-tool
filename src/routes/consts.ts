@@ -8,13 +8,14 @@
 import type { PhaseSelectionMap } from './types'
 
 /** @desc 侧栏「展开」的两个档位宽度（px）：较短（常规工程目录）与最长（600，速查舒适浏览） */
-export const SIDEBAR_SHORT_EXPANDED = 240
+export const SIDEBAR_SHORT_EXPANDED = 280
 export const SIDEBAR_MAX_EXPANDED = 600
 
 /** @desc 克隆工程弹窗「阶段勾选」的初值（队伍阶段默认勾选，其余不勾） */
 export const CLONE_SELECTION_DEFAULTS: PhaseSelectionMap = {
     team: true,
     timeline: false,
+    buff: false,
     calculation: false,
     config: false
 }
@@ -23,6 +24,7 @@ export const CLONE_SELECTION_DEFAULTS: PhaseSelectionMap = {
 export const CLONE_SELECTION_NONE: PhaseSelectionMap = {
     team: false,
     timeline: false,
+    buff: false,
     calculation: false,
     config: false
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * @desc 词条集弹窗（两套 UI，由打开入口决定）：
-     * - project（标题「快速词条方案」）：从工程打开 → 配队三个角色各一栏，每栏列出该角色全部方案（标准14词条在最前，其余为自定义），可就地套用/重命名/删除；
+     * - project（标题「快速词条方案」）：从工程打开 → 编队三个角色各一栏，每栏列出该角色全部方案（标准14词条在最前，其余为自定义），可就地套用/重命名/删除；
      * - home（标题「词条集」）：从主页打开（此时没有工程）→ 全角色管理视图，标准14词条可修改/可从工坊同步（不可删除），自定义方案可增删改。
      */
     import Icon from '@iconify/svelte'
@@ -19,6 +19,7 @@
         getSubstatPlansFor,
         loadSubstatLibrary,
         renameSubstatPlan,
+        ensureStandardPlan,
         resetStandardPlan,
         saveSubstatPlan,
         type SubstatPlan
@@ -32,14 +33,7 @@
     } from '$lib/data/substat-library-ui.svelte'
     import { ensureCharInfo, getCharInfoMap } from '$lib/data/char-info.svelte'
     // 手动同步成功后登记到「设置 → 工坊同步」的时机记录（与 buff 面板同一口径）
-    import { markWorkshopSynced } from '$lib/data/workshop-sync.svelte'
-    import {
-        buildBlankSlots,
-        buildStandardSlots,
-        cloneSlots,
-        samePlanSlots,
-        STANDARD_PLAN_NAME
-    } from '$lib/substat/standard'
+    import { buildBlankSlots, cloneSlots, samePlanSlots, STANDARD_PLAN_NAME } from '$lib/substat/standard'
     import { getConfig, setEchoSlots } from '$lib/project/config.store.svelte'
     import { getActiveProject, updateConfig } from '$lib/data/project.svelte'
     import { getCharacterIcons, getCharacterList, getElementIcons } from '$lib/api/data-cache'
@@ -109,11 +103,11 @@
     const open = $derived(getSubstatLibraryOpen())
     const mode = $derived(getSubstatLibraryMode())
     const project = $derived(getActiveProject())
-    /** @desc 工程版要求确实有工程与配队，否则自动回落到管理视图 */
+    /** @desc 工程版要求确实有工程与编队，否则自动回落到管理视图 */
     const isProjectMode = $derived(mode === 'project' && !!project)
     const charInfoMap = $derived(getCharInfoMap())
 
-    /** @desc 配队三角色（按位次，忽略空位） */
+    /** @desc 编队三角色（按位次，忽略空位） */
     const teamChars = $derived((project?.team ?? []).map((s) => s.character).filter((name): name is string => !!name))
 
     $effect(() => {
@@ -142,30 +136,32 @@
         if (open && consumeKuroSyncPreviewRequest()) void syncFromKuro()
     })
 
-    /** @desc 角色数据（标准词条按角色元素/固有属性自动生成，需要先补齐） */
+    /** @desc 角色数据（用于自定义方案起点与界面展示） */
     $effect(() => {
         if (!open) return
         for (const name of teamChars) void ensureCharInfo(name)
         if (!isProjectMode && selected) void ensureCharInfo(selected)
     })
 
-    /** @desc 某角色的标准 14 词条：工坊/本地已保存的优先，否则按角色数据自动生成 */
-    const standardSlotsFor = (character: string): EchoSlotConfig[] | null => {
-        const stored = getStoredStandardPlan(character)
-        if (stored) return stored.slots
-        const info = charInfoMap[character]
-        if (!info) return null
-        return buildStandardSlots({ element: info.element, statNodes: info.statNodes, tags: info.tags })
-    }
+    /** @desc 标准词条按需向工坊请求（无数据库行时工坊生成）；打开面板与切换角色都会触发 */
+    $effect(() => {
+        if (!open) return
+        const names = new Set([...teamChars, ...(selected ? [selected] : [])])
+        for (const name of names) void ensureStandardPlan(name)
+    })
 
-    /** @desc 该角色是否已有保存过的标准14词条（工坊同步或本地修正）；没有则按角色数据自动生成 */
+    /** @desc 某角色的标准 14 词条：只读工坊下发（无数据库行时工坊按角色生成） */
+    const standardSlotsFor = (character: string): EchoSlotConfig[] | null =>
+        getStoredStandardPlan(character)?.slots ?? null
+
+    /** @desc 该角色是否已取到工坊下发的标准14词条 */
     const hasStoredStandard = (character: string): boolean => !!getStoredStandardPlan(character)
 
-    /** @desc 标准14词条的来源标签：自动生成 / 工坊同步 / 本地修正（角色列表项与方案卡共用同一套文案） */
+    /** @desc 标准14词条的来源标签：工坊入库 / 工坊按角色生成 */
     const standardOriginTagFor = (character: string): string => {
         const stored = getStoredStandardPlan(character)
-        if (!stored) return '自动14词'
-        return stored.source === 'share' ? '工坊14词' : '修正14词'
+        if (!stored) return '未同步'
+        return stored.note?.includes('自动生成') ? '工坊生成' : '工坊14词'
     }
 
     /** @desc 某角色的全部方案：标准14词条在最前，其余为该角色的自定义方案（按名称排序） */
@@ -209,7 +205,7 @@
     const teamIndexOf = (character: string) => project?.team.findIndex((s) => s.character === character) ?? -1
     const slotLabelOf = (character: string) => {
         const idx = teamIndexOf(character)
-        return idx >= 0 ? `队伍 ${idx + 1} 号位` : '不在当前配队中'
+        return idx >= 0 ? `队伍 ${idx + 1} 号位` : '不在当前编队中'
     }
 
     /** @desc 当前工程里该角色已配置的词条（用于判断某方案是否「已是当前方案」） */
@@ -231,7 +227,7 @@
     function applyPlan(character: string, slots: EchoSlotConfig[], label: string) {
         const idx = teamIndexOf(character)
         if (idx < 0) {
-            addToast('该角色不在当前配队中：请先把角色编入队伍', 'info')
+            addToast('该角色不在当前编队中：请先把角色编入队伍', 'info')
             return
         }
         if (!setEchoSlots(idx, cloneSlots(slots))) {
@@ -260,7 +256,7 @@
 
     async function resetStandard(character: string) {
         await resetStandardPlan(character)
-        addToast('已重置标准词条集：将回落到工坊方案 / 自动生成', 'success')
+        addToast('已清掉本地缓存：下次打开时向工坊重新请求标准词条', 'success')
     }
 
     /** @desc 从工坊同步全部角色的标准14词条集（主页管理视图用） */
@@ -270,8 +266,6 @@
         const result = await fetchSubstatPlansFromShare()
         syncing = false
         if (result.ok) {
-            // 登记到「设置 → 工坊同步」的时机记录（与 buff 面板同一口径）
-            markWorkshopSynced('substat')
             addToast(`已从工坊同步 ${result.added} 个角色的标准词条集`, 'success')
         } else addToast(`同步失败：${result.error ?? '未知错误'}`, 'error')
     }
@@ -406,14 +400,14 @@
             keepDisabled
             disabled
             backgroundImage="transparent"
-            class="border border-(--theme-divider-border) px-2.5 py-1 text-[10px] whitespace-nowrap text-(--theme-modal-text)/40 transition-colors disabled:opacity-100"
+            class="border border-(--theme-divider-border) px-2.5 py-1 text-xs whitespace-nowrap text-(--theme-modal-text)/40 transition-colors disabled:opacity-100"
             title="当前工程该角色的词条已与这套方案一致">已是当前方案</Button
         >
     {:else}
         <button
             onclick={() => applyPlan(character, standardSlotsFor(character) ?? [], STANDARD_PLAN_NAME)}
             disabled={teamIndexOf(character) < 0}
-            class="rounded-none border px-2.5 py-1 text-[10px] transition-colors disabled:opacity-40"
+            class="rounded-sm border px-2.5 py-1 text-xs transition-colors disabled:opacity-40"
             style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);">一键套用</button
         >
     {/if}
@@ -428,14 +422,14 @@
             keepDisabled
             disabled
             backgroundImage="transparent"
-            class="border border-(--theme-divider-border) px-2.5 py-1 text-[10px] whitespace-nowrap text-(--theme-modal-text)/40 transition-colors disabled:opacity-100"
+            class="border border-(--theme-divider-border) px-2.5 py-1 text-xs whitespace-nowrap text-(--theme-modal-text)/40 transition-colors disabled:opacity-100"
             title="当前工程该角色的词条已与这套方案一致">已是当前方案</Button
         >
     {:else}
         <button
             onclick={() => applyPlan(character, plan.slots, plan.name)}
             disabled={teamIndexOf(character) < 0}
-            class="rounded-none border px-2.5 py-1 text-[10px] transition-colors disabled:opacity-40"
+            class="rounded-sm border px-2.5 py-1 text-xs transition-colors disabled:opacity-40"
             style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);">套用</button
         >
     {/if}
@@ -454,20 +448,20 @@
             <Icon icon="mdi:clipboard-text-outline" class="size-4" style="color: var(--theme-accent-text);" />
             <span class="font-black tracking-tight">{isProjectMode ? '快速词条方案' : '词条集'}</span>
             {#if isProjectMode}
-                <span class="text-[10px] font-normal tracking-[0.22em] text-(--theme-modal-text)/40">当前配队</span>
+                <span class="text-xs font-normal tracking-[0.22em] text-(--theme-modal-text)/40">当前编队</span>
             {/if}
         </span>
     {/snippet}
 
     {#if isProjectMode}
-        <!-- ── 工程版：配队三角色各一栏，栏内列出该角色全部方案 ── -->
+        <!-- ── 工程版：编队三角色各一栏，栏内列出该角色全部方案 ── -->
         <div class="grid h-full min-h-0 grid-cols-3 gap-4">
             {#each project!.team as slot, ci (ci)}
                 {@const character = slot.character}
                 <div
                     data-sf="widget"
                     data-sf-flat
-                    class="flex min-h-0 flex-col gap-3 rounded-none border p-3.5"
+                    class="flex min-h-0 flex-col gap-3 rounded-sm border p-3.5"
                     style="border-color: var(--theme-divider-border); --sf-base: var(--theme-input-bg);"
                 >
                     <!-- 栏头：角色 + 位次 -->
@@ -484,7 +478,7 @@
                             <div class="truncate text-sm font-black tracking-tight text-(--theme-modal-text)">
                                 {character ?? `空位 ${ci + 1}`}
                             </div>
-                            <div class="text-[10px] text-(--theme-modal-text)/40">{slotLabelOf(character ?? '')}</div>
+                            <div class="text-xs text-(--theme-modal-text)/40">{slotLabelOf(character ?? '')}</div>
                         </div>
                     </div>
 
@@ -493,9 +487,10 @@
                     {:else}
                         <!-- 方案列表：标准14词条在最前，其余为自定义 -->
                         <div class="theme-scrollbar -mr-1.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1.5">
-                            {#each planRowsFor(character) as row (row.key)}
+                            {#each planRowsFor(character) as row, rowIndex (row.key)}
                                 <div in:fade={slideParams(MOTION_MS.fast)} out:fade={slideParams(MOTION_MS.fast)}>
                                     <SubstatPlanCard
+                                        index={rowIndex}
                                         name={row.name}
                                         slots={row.slots}
                                         standard={row.standard}
@@ -528,8 +523,8 @@
                 class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b pb-2.5"
                 style="border-color: var(--theme-divider-border);"
             >
-                <p class="text-[10px] leading-relaxed text-(--theme-modal-text)/40">
-                    管理各角色的标准14词条与自定义声骸方案；进入工程后可一键套用到配队角色
+                <p class="text-xs leading-relaxed text-(--theme-modal-text)/40">
+                    标准 14 词条由工坊维护、工具箱只读；自定义声骸方案可增删改。进入工程后可一键套用到编队角色
                 </p>
                 <div class="flex items-center gap-2">
                     <button
@@ -537,7 +532,7 @@
                         disabled={kuroSyncing}
                         data-sf="widget"
                         data-sf-flat
-                        class="inline-flex items-center gap-1 rounded-none border px-3 py-1.5 text-[11px] font-medium text-(--theme-accent-text) transition-colors hover:border-(--theme-accent-bg) disabled:opacity-40"
+                        class="inline-flex items-center gap-1 rounded-sm border px-3 py-1.5 text-xs font-medium text-(--theme-accent-text) transition-colors hover:border-(--theme-accent-bg) disabled:opacity-40"
                         style="border-color: var(--theme-divider-border); --sf-base: var(--theme-input-bg);"
                         title="登录库街区后，把账号下鸣潮角色当前装配的声骸同步成自定义方案（实验性）"
                     >
@@ -556,8 +551,8 @@
                         disabled={syncing}
                         backgroundImage="var(--theme-accent-bg)"
                         textColor="var(--theme-accent-text-on-bg)"
-                        class="gap-1 px-3 py-1.5 text-[11px] font-medium transition-all hover:brightness-125"
-                        title="从工坊同步全部角色的标准14词条集"
+                        class="gap-1 px-3 py-1.5 text-xs font-medium transition-all hover:brightness-125"
+                        title="拉取工坊已入库的标准14词条（未入库的角色在打开时按需生成）"
                     >
                         <Icon
                             icon={syncing ? 'mdi:loading' : 'mdi:download'}
@@ -571,7 +566,7 @@
             <div class="flex min-h-0 flex-1 gap-4">
                 <div class="flex w-72 shrink-0 flex-col gap-2">
                     <div
-                        class="flex shrink-0 items-center gap-2 rounded-none border border-(--theme-divider-border) bg-(--theme-input-bg) px-3 py-2"
+                        class="flex shrink-0 items-center gap-2 rounded-sm border border-(--theme-divider-border) bg-(--theme-input-bg) px-3 py-2"
                     >
                         <Icon icon="mdi:magnify" class="size-4 shrink-0 text-(--theme-modal-text)/40" />
                         <input
@@ -591,8 +586,8 @@
                                             class="size-4 shrink-0 object-contain"
                                         />
                                     {/if}
-                                    <span class="text-[11px] font-black text-(--theme-modal-text)/60">{group.key}</span>
-                                    <span class="text-[10px] text-(--theme-modal-text)/30">{group.items.length}</span>
+                                    <span class="text-xs font-black text-(--theme-modal-text)/60">{group.key}</span>
+                                    <span class="text-xs text-(--theme-modal-text)/30">{group.items.length}</span>
                                     <span
                                         class="h-px flex-1"
                                         style="background: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
@@ -624,7 +619,7 @@
                                             data-sf="widget"
                                             data-sf-flat
                                             class={[
-                                                'flex w-full items-center gap-2 rounded-none border px-2.5 py-2 text-left text-xs transition-colors',
+                                                'flex w-full items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-xs transition-colors',
                                                 selected === item.name
                                                     ? 'border-(--theme-accent-bg)'
                                                     : 'border-(--theme-divider-border) hover:bg-(--theme-modal-text)/5'
@@ -641,16 +636,16 @@
                                                 />
                                             {:else}
                                                 <span
-                                                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--theme-input-bg) text-[10px] text-(--theme-modal-text)/40"
+                                                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/40"
                                                     >{item.name.slice(0, 1)}</span
                                                 >
                                             {/if}
                                             <span class="min-w-0 flex-1 truncate text-(--theme-modal-text)"
                                                 >{item.name}</span
                                             >
-                                            <!-- @desc 标准14词条来源角标：自动14词 / 工坊14词 / 修正14词 -->
+                                            <!-- @desc 标准14词条来源角标：工坊生成 / 工坊14词 -->
                                             <span
-                                                class="shrink-0 rounded-none px-1.5 py-0.5 text-[10px] text-(--theme-modal-text)/40"
+                                                class="shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-(--theme-modal-text)/40"
                                                 style="background: color-mix(in srgb, var(--theme-modal-text) 8%, transparent);"
                                                 title="该角色标准14词条的来源">{standardOriginTagFor(item.name)}</span
                                             >
@@ -684,18 +679,19 @@
                             <span class="flex-1"></span>
                             <button
                                 onclick={() => startNewPlan(selected, true)}
-                                class="rounded-none border border-(--theme-accent-bg) px-2.5 py-1 text-[10px] text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
+                                class="rounded-sm border border-(--theme-accent-bg) px-2.5 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
                                 title="以该角色的标准14词条为起点新建一条自定义方案">从14词条新建</button
                             >
                             <button
                                 onclick={() => startNewPlan(selected, false)}
-                                class="rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                                class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
                                 style="border-color: var(--theme-divider-border);"
                                 title="从空白骨架（43311 cost、无主词条与副词条）新建自定义方案">从空白新建</button
                             >
                         </div>
-                        {#each planRowsFor(selected) as row (row.key)}
+                        {#each planRowsFor(selected) as row, rowIndex (row.key)}
                             <SubstatPlanCard
+                                index={rowIndex}
                                 name={row.name}
                                 slots={row.slots}
                                 standard={row.standard}
@@ -707,39 +703,35 @@
                                     {#if renameId === row.key && row.plan}
                                         <input
                                             bind:value={renameText}
-                                            class="h-7 min-w-0 flex-1 rounded-none border bg-transparent px-2 text-[10px] outline-none"
+                                            class="h-7 min-w-0 flex-1 rounded-sm border bg-transparent px-2 text-xs outline-none"
                                             style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
                                         />
                                         <button
                                             onclick={() => commitRename(row.plan!)}
-                                            class="rounded-none border px-2.5 py-1 text-[10px]"
+                                            class="rounded-sm border px-2.5 py-1 text-xs"
                                             style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);"
                                             >确定</button
                                         >
                                         <button
                                             onclick={() => (renameId = null)}
-                                            class="rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/40"
+                                            class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/40"
                                             style="border-color: var(--theme-divider-border);">取消</button
                                         >
                                     {:else if row.standard}
                                         <button
-                                            onclick={() => startEdit(row.key, row.name, true, row.slots)}
-                                            class="rounded-none border border-(--theme-accent-bg) px-2.5 py-1 text-[10px] text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
-                                            title="修改该角色的标准14词条（保存时需恰好 14 条副词条）">修改</button
+                                            onclick={async () => {
+                                                await resetStandardPlan(selected)
+                                                await ensureStandardPlan(selected)
+                                                addToast('已重新向工坊请求该角色的标准词条', 'success')
+                                            }}
+                                            class="rounded-sm border border-(--theme-accent-bg) px-2.5 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
+                                            title="重新向工坊请求该角色的标准词条">重新获取</button
                                         >
-                                        {#if hasStoredStandard(selected)}
-                                            <button
-                                                onclick={() => resetStandard(selected)}
-                                                class="rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
-                                                style="border-color: var(--theme-divider-border);"
-                                                title="清掉本地/工坊保存的方案，回落到工坊同步或自动生成">重置</button
-                                            >
-                                        {/if}
                                     {:else if row.plan}
                                         <button
                                             onclick={() =>
                                                 startEdit(row.plan!.id, row.plan!.name, false, row.plan!.slots)}
-                                            class="rounded-none border border-(--theme-accent-bg) px-2.5 py-1 text-[10px] text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
+                                            class="rounded-sm border border-(--theme-accent-bg) px-2.5 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/10"
                                             >修改</button
                                         >
                                         <button
@@ -747,12 +739,12 @@
                                                 renameId = row.plan!.id
                                                 renameText = row.plan!.name
                                             }}
-                                            class="rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                                            class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
                                             style="border-color: var(--theme-divider-border);">重命名</button
                                         >
                                         <button
                                             onclick={() => removePlan(row.plan!)}
-                                            class="rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/40 transition-colors hover:border-red-500/50 hover:text-red-500"
+                                            class="rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/40 transition-colors hover:border-(--theme-danger-border) hover:text-(--theme-danger-text)"
                                             style="border-color: var(--theme-divider-border);">删除</button
                                         >
                                     {/if}

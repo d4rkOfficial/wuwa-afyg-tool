@@ -11,10 +11,10 @@ export const MAX_TIME = 180
 export const BLOCK_H_PAD = 18.6
 
 export const TRACK_COLORS = [
-    'var(--theme-track-1, #3b82f6)',
-    'var(--theme-track-2, #7c3aed)',
-    'var(--theme-track-3, #db2777)',
-    'var(--theme-track-4, #16a34a)'
+    'var(--theme-track-1)',
+    'var(--theme-track-2)',
+    'var(--theme-track-3)',
+    'var(--theme-track-4)'
 ] as const
 
 export const BUTTON_KEY_ORDER = [

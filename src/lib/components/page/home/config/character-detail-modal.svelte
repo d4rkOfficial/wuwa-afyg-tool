@@ -105,12 +105,12 @@
     const savedChain = $derived(conditionProfile.chains[activeTab] ?? 0)
     const savedRefine = $derived(conditionProfile.refinements[activeTab] ?? 1)
 
-    /** @desc 链/阶分段清单（`value` 为档位字符串：链 0-6 / 阶 0-5，0 阶显示「无专」） */
+    /** @desc 链/阶分段清单（链 0-6 / 阶 0-5）；0 阶与链 0 使用同一档位文案 */
     const chainItems = [0, 1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n}链` }))
     const refineItems = [0, 1, 2, 3, 4, 5].map((n) => ({
         value: String(n),
-        label: n === 0 ? '无专' : `${n}阶`,
-        title: n === 0 ? '无专武精炼（不触发专武精炼 buff）' : undefined
+        label: `${n}阶`,
+        title: n === 0 ? '0 阶精炼（不触发专武精炼 buff）' : undefined
     }))
 
     /**
@@ -179,7 +179,7 @@
     {open}
     {onclose}
     class={className}
-    style="width: min(92vw, 520px); {backgroundImage ? `background: ${backgroundImage}` : ''}; {textColor
+    style="width: min(94vw, 1080px); {backgroundImage ? `background: ${backgroundImage}` : ''}; {textColor
         ? `color: ${textColor}`
         : ''}; {styleProp || ''}"
 >
@@ -196,7 +196,7 @@
             <button
                 onclick={() => (activeTab = i)}
                 class={[
-                    'rounded-none border px-3 py-1.5 text-xs font-black tracking-tight transition-colors flex items-center gap-2',
+                    'rounded-sm border px-3 py-1.5 text-xs font-black tracking-tight transition-colors flex items-center gap-2',
                     activeTab === i && 'border-current',
                     activeTab !== i &&
                         'border-transparent text-(--theme-modal-text)/40 hover:border-(--theme-divider-border) hover:text-(--theme-modal-text)/70'
@@ -215,14 +215,14 @@
                         />
                     {:else}
                         <span
-                            class="size-5 rounded-full bg-(--theme-modal-text)/10 flex items-center justify-center text-[10px] shrink-0"
+                            class="size-5 rounded-full bg-(--theme-modal-text)/10 flex items-center justify-center text-xs shrink-0"
                         >
                             {name.charAt(0)}
                         </span>
                     {/if}
                     <span>{name}</span>
                 {:else}
-                    <span class="shrink-0 text-[10px] opacity-60">角色 {i + 1}</span>
+                    <span class="shrink-0 text-xs opacity-60">角色 {i + 1}</span>
                 {/if}
             </button>
         {/each}
@@ -235,7 +235,7 @@
         </div>
     {:else if !charName}
         <div
-            class="mt-4 flex flex-col items-center gap-2 rounded-none border border-dashed py-10"
+            class="mt-4 flex flex-col items-center gap-2 rounded-sm border border-dashed py-10"
             style="border-color: var(--theme-divider-border);"
         >
             <Icon icon="mdi:account-question-outline" class="size-7 text-(--theme-modal-text)/30" />
@@ -243,15 +243,15 @@
         </div>
     {:else if !stat}
         <div
-            class="mt-4 flex flex-col items-center gap-2 rounded-none border border-dashed py-10"
+            class="mt-4 flex flex-col items-center gap-2 rounded-sm border border-dashed py-10"
             style="border-color: var(--theme-divider-border);"
         >
             <Icon icon="mdi:alert-circle-outline" class="size-7 text-(--theme-modal-text)/30" />
             <span class="text-xs text-(--theme-modal-text)/40">角色信息加载失败</span>
             <button
                 onclick={loadInfo}
-                class="mt-1 inline-flex items-center gap-1 rounded-none px-3 py-1 text-[10px] font-medium transition-all hover:brightness-110"
-                style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);"
+                class="mt-1 inline-flex items-center gap-1 rounded-sm px-3 py-1 text-xs font-medium transition-all hover:brightness-110"
+                style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
             >
                 <Icon icon="mdi:refresh" class="size-3" />
                 重试
@@ -262,7 +262,7 @@
         <div
             data-sf="widget"
             data-sf-flat
-            class="mt-4 flex items-center gap-3 rounded-none border p-3"
+            class="mt-4 flex items-center gap-3 rounded-sm border p-3"
             style="--sf-base: var(--theme-input-bg); border-color: var(--theme-divider-border);"
         >
             <div class="flex min-w-0 items-center gap-3">
@@ -291,7 +291,7 @@
             <!-- 武器 -->
             <div class="flex min-w-0 flex-1 items-center gap-2.5">
                 <div
-                    class="flex size-11 shrink-0 items-center justify-center rounded-none border"
+                    class="flex size-11 shrink-0 items-center justify-center rounded-sm border"
                     style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
                 >
                     {#if stat.weapon && weaponIcons[stat.weapon]}
@@ -310,7 +310,7 @@
                     <div class="min-w-0">
                         <span class="block truncate text-xs font-black text-(--theme-modal-text)/80">{stat.weapon}</span
                         >
-                        <span class="mt-0.5 block truncate text-[10px] text-(--theme-modal-text)/40">
+                        <span class="mt-0.5 block truncate text-xs text-(--theme-modal-text)/40">
                             {#if wInfo}
                                 攻击 +{wInfo.lv90BaseAtk} · {formatWeaponSubstat(wInfo.substat)}
                             {:else}
@@ -324,63 +324,51 @@
             </div>
         </div>
 
-        <!-- 链/阶配置：小按钮分组框（样式参考 设置-配色）；点选即写入档位并触发重载，点当前档位不重复写入。
-             两组分段共用 `ui/tabs`（等宽分段 + 单一滑动指示块），选中强调色由 backgroundImage/textColor 传入，
-             指示块整块从旧档位滑到新档位。
-
-             为什么必须传 `min-w-[336px] whitespace-nowrap`（两个类缺一不可，改动前请先读这段）：
-             `ui/tabs` 的分段是 `flex: 1 1 0%` 且**不写** `whitespace-nowrap`，`min-width` 默认 `auto`，
-             而 CJK 可以逐字断行 —— 于是 `min-width:auto` 的 min-content 只有**一个字**，
-             宽标签既不会撑宽轨道、也不会溢出，而是**被折成两行**（`无专` 实测折成 2 行，段高 28 → 48px）。
-             实测（FangXinShu，14px，`px-3` 即左右各 12px）：
-               · `无专` = 两个汉字 = 28.0px；`1阶`…`5阶` = 23.05px
-               · 只传 `w-fit`：轨道被等分后每段内容盒 = 293.234/6 − 24 = 24.87px < 28px → `无专` 折行
-               · 只传 `w-fit whitespace-nowrap`：不折行了，但宽标签的 `min-width:auto` 变成 max-content（52px），
-                 `flex:1 1 0%` 分不到份额就**不收缩** → 各段**不等宽**（52 vs 47），指示块又对不齐（实测左差 4.14px）
-               · 只给定宽：`min-width:auto` 仍按「一个字」算，标签照折（`w-[340px]` 下链组 0链…6链 全部折 2 行）
-             故「等宽 + 不折行 + 指示块对齐」要求**每段内容盒 ≥ 最宽标签**，即
-               `车道内宽 / N ≥ 最宽标签 + 左右内边距` → `W − 4px ≥ N × (28 + 24)`
-               → 阶组（N=6）`W ≥ 6 × 52 + 4 = 316px`；链组（N=7）`W ≥ 7 × (23.05 + 24) + 4 ≈ 333.4px`
-             取两者较大值向上取整到 4 的倍数 → **336px**。实测该值下：各段高一律 28px（单行，文本 rect 数=1）、
-             各段宽全等、指示块与分段最差左差 0.02 / 0.08px、轨道距行右边界仍有 86px 余量。
-             ⚠️ 换字体、换文案或改 `ui/tabs` 的内边距/字号后必须按上式**重新推导**，否则会退回折行或错位。 -->
+        <!-- 链/阶配置：7 链与 6 阶按 7:6 分配轨道宽度，每段等宽；0 阶不再单独写成“无专”。 -->
         <div
             data-sf="widget"
             data-sf-flat
-            class="mt-3 rounded-none border p-3"
+            class="mt-3 rounded-sm border p-3"
             style="--sf-base: var(--theme-input-bg); border-color: var(--theme-divider-border);"
         >
             <div class="flex items-center gap-2">
-                <span class="w-8 shrink-0 text-[10px] text-(--theme-modal-text)/40">角色</span>
-                <Tabs
-                    items={chainItems}
-                    value={String(savedChain)}
-                    onchange={(v) => pickProfile('chain', v)}
-                    backgroundImage="var(--theme-accent-bg)"
-                    textColor="var(--theme-accent-text-on-bg, #ffffff)"
-                    class="min-w-[336px] whitespace-nowrap"
-                />
+                <span class="w-8 shrink-0 text-xs text-(--theme-modal-text)/40">角色</span>
+                <div class="flex min-w-0 flex-1 items-center">
+                    <Tabs
+                        items={chainItems}
+                        value={String(savedChain)}
+                        onchange={(v) => pickProfile('chain', v)}
+                        backgroundImage="var(--theme-accent-bg)"
+                        textColor="var(--theme-accent-text-on-bg)"
+                        class="min-w-0"
+                        style="width: 53.8462%;"
+                    />
+                </div>
             </div>
             <div class="mt-2 flex items-center gap-2">
-                <span class="w-8 shrink-0 text-[10px] text-(--theme-modal-text)/40">武器</span>
-                <Tabs
-                    items={refineItems}
-                    value={String(savedRefine)}
-                    onchange={(v) => pickProfile('refine', v)}
-                    backgroundImage="var(--theme-accent-bg)"
-                    textColor="var(--theme-accent-text-on-bg, #ffffff)"
-                    class="min-w-[336px] whitespace-nowrap"
-                />
-                <button
-                    onclick={() => openHelp('链/阶生效条件说明', refineHelpItems)}
-                    data-sf="widget"
-                    data-sf-flat
-                    class="flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-(--theme-modal-text)/10"
-                    style="color: var(--theme-accent-text); --sf-base: var(--theme-input-bg);"
-                    title="链/阶生效条件说明"
-                >
-                    <Icon icon="mdi:help-circle-outline" class="size-4" />
-                </button>
+                <span class="w-8 shrink-0 text-xs text-(--theme-modal-text)/40">武器</span>
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <Tabs
+                        items={refineItems}
+                        value={String(savedRefine)}
+                        onchange={(v) => pickProfile('refine', v)}
+                        backgroundImage="var(--theme-accent-bg)"
+                        textColor="var(--theme-accent-text-on-bg)"
+                        class="min-w-0"
+                        style="width: 46.1538%;"
+                    />
+                    <span class="flex-1"></span>
+                    <button
+                        onclick={() => openHelp('链/阶生效条件说明', refineHelpItems)}
+                        data-sf="widget"
+                        data-sf-flat
+                        class="flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-(--theme-modal-text)/10"
+                        style="color: var(--theme-accent-text); --sf-base: var(--theme-input-bg);"
+                        title="链/阶生效条件说明"
+                    >
+                        <Icon icon="mdi:help-circle-outline" class="size-4" />
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -388,7 +376,7 @@
         <div
             data-sf="widget"
             data-sf-flat
-            class="mt-3 space-y-1.5 rounded-none border p-3 text-xs"
+            class="mt-3 space-y-1.5 rounded-sm border p-3 text-xs"
             style="--sf-base: var(--theme-input-bg); border-color: var(--theme-divider-border);"
         >
             <div class="flex items-center justify-between">

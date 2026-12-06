@@ -22,7 +22,6 @@ const buff = (id: string, name: string, extra: Partial<BuffInstance> = {}): Buff
 const calc = (buffs: BuffInstance[], tree?: BuffTreeState): CalcState => ({
     buffSets: buffs,
     damageEntryBuffSetIds: {},
-    damageEntryDamageTypes: {},
     ...(tree ? { buffTree: tree } : {})
 })
 

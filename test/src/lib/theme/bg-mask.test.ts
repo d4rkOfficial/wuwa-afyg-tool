@@ -10,18 +10,18 @@ describe('bg-mask', () => {
         assert.equal(bgMaskOf(0).alpha, 0)
     })
 
-    it('压暗段：-100 是 60% 黑，再往下一路加浓到 -200 全黑', () => {
-        assert.equal(bgMaskCss(-50), 'rgba(0, 0, 0, 0.300)')
-        assert.equal(bgMaskCss(-100), 'rgba(0, 0, 0, 0.600)')
-        assert.equal(bgMaskCss(-150), 'rgba(0, 0, 0, 0.800)')
-        assert.equal(bgMaskCss(-200), 'rgba(0, 0, 0, 1.000)')
-        assert.deepEqual(bgMaskOf(-200), { rgb: '0, 0, 0', alpha: 1 })
+    it('压暗段：-100 是 60% 遮罩，再往下一路加浓到 -200 全黑', () => {
+        assert.equal(bgMaskCss(-50), 'color-mix(in srgb, var(--theme-mask-ink) 30.0%, transparent)')
+        assert.equal(bgMaskCss(-100), 'color-mix(in srgb, var(--theme-mask-ink) 60.0%, transparent)')
+        assert.equal(bgMaskCss(-150), 'color-mix(in srgb, var(--theme-mask-ink) 80.0%, transparent)')
+        assert.equal(bgMaskCss(-200), 'color-mix(in srgb, var(--theme-mask-ink) 100.0%, transparent)')
+        assert.deepEqual(bgMaskOf(-200), { token: '--theme-mask-ink', alpha: 1 })
     })
 
-    it('提白段：100 → 35% 白、200 → 70% 白', () => {
-        assert.equal(bgMaskCss(100), 'rgba(255, 255, 255, 0.350)')
-        assert.equal(bgMaskCss(200), 'rgba(255, 255, 255, 0.700)')
-        assert.deepEqual(bgMaskOf(200), { rgb: '255, 255, 255', alpha: 0.7 })
+    it('提白段：100 → 35% 纸色、200 → 70% 纸色', () => {
+        assert.equal(bgMaskCss(100), 'color-mix(in srgb, var(--theme-mask-paper) 35.0%, transparent)')
+        assert.equal(bgMaskCss(200), 'color-mix(in srgb, var(--theme-mask-paper) 70.0%, transparent)')
+        assert.deepEqual(bgMaskOf(200), { token: '--theme-mask-paper', alpha: 0.7 })
     })
 
     it('越界与非法值：按边界 clamp，NaN 当原图', () => {

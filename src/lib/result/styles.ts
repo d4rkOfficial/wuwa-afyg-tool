@@ -7,7 +7,7 @@ import type { MultiplierDisplay } from '$lib/calc/result.types'
  * （`--theme-divider-border` / `--theme-input-bg` / `--theme-accent-text` …）一起用。
  * 抽出来的目的：卡片底色与边框、小标题字号/字重/字距、数值强调（主题色 + `tabular-nums`）、
  * 图标尺寸与留白节奏只在这一处定义，避免各卡片逐处硬编码副本。
- * 换行符口径：卡片默认「直角」（`rounded-none`），与全仓库卡片的现有观感保持一致。
+ * 换行符口径：卡片默认「直角」（`rounded-sm`），与全仓库卡片的现有观感保持一致。
  *
  * 注意：`font-sans` 是本仓库在 `layout.css` 的 `@layer components` 里自定义的类
  * （FangXinShu 字体，见该文件 113 行）。Tailwind 自带的同名 utility 也输出 `.font-sans`，
@@ -22,10 +22,10 @@ export type StyleToken = string
 export const NUMERIC_FONT_STYLE = "font-family: 'FangXinShu', ui-sans-serif, system-ui, sans-serif;"
 
 // ── 卡片容器 ──────────────────────────────────────────────────────────
-/** @desc 卡片外框：直角 + 分隔线边框（底色由使用处的 `style` 指定） */
-export const CARD: StyleToken = 'relative overflow-hidden rounded-none border'
+/** @desc 卡片外框：大圆角 + 分隔线边框（底色由使用处的 `style` 指定） */
+export const CARD: StyleToken = 'relative overflow-hidden rounded-2xl border'
 /** @desc 卡片内边距与留白节奏（与数据分析弹窗各卡片一致） */
-export const CARD_PAD: StyleToken = 'p-4'
+export const CARD_PAD: StyleToken = 'p-5'
 /** @desc 卡片标题行（图标 + 标题 + 右侧操作，可换行） */
 export const CARD_HEAD: StyleToken = 'flex flex-wrap items-center gap-2'
 /** @desc 卡片分区（含下边框的标题/内容行）的内边距 */
@@ -33,11 +33,11 @@ export const CARD_SECTION: StyleToken = 'px-4 py-3'
 
 // ── 小标题 / 标签 ────────────────────────────────────────────────────
 /** @desc 卡片主标题：字号/字重/字距口径 */
-export const CARD_TITLE: StyleToken = 'text-base font-black tracking-tight'
+export const CARD_TITLE: StyleToken = 'text-lg font-bold tracking-tight'
 /** @desc 分区小标题（灰阶）：小号 + 宽字距，透明度由使用处给 */
-export const SECTION_LABEL: StyleToken = 'text-[10px] font-black tracking-[0.22em]'
+export const SECTION_LABEL: StyleToken = 'text-xs font-black tracking-[0.22em]'
 /** @desc 数值下方的小字说明（灰阶） */
-export const SECTION_NOTE: StyleToken = 'mt-1 text-[10px] tabular-nums'
+export const SECTION_NOTE: StyleToken = 'mt-1 text-xs tabular-nums'
 /** @desc 数值统计行（tabular-nums 对齐） */
 export const STAT_ROW: StyleToken = 'tabular-nums'
 

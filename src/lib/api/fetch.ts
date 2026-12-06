@@ -1,4 +1,4 @@
-// 上游抓取已收敛到 $lib/api/provider/* 适配器中；这里只保留与上游无关的通用工具。
+// 本地路由用的通用 JSON 响应工具；游戏数据抓取统一走 $lib/api/client。
 
 export const createJsonResponse = (data: unknown, status = 200, extraHeaders?: Record<string, string>) =>
     new Response(JSON.stringify(data), {

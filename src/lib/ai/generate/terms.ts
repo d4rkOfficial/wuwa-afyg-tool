@@ -101,8 +101,9 @@ export function analyzeCharacterTerms(entityName: string, info: unknown): Charac
         for (const skill of Array.isArray(o.skills) ? (o.skills as Array<Record<string, unknown>>) : []) {
             addEntry(String(skill.name ?? ''), String(skill.desc ?? ''))
         }
-        for (const node of Array.isArray(o.statNodes) ? (o.statNodes as Array<Record<string, unknown>>) : []) {
-            addEntry(String(node.name ?? ''), String(node.desc ?? ''))
+        for (const key of ['inherentSkills', 'statNodes'] as const) {
+            const nodes = Array.isArray(o[key]) ? (o[key] as Array<Record<string, unknown>>) : []
+            for (const node of nodes) addEntry(String(node.name ?? ''), String(node.desc ?? ''))
         }
         for (const chain of Array.isArray(o.chains) ? (o.chains as Array<Record<string, unknown>>) : []) {
             addEntry(String(chain.name ?? ''), String(chain.desc ?? ''))

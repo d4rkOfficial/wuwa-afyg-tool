@@ -9,9 +9,7 @@ import {
     getBuffSetIdsForEntry as getBuffConfIdsForEntry,
     setBuffSetIdsForEntry as setBuffConfIdsForEntry,
     getDamageTypesForEntry,
-    setDamageTypesForEntry,
     setDamageEntryDisplayName,
-    toggleDamageTypeForEntry,
     getConditionProfile,
     setConditionProfileChains,
     setConditionProfileRefinements,
@@ -46,7 +44,7 @@ import { LEGACY_ZONE_IDS, resolveZoneId, ZONE_MAP, ZONE_NO_REF_IDS, ZONE_REF_MAP
 import { actionLabel, actionUnit } from '$lib/calc/display-meta'
 import { ELEMENTS, DAMAGE_TYPES } from '$lib/consts/game-terms'
 import { cyclePathOf, isRuleDraft, normalizeRule } from '$lib/calc/rules'
-import type { BuffRule, ZoneRef } from '$lib/calc/calculation.types'
+import type { BuffRule, CalcState, ZoneRef } from '$lib/calc/calculation.types'
 import { isEffectEntry } from '$lib/calc/core-config'
 
 const str = (v: unknown): string => String(v ?? '').trim()
@@ -71,8 +69,16 @@ const storedTimeline = (project: ReturnType<typeof findProjectById>) =>
     project.encounter.timeline.data ?? { opBlocks: [], refLines: [], damageBlocks: [] }
 
 /** @desc 持久化工程里的拉表状态 */
-const storedCalc = (project: ReturnType<typeof findProjectById>) =>
-    project.encounter.calculation.data ?? { buffSets: [], damageEntryBuffSetIds: {}, damageEntryDamageTypes: {} }
+const storedCalc = (project: ReturnType<typeof findProjectById>): CalcState => {
+    const buff = project.encounter.buff.data
+    const table = project.encounter.calculation.data
+    return {
+        buffSets: buff?.buffSets ?? [],
+        ...(buff?.buffTree ? { buffTree: buff.buffTree } : {}),
+        damageEntryBuffSetIds: table?.damageEntryBuffSetIds ?? {},
+        ...(table?.damageEntryDisplayNames ? { damageEntryDisplayNames: table.damageEntryDisplayNames } : {})
+    }
+}
 
 /** @desc 从队伍槽位恢复链/阶配置（结果类工具跨工程只读用） */
 const conditionProfileOf = (project: ReturnType<typeof findProjectById>) => ({
@@ -128,7 +134,7 @@ function conditionSummary(c: Record<string, unknown> | undefined): string | unde
 
 defineTool('get_damage_entries', {
     description:
-        '获取当前工程的伤害条目（拉表）：**按条目在时间轴上的顺序**逐条给出「**序号** / 归属角色 / 显示名 / **倍率** / 属性 / 伤害类型 / 已绑 Buff 名 / **稳定条目 id**」。行首方括号里的数字就是序号，增删改（bind_buff_conf_to_entry / set_entry_damage_types / toggle_damage_type / rename_damage_entry / get_damage_entry_buff_sources）填它。行尾 id 与 get_result_summary 的 entryId 同源，可用来在「伤害条目 ↔ 倍率 ↔ 计算结果」之间可靠关联；乘区与引用明细用 get_buff_conf_detail / get_damage_entry_buff_sources 按需查。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。',
+        '获取当前工程的伤害条目（拉表）：**按条目在时间轴上的顺序**逐条给出「**序号** / 归属角色 / 显示名 / **倍率** / 属性 / 伤害类型 / 已绑 Buff 名 / **稳定条目 id**」。行首方括号里的数字就是序号，增删改（bind_buff_conf_to_entry / rename_damage_entry / get_damage_entry_buff_sources）填它。行尾 id 与 get_result_summary 的 entryId 同源，可用来在「伤害条目 ↔ 倍率 ↔ 计算结果」之间可靠关联；乘区与引用明细用 get_buff_conf_detail / get_damage_entry_buff_sources 按需查。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。',
     parameters: {
         type: 'object',
         properties: {
@@ -192,7 +198,7 @@ defineTool('get_damage_entries', {
                 ...build(
                     entries,
                     (entryId) => (calc.damageEntryBuffSetIds[entryId] ?? []).map((id) => nameById.get(id) ?? id),
-                    (entryId) => calc.damageEntryDamageTypes[entryId] ?? [],
+                    (entryId) => entries.find((e) => e.id === entryId)?.damageTypes ?? [],
                     (e) => posOfSource.get(e.sourceTimelineBlockId)
                 )
             }
@@ -472,47 +478,6 @@ defineTool('unbind_buff_conf_from_entry', {
         )
         ctx.notifyCalc?.()
         return { unbound: true, entry: args.entry, buffConf: args.buffConf, buffName: set.name }
-    }
-})
-
-defineTool('set_entry_damage_types', {
-    description:
-        '设置指定伤害条目的伤害类型列表（覆盖，按**序号**）。取值：普攻伤害/重击伤害/共鸣技能伤害/共鸣解放伤害/声骸技能伤害/变奏技能伤害/延奏技能伤害/协同攻击伤害/效应伤害/处决/其它类型伤害。',
-    parameters: {
-        type: 'object',
-        properties: {
-            entry: { type: 'number', description: '伤害条目序号（见 get_damage_entries 的「[NN]」）' },
-            damageTypes: { type: 'array', items: { type: 'string' }, description: '伤害类型列表（可空 = 清空）' }
-        },
-        required: ['entry', 'damageTypes']
-    },
-    handler: (args, ctx) => {
-        const entry = resolveDamageEntry(args.entry)
-        const types = (Array.isArray(args.damageTypes) ? args.damageTypes : []).map((t) => str(t)).filter(Boolean)
-        setDamageTypesForEntry(entry.id, types)
-        ctx.notifyCalc?.()
-        return { entry: args.entry, damageTypes: types }
-    }
-})
-
-defineTool('toggle_damage_type', {
-    description:
-        '切换指定伤害条目的单个伤害类型（加上或移除，按**序号**）。已勾选的会被移除 —— 要「确保勾上」请先用 get_damage_entries 看当前类型。',
-    parameters: {
-        type: 'object',
-        properties: {
-            entry: { type: 'number', description: '伤害条目序号（见 get_damage_entries 的「[NN]」）' },
-            damageType: { type: 'string', description: '伤害类型（如 共鸣技能伤害）' }
-        },
-        required: ['entry', 'damageType']
-    },
-    handler: (args, ctx) => {
-        const entry = resolveDamageEntry(args.entry)
-        const dt = str(args.damageType)
-        if (!dt) throw new Error('缺少 damageType')
-        toggleDamageTypeForEntry(entry.id, dt)
-        ctx.notifyCalc?.()
-        return { entry: args.entry, damageTypes: getDamageTypesForEntry(entry.id) }
     }
 })
 

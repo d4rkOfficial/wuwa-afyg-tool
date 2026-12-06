@@ -37,14 +37,9 @@ export const cssVar = (name: string, fallback: string): string => {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 }
 
-export const hexToRgba = (hex: string, alpha: number): string => {
-    if (hex.startsWith('#')) {
-        const r = parseInt(hex.slice(1, 3), 16)
-        const g = parseInt(hex.slice(3, 5), 16)
-        const b = parseInt(hex.slice(5, 7), 16)
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`
-    }
-    return hex
+export const hexToRgba = (color: string, alpha: number): string => {
+    if (alpha >= 1) return color
+    return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`
 }
 
 export const chartGradient = (
@@ -53,10 +48,10 @@ export const chartGradient = (
     to: string
 ) => {
     const area = chart.chartArea
-    if (!area) return cssVar(from, '#ef4444')
+    if (!area) return cssVar(from, '')
     const g = chart.ctx.createLinearGradient(area.left, 0, area.right, 0)
-    g.addColorStop(0, cssVar(from, '#ef4444'))
-    g.addColorStop(1, cssVar(to, '#f97316'))
+    g.addColorStop(0, cssVar(from, ''))
+    g.addColorStop(1, cssVar(to, ''))
     return g
 }
 
@@ -85,7 +80,7 @@ export const renderCurveChart = ({
     hasRigCrit: boolean
     hasNoCrit: boolean
 }): CurveChartInstance => {
-    const textColor = cssVar('--theme-modal-text', '#e2e8f0')
+    const textColor = cssVar('--theme-modal-text', '')
 
     const rigData: { x: number; y: number }[] = []
     const normData: { x: number; y: number }[] = []
@@ -139,7 +134,7 @@ export const renderCurveChart = ({
                           {
                               label: '凹暴',
                               data: rigData,
-                              borderColor: cssVar('--theme-rigcrit-from', '#ef4444'),
+                              borderColor: cssVar('--theme-rigcrit-from', ''),
                               backgroundColor: 'transparent',
                               borderWidth: 2,
                               pointRadius: 0,
@@ -151,7 +146,7 @@ export const renderCurveChart = ({
                 {
                     label: '期望',
                     data: normData,
-                    borderColor: cssVar('--theme-accent-bg', '#6366f1'),
+                    borderColor: cssVar('--theme-accent-bg', ''),
                     backgroundColor: 'transparent',
                     borderWidth: 2,
                     pointRadius: 0,
@@ -163,7 +158,7 @@ export const renderCurveChart = ({
                           {
                               label: '不暴',
                               data: nocritData,
-                              borderColor: cssVar('--theme-nocrit-from', '#22c55e'),
+                              borderColor: cssVar('--theme-nocrit-from', ''),
                               backgroundColor: 'transparent',
                               borderWidth: 2,
                               pointRadius: 0,
@@ -183,8 +178,8 @@ export const renderCurveChart = ({
                 tooltip: {
                     bodyColor: textColor,
                     titleColor: textColor,
-                    backgroundColor: cssVar('--theme-modal-bg', '#1e293b'),
-                    borderColor: cssVar('--theme-divider-border', '#334155'),
+                    backgroundColor: cssVar('--theme-modal-bg', ''),
+                    borderColor: cssVar('--theme-divider-border', ''),
                     borderWidth: 1,
                     callbacks: {
                         label: (ctx) => `${ctx.dataset.label}: ${Math.round(ctx.parsed.y ?? 0).toLocaleString()}`
@@ -197,12 +192,12 @@ export const renderCurveChart = ({
                     min: 0,
                     max: totalDur,
                     ticks: { display: hasTicks, color: textColor, stepSize: 10 },
-                    grid: { color: cssVar('--theme-divider-border', '#334155') }
+                    grid: { color: cssVar('--theme-divider-border', '') }
                 },
                 y: {
                     beginAtZero: true,
                     ticks: { color: textColor },
-                    grid: { color: cssVar('--theme-divider-border', '#334155') }
+                    grid: { color: cssVar('--theme-divider-border', '') }
                 }
             }
         }
@@ -216,9 +211,9 @@ export const renderBarCharts = (
 ): BarChartInstance[] => {
     const charts: BarChartInstance[] = []
 
-    const textColor = cssVar('--theme-modal-text', '#e2e8f0')
-    const accentColor = cssVar('--theme-accent-bg', '#6366f1')
-    const dividerColor = cssVar('--theme-divider-border', '#334155')
+    const textColor = cssVar('--theme-modal-text', '')
+    const accentColor = cssVar('--theme-accent-bg', '')
+    const dividerColor = cssVar('--theme-divider-border', '')
 
     for (const sa of analysis) {
         const canvas = canvases.get(sa.character)
@@ -309,7 +304,7 @@ export const renderBarCharts = (
                     tooltip: {
                         bodyColor: textColor,
                         titleColor: textColor,
-                        backgroundColor: cssVar('--theme-modal-bg', '#1e293b'),
+                        backgroundColor: cssVar('--theme-modal-bg', ''),
                         borderColor: dividerColor,
                         borderWidth: 1,
                         callbacks: {
@@ -332,9 +327,9 @@ export const renderTypeCharts = (
 ): DoughnutChartInstance[] => {
     const charts: DoughnutChartInstance[] = []
 
-    const textColor = cssVar('--theme-modal-text', '#e2e8f0')
-    const bgColor = cssVar('--theme-modal-bg', '#1e293b')
-    const dividerColor = cssVar('--theme-divider-border', '#334155')
+    const textColor = cssVar('--theme-modal-text', '')
+    const bgColor = cssVar('--theme-modal-bg', '')
+    const dividerColor = cssVar('--theme-divider-border', '')
 
     for (const agg of byType) {
         const canvas = canvases.get(agg.character)
@@ -343,7 +338,7 @@ export const renderTypeCharts = (
         const labels = agg.slices.map((s) => s.label)
         const data = agg.slices.map((s) => s.value)
         // 与链阶对比弹窗共用色板：按类型索引取 COMPARISON_PALETTE（保证两弹窗配色一致）
-        const colors = agg.slices.map((_, ti) => COMPARISON_PALETTE[ti % COMPARISON_PALETTE.length])
+        const colors = agg.slices.map((_, ti) => cssVar(COMPARISON_PALETTE[ti % COMPARISON_PALETTE.length], ''))
 
         const chart = new Chart(canvas, {
             type: 'doughnut',

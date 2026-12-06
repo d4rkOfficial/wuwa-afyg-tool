@@ -127,7 +127,7 @@
     {disabled}
     type="button"
     class={mergeClass([
-        'flex w-full items-center justify-between gap-2 rounded-none border border-(--theme-card-border) bg-(--theme-input-bg) outline-none transition-colors focus:border-(--theme-accent-bg)',
+        'flex w-full items-center justify-between gap-2 rounded-sm border border-(--theme-card-border) bg-(--theme-input-bg) outline-none transition-colors focus:border-(--theme-accent-bg)',
         size === 'sm' ? 'px-2 py-1 text-xs' : 'px-2 py-1.5 text-sm',
         'hover:brightness-110 active:brightness-95 disabled:active:brightness-100',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
@@ -160,7 +160,7 @@
     >
         <div
             bind:this={menuEl}
-            class="animate-pop-in theme-scrollbar absolute max-h-64 overflow-y-auto rounded-none border py-1 backdrop-blur-lg"
+            class="animate-pop-in theme-scrollbar absolute max-h-64 overflow-y-auto rounded-sm border py-1 backdrop-blur-lg"
             style="left: {pos.left}px; top: {pos.top}px; width: {pos.width}px; background: color-mix(in srgb, var(--theme-modal-bg) 70%, transparent); border-color: var(--theme-divider-border);"
             onclick={(e) => e.stopPropagation()}
             out:popOut={outParams}
@@ -172,7 +172,7 @@
                     type="button"
                     class={[
                         'flex w-full items-center gap-2 text-left transition-colors',
-                        size === 'sm' ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs',
+                        size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-xs',
                         opt.value === value
                             ? 'bg-(--theme-accent-bg)/10 text-(--theme-accent-text)'
                             : 'text-(--theme-modal-text) hover:bg-(--theme-modal-text)/5'

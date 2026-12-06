@@ -34,6 +34,8 @@ export interface DamageEntry {
     hits: number
     /** @desc 该条目的倍率成分（复合倍率拆解；单成分条目也保留 1 项，缺省表示无法拆解） */
     ratioParts?: DamageRatioPart[]
+    /** @desc 该条目的伤害类型（排轴阶段从工坊 info 或自定义直伤写入；计算只读） */
+    damageTypes?: string[]
 }
 
 /** @desc 乘区定义：id 对应计算引擎乘区键，label 为界面显示名，unit 表示数值单位（百分比/固定值） */
@@ -191,7 +193,6 @@ export interface DamageEntryConfig {
 export interface CalcState {
     buffSets: BuffInstance[]
     damageEntryBuffSetIds: Record<string, string[]>
-    damageEntryDamageTypes: Record<string, string[]>
     /** @desc 伤害条目显示名覆盖（只改界面/AI 看到的 displayName，不改底层命中 id 与绑定关系） */
     damageEntryDisplayNames?: Record<string, string>
     /** @desc 显式 Buff 文件夹树（全局 / 非全局两个根；随工程导入导出） */

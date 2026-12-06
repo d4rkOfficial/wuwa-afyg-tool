@@ -8,8 +8,6 @@
         toggleBuffSetForEntry,
         setBuffSetIdsForEntry,
         setBuffSetIdsForEntries,
-        getShowBuffModal,
-        setShowBuffModal,
         getCalcState,
         getDamageTypesForEntry,
         init,
@@ -18,8 +16,8 @@
     import type { CharSlot } from '$lib/types/project'
     import type { TimelineData } from '$lib/calc/timeline.types'
     import type { CalcState } from '$lib/calc/calculation.types'
-    import BuffModal from './buff-modal.svelte'
     import SpreadTable from './spread-table.svelte'
+    import Loading from '$lib/components/ui/loading.svelte'
     import { getCalcViewMode } from '$lib/data/calc-view.svelte'
     import type { ComponentsProps } from '$lib/types'
 
@@ -50,10 +48,9 @@
         untrack(() => init(team, timelineData, calcState, locked, onupdate))
     })
 
-    /** @desc 从 store 派生：全部伤害条目 / Buff 块列表 / Buff 弹窗开关 */
+    /** @desc 从 store 派生：全部伤害条目 / Buff 块列表 */
     let damageEntries = $derived(getAllDamageEntries())
     let buffSets = $derived(getAllBuffConfs())
-    let showBuffModal = $derived(getShowBuffModal())
     /** @desc 条目→已选伤害类型 / 条目→已绑定 Buff 的映射（供表格展示） */
     let entryDamageTypeMap = $derived<Record<string, string[]>>(
         Object.fromEntries(damageEntries.map((e) => [e.id, getDamageTypesForEntry(e.id)]))
@@ -77,18 +74,6 @@
         return () => cancelAnimationFrame(raf)
     })
 
-    /** @desc 关闭 Buff 弹窗并持久化最新状态；先让弹窗真正卸载，再做全量快照，避免快照异常把关闭一起拖住 */
-    function handleCloseBuffModal() {
-        setShowBuffModal(false)
-        queueMicrotask(() => {
-            try {
-                onupdate(getCalcState())
-            } catch (err) {
-                console.error('[buff-modal] 关闭时持久化失败', err)
-            }
-        })
-    }
-
     /** @desc 平铺表：切换某条目↔某 Buff 的绑定（store 写入后自行通知宿主持久化） */
     function handleSpreadToggle(entryId: string, buffId: string) {
         toggleBuffSetForEntry(entryId, buffId)
@@ -105,14 +90,13 @@
     }
 </script>
 
-<div class="flex h-full flex-col {className}" style={styleProp}>
-    <!-- @desc Buff 配置弹窗（挂载于页面顶层，open 由 store 控制） -->
-    <BuffModal open={showBuffModal} {team} onclose={handleCloseBuffModal} />
-
+<div class="relative flex h-full flex-col p-2 {className}" style={styleProp}>
     <!-- @desc 视图切换：两张平铺表共用同一个组件，只靠 mode 切换结构（分类平铺 / 分段平铺） -->
     {#if !viewReady}
         <!-- 让出的一帧：页面已可见，重表还在路上（首屏渲染被推迟到下一帧，避免点击后整帧卡住） -->
-        <div class="flex flex-1 items-center justify-center text-xs text-(--theme-modal-text)/40">加载中…</div>
+        <div class="bento-flat flex flex-1 items-center justify-center">
+            <Loading size="lg" />
+        </div>
     {:else}
         <SpreadTable
             {team}

@@ -41,12 +41,15 @@ async function buildComputeContext(projectId?: string): Promise<{
     await tick()
     const p = projectId ? getProjects().find((item) => item.id === projectId) : getActiveProject()
     if (!p) throw new Error(projectId ? `未找到工程：${projectId}` : '当前没有活动工程')
-    const calc = projectId
-        ? (p.encounter.calculation.data ?? {
-              buffSets: [],
-              damageEntryBuffSetIds: {},
-              damageEntryDamageTypes: {}
-          })
+    const calc: ReturnType<typeof getCalcState> = projectId
+        ? {
+              buffSets: p.encounter.buff.data?.buffSets ?? [],
+              ...(p.encounter.buff.data?.buffTree ? { buffTree: p.encounter.buff.data.buffTree } : {}),
+              damageEntryBuffSetIds: p.encounter.calculation.data?.damageEntryBuffSetIds ?? {},
+              ...(p.encounter.calculation.data?.damageEntryDisplayNames
+                  ? { damageEntryDisplayNames: p.encounter.calculation.data.damageEntryDisplayNames }
+                  : {})
+          }
         : getCalcState()
     const config = projectId ? (p.encounter.config.data ?? defaultConfig()) : getConfig()
     // 注意：跨工程直读持久化数据，绕过 `timeline.store` 的读盘垫片（既有工程的名字/位置可能是 `time` 形态）。
@@ -90,7 +93,7 @@ async function buildComputeContext(projectId?: string): Promise<{
         damageEntries,
         calc.buffSets,
         calc.damageEntryBuffSetIds,
-        calc.damageEntryDamageTypes,
+        {},
         config,
         p.team,
         charInfoMap,
@@ -109,7 +112,7 @@ async function buildComputeContext(projectId?: string): Promise<{
         ctx: {
             buffSets: calc.buffSets,
             damageEntryBuffSetIds: calc.damageEntryBuffSetIds,
-            damageEntryDamageTypes: calc.damageEntryDamageTypes,
+            damageEntryDamageTypes: {},
             configState: config,
             team: p.team,
             charInfoMap,
@@ -380,7 +383,7 @@ defineTool('get_data_analysis', {
             damageEntries,
             buffSets: calc.buffSets,
             damageEntryBuffSetIds: calc.damageEntryBuffSetIds,
-            damageEntryDamageTypes: calc.damageEntryDamageTypes,
+            damageEntryDamageTypes: {},
             configState: config,
             team: project.team,
             charInfoMap: ctx.charInfoMap,

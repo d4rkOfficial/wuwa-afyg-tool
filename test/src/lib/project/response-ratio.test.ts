@@ -76,7 +76,8 @@ const characterInfoOf = (hitName: string, ratio: string, element: string): Chara
                 name: '质能等价',
                 type: '共鸣回路',
                 desc: '',
-                values: [[hitName, ratio, element]]
+                values: [[hitName, ratio, element]],
+                damageTypes: [['其它类型伤害']]
             }
         ],
         statNodes: [],
@@ -97,7 +98,9 @@ describe('偏谐响应倍率：技能缓存补齐后要重建条目', () => {
                     ok: true,
                     status: 200,
                     json: async () =>
-                        url.includes('/info/character/') ? characterInfoOf(c.hitName, c.ratio, c.element) : {}
+                        url.includes('/info/character/')
+                            ? { info: characterInfoOf(c.hitName, c.ratio, c.element), recommendedWeapons: [] }
+                            : {}
                 }
             }) as typeof globalThis.fetch
 

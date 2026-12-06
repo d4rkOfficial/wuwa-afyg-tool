@@ -29,52 +29,52 @@
 
     // 与 `damage-trace-view.svelte` 的来源色同一套语义（技能/效应/Buff），昼夜切换不改色
     const KIND_COLOR: Record<DamageFactorRow['kind'], string> = {
-        skill: '#9aa3ad',
-        effect: '#d18a8a',
+        skill: 'var(--theme-type-其它)',
+        effect: 'var(--theme-type-效应)',
         buff: 'var(--theme-accent-text)'
     }
 </script>
 
 <div class={mergeClass([className])} style={styleProp}>
-    <table class="w-full text-[11px]">
+    <table class="w-full text-sm">
         <thead>
             <tr style="color: var(--theme-modal-text); opacity: 0.45;">
-                <th class="py-1 pr-2 text-left font-medium">倍率因子</th>
-                <th class="px-2 py-1 text-right font-medium">单段倍率</th>
+                <th class="py-2 pr-2 text-left font-medium">倍率因子</th>
+                <th class="px-2 py-2 text-right font-medium">单段倍率</th>
                 {#if canCrit}
-                    <th class="px-2 py-1 text-right font-medium">不暴击</th>
-                    <th class="px-2 py-1 text-right font-medium">暴击</th>
+                    <th class="px-2 py-2 text-right font-medium">不暴击</th>
+                    <th class="px-2 py-2 text-right font-medium">暴击</th>
                 {/if}
-                <th class="px-2 py-1 text-right font-medium">期望</th>
+                <th class="px-2 py-2 text-right font-medium">期望</th>
             </tr>
         </thead>
         <tbody style="color: var(--theme-modal-text);">
             {#each factors as f, fi (fi)}
-                <tr class="border-t" style="border-color: var(--theme-divider-border);">
-                    <td class="py-1 pr-2">
+                <tr>
+                    <td class="py-2 pr-2">
                         <span class="inline-flex items-center gap-1.5">
                             <span class="size-1.5 shrink-0 rounded-full" style="background: {KIND_COLOR[f.kind]};"
                             ></span>
                             <span class="truncate" title={f.label}>{f.label}</span>
                             {#if f.note}
                                 <span
-                                    class="shrink-0 rounded-none px-1 text-[9px] leading-tight"
+                                    class="shrink-0 rounded-full px-2 text-xs leading-tight"
                                     style="background: var(--theme-input-bg); color: var(--theme-modal-text); opacity: 0.6;"
                                     >{f.note}</span
                                 >
                             {/if}
                         </span>
                     </td>
-                    <td class="px-2 py-1 text-right tabular-nums" style="opacity: 0.75;">{segmentText(f)}</td>
+                    <td class="px-2 py-2 text-right tabular-nums" style="opacity: 0.75;">{segmentText(f)}</td>
                     {#if canCrit}
-                        <td class="px-2 py-1 text-right tabular-nums" style="color: var(--theme-nocrit-from);">
+                        <td class="px-2 py-2 text-right tabular-nums" style="color: var(--theme-nocrit-from);">
                             {fmt(f.nonCrit)}
                         </td>
-                        <td class="px-2 py-1 text-right tabular-nums" style="color: var(--theme-rigcrit-from);">
+                        <td class="px-2 py-2 text-right tabular-nums" style="color: var(--theme-rigcrit-from);">
                             {fmt(f.crit)}
                         </td>
                     {/if}
-                    <td class="px-2 py-1 text-right font-black tabular-nums" style="color: var(--theme-accent-text);">
+                    <td class="px-2 py-2 text-right font-black tabular-nums" style="color: var(--theme-accent-text);">
                         {fmt(f.damage)}
                     </td>
                 </tr>

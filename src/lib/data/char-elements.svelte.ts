@@ -3,7 +3,7 @@ import { STATIC_CHAR_ELEMENTS } from '$lib/consts/char-elements-static'
 
 /**
  * @desc 角色元素图（唯一数据源）。
- * 首帧 = 静态表 + 本地缓存，保证任何角色（含工坊预览、导入工程里不在配队中的角色）立刻有颜色；
+ * 首帧 = 静态表 + 本地缓存，保证任何角色（含工坊预览、导入工程里不在编队中的角色）立刻有颜色；
  * 运行期再用名录/详情接口的结果覆盖更新。
  */
 let _charElementMap = $state<Record<string, string>>({ ...STATIC_CHAR_ELEMENTS, ...loadCache() })
@@ -51,7 +51,7 @@ let _pendingEnsure: Promise<void> | null = null
 
 /**
  * @desc 用「角色名录」一次性补全缺失角色的元素（名录走 data-cache 长期缓存，整表只需一次请求）。
- * 用于展示**不在当前工程配队**里的角色（如工坊社区工程预览、导入的外部工程），
+ * 用于展示**不在当前工程编队**里的角色（如工坊社区工程预览、导入的外部工程），
  * 这类角色没被排轴页预热过，逐条查详情既慢又可能失败。
  */
 export async function fillCharElementsFromList(names: string[]): Promise<void> {

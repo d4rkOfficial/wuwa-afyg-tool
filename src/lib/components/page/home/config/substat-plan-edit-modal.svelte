@@ -40,14 +40,9 @@
     {#snippet title()}
         <span class="flex items-center gap-2">
             <Icon icon="mdi:clipboard-text-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <span class="tracking-tight"
+            <span class="one-line tracking-tight"
                 >{standard ? `修改「${character}」的 ${STANDARD_PLAN_NAME}` : `编辑方案：${name}`}</span
             >
-            {#if standard}
-                <span class="text-[10px] font-normal tracking-normal text-(--theme-muted-text)"
-                    >保存时副词条需恰好 14 条</span
-                >
-            {/if}
         </span>
     {/snippet}
 

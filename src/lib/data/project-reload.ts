@@ -1,7 +1,8 @@
 // 活动工程切换后的阶段 store 重载（页面与 AI 工具共用）
 import { getCharacterInfo, getEchoInfo } from '$lib/api/data-cache'
-import { init as initCalculation, setConditionProfile, setShowBuffModal } from '$lib/project/calculation.store.svelte'
+import { init as initCalculation, setConditionProfile } from '$lib/project/calculation.store.svelte'
 import type { CalcState } from '$lib/calc/calculation.types'
+import type { BuffConfigState, CalcTableState } from '$lib/types/project'
 import { init as initConfig } from '$lib/project/config.store.svelte'
 import type { ConfigState } from '$lib/calc/config.types'
 import { init as initTimeline } from '$lib/project/timeline.store.svelte'
@@ -11,16 +12,24 @@ import { getActiveProject, updateCalculation } from './project.svelte'
 
 /** @desc 重载当前工程全部阶段数据（不改变视图状态）；切工程 / 链阶变动 / 刷新结果共用 */
 export const reloadActiveProjectStores = (): void => {
-    setShowBuffModal(false)
     const p = getActiveProject()
     if (!p) return
     initTimeline(p.phases.timeline.data as TimelineData | null, () => {}, p.team, p.phases.timeline?.locked ?? false)
+    // 增益与拉表两份快照合成计算 store 的运行时状态
+    const buff = p.phases.buff.data as BuffConfigState | null
+    const table = p.phases.calculation.data as CalcTableState | null
+    const calcState: CalcState = {
+        buffSets: buff?.buffSets ?? [],
+        ...(buff?.buffTree ? { buffTree: buff.buffTree } : {}),
+        damageEntryBuffSetIds: table?.damageEntryBuffSetIds ?? {},
+        ...(table?.damageEntryDisplayNames ? { damageEntryDisplayNames: table.damageEntryDisplayNames } : {})
+    }
     // 重建伤害条目（条目由队伍与时间线派生，条件数据随后由 setConditionProfile 注入）
     initCalculation(
         p.team,
         p.phases.timeline.data as TimelineData | null,
-        p.phases.calculation.data as CalcState | null,
-        p.phases.calculation?.locked ?? false,
+        calcState,
+        p.phases.buff?.locked ?? false,
         (state) => updateCalculation(state)
     )
     initConfig(p.phases.config.data as ConfigState | null, p.phases.config?.locked ?? false)

@@ -9,17 +9,10 @@
     import { onMount, untrack } from 'svelte'
     import Icon from '@iconify/svelte'
     import { getModalClosePosition } from '$lib/data/interaction-prefs.svelte'
-    import { CARD_SURFACE_STYLE } from '$lib/result/styles'
-    import { joinStyle, mergeClass } from '$lib/utils/component-style'
+    import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
     import Tabs from '$lib/components/ui/tabs.svelte'
-    import {
-        CURVE_SAMPLE_SEC,
-        CURVE_WINDOW_SEC,
-        renderCurveChart,
-        type CurveChartInstance,
-        type CurveEvent
-    } from './chart-utils'
+    import { renderCurveChart, type CurveChartInstance, type CurveEvent } from './chart-utils'
     import type { Timing } from './types'
 
     interface Props extends ComponentsProps {
@@ -81,31 +74,25 @@
 </script>
 
 <!-- ── 队伍出伤曲线 ── -->
-<section class={mergeClass(['rounded-none border', className])} style={joinStyle([CARD_SURFACE_STYLE, styleProp])}>
-    <div
-        class="flex flex-wrap items-center gap-2 border-b px-4 py-3"
-        style="border-color: var(--theme-divider-border);"
-    >
+<section class={mergeClass(['bento-flat overflow-hidden', className])} style={styleProp}>
+    <div class="flex flex-wrap items-center gap-2 p-4">
         <div class="flex items-center gap-2">
             <Icon icon="mdi:chart-line" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h3 class="text-base font-black tracking-tight" style="color: var(--theme-modal-text);">队伍出伤曲线</h3>
+            <h3 class="text-lg font-black tracking-tight" style="color: var(--theme-modal-text);">队伍出伤曲线</h3>
         </div>
         <Tabs
             items={CURVE_TABS}
             value={curveTab}
             onchange={pickCurveTab}
             backgroundImage="var(--theme-accent-bg)"
-            textColor="var(--theme-accent-text-on-bg, #ffffff)"
+            textColor="var(--theme-accent-text-on-bg)"
             class="{getModalClosePosition() === 'top-left'
                 ? ''
-                : 'ml-auto '}[&>button]:px-2 [&>button]:py-0.5 [&>button]:text-[11px]"
+                : 'ml-auto '}[&>button]:px-3 [&>button]:py-1.5 [&>button]:text-sm"
         />
     </div>
-    <div class="px-4 py-3">
-        <div
-            class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]"
-            style="color: var(--theme-modal-text);"
-        >
+    <div class="px-4 pb-4">
+        <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style="color: var(--theme-modal-text);">
             {#if rigCritEntryIds.length > 0}
                 <span class="flex items-center gap-1">
                     <span class="size-2.5 rounded-full" style="background: var(--theme-rigcrit-from);"></span>凹暴
@@ -119,20 +106,13 @@
                     <span class="size-2.5 rounded-full" style="background: var(--theme-nocrit-from);"></span>不暴
                 </span>
             {/if}
-            {#if curveTab === 'window'}
-                <span style="opacity: 0.4;">窗口 {CURVE_WINDOW_SEC}s · 采样 {CURVE_SAMPLE_SEC}s</span>
-            {/if}
-            {#if !validTimings.length}
-                <span style="opacity: 0.4;">默认 X 轴总时长 150s，配置时间记点后按记点显示刻度</span>
-            {/if}
-            <span style="opacity: 0.35;">期望 = 暴击加权；凹暴/不暴仅作用于所选条目</span>
         </div>
         {#if events.length === 0}
-            <div class="py-8 text-center text-xs" style="color: var(--theme-modal-text); opacity: 0.4;">
+            <div class="py-10 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
                 暂无伤害数据
             </div>
         {:else}
-            <div class="relative h-56">
+            <div class="relative h-64 rounded-(--radius-md)" style="background: var(--theme-input-bg);">
                 <canvas bind:this={curveCanvas} class="absolute inset-0 h-full w-full"></canvas>
             </div>
         {/if}

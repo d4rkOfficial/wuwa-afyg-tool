@@ -86,34 +86,30 @@
 </script>
 
 <section
-    class={mergeClass(['flex min-w-0 flex-col rounded-none border', className])}
-    style={joinStyle([CARD_SURFACE_STYLE, styleProp, height > 0 ? `height: ${height}px` : ''])}
+    class={mergeClass(['bento-flat flex min-w-0 flex-col overflow-hidden', className])}
+    style={joinStyle([styleProp, height > 0 ? `height: ${height}px` : ''])}
 >
-    <div
-        class="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3"
-        style="border-color: var(--theme-divider-border);"
-    >
+    <div class="flex shrink-0 flex-wrap items-center gap-2 p-4">
         <div class="flex items-center gap-2">
             <Icon icon="mdi:flash-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h3 class="text-sm font-black tracking-tight" style="color: var(--theme-modal-text);">Buff 贡献</h3>
+            <h3 class="text-lg font-black tracking-tight" style="color: var(--theme-modal-text);">Buff 贡献</h3>
             <button
                 onclick={() => openHelp('Buff 贡献怎么算', helpItems)}
-                class="flex h-5 w-5 items-center justify-center rounded-none text-xs font-black transition-colors hover:bg-(--theme-modal-text)/10"
+                class="glass flex size-7 items-center justify-center rounded-full text-xs font-black transition-colors hover:opacity-80"
                 style="color: var(--theme-accent-text);"
                 title="Buff 贡献怎么算"
             >
                 ?
             </button>
         </div>
-        <span class="text-[10px]" style="color: var(--theme-modal-text); opacity: 0.45;">按移除损失计算</span>
         <span class="ml-auto flex items-center gap-1">
             {#if computing}
-                <span class="mr-1 text-[10px]" style="color: var(--theme-accent-text); opacity: 0.6;">计算中…</span>
+                <span class="mr-1 text-xs" style="color: var(--theme-accent-text); opacity: 0.6;">计算中</span>
             {/if}
             <button
                 type="button"
                 onclick={expandAll}
-                class="flex h-5 w-5 items-center justify-center rounded-none transition-colors hover:bg-(--theme-modal-text)/10"
+                class="glass flex size-7 items-center justify-center rounded-full transition-colors hover:opacity-80"
                 style="color: var(--theme-accent-text);"
                 title="展开全部"
                 aria-label="展开全部"
@@ -123,7 +119,7 @@
             <button
                 type="button"
                 onclick={collapseAll}
-                class="flex h-5 w-5 items-center justify-center rounded-none transition-colors hover:bg-(--theme-modal-text)/10"
+                class="glass flex size-7 items-center justify-center rounded-full transition-colors hover:opacity-80"
                 style="color: var(--theme-accent-text); opacity: 0.7;"
                 title="收起全部"
                 aria-label="收起全部"
@@ -133,47 +129,37 @@
         </span>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col p-4">
+    <div class="flex min-h-0 flex-1 flex-col p-4 pt-0">
         {#if !analysis}
-            <div class="py-8 text-center text-xs" style="color: var(--theme-modal-text); opacity: 0.4;">
-                {computing ? '计算中…' : '暂无数据'}
+            <div class="bento-flat py-10 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
+                {computing ? '计算中' : '暂无数据'}
             </div>
         {:else}
             <div class="grid shrink-0 grid-cols-3 gap-2">
-                <div class="rounded-none border px-3 py-2" style="border-color: var(--theme-divider-border);">
-                    <div class="{SECTION_LABEL} text-(--theme-modal-text)/45">角色总伤</div>
+                <div class="bento-flat px-3 py-2">
+                    <div class="{SECTION_LABEL} text-(--theme-modal-text)/50">角色总伤</div>
                     <div class="mt-1 {STAT_VALUE_SM} text-(--theme-modal-text)">
                         {fmt(analysis.totalDamage)}
                     </div>
-                    <div class="text-[10px]" style="color: var(--theme-modal-text); opacity: 0.55;">当前配置</div>
                 </div>
-                <div class="rounded-none border px-3 py-2" style="border-color: var(--theme-divider-border);">
-                    <div class="{SECTION_LABEL} text-(--theme-modal-text)/45">Buff 总贡献</div>
+                <div class="bento-flat px-3 py-2">
+                    <div class="{SECTION_LABEL} text-(--theme-modal-text)/50">Buff 总贡献</div>
                     <div class="mt-1 {STAT_VALUE_SM} text-(--theme-accent-text)">
                         +{fmt(analysis.buffTotal)}
                     </div>
-                    <div class="text-[10px] tabular-nums" style="color: var(--theme-modal-text); opacity: 0.55;">
-                        {analysis.buffTotalPct.toFixed(1)}%
-                    </div>
                 </div>
-                <div class="rounded-none border px-3 py-2" style="border-color: var(--theme-divider-border);">
-                    <div class="{SECTION_LABEL} text-(--theme-modal-text)/45">移除全部后</div>
+                <div class="bento-flat px-3 py-2">
+                    <div class="{SECTION_LABEL} text-(--theme-modal-text)/50">移除全部后</div>
                     <div class="mt-1 {STAT_VALUE_SM} text-(--theme-modal-text)">{fmt(analysis.noBuffDamage)}</div>
-                    <div class="text-[10px]" style="color: var(--theme-modal-text); opacity: 0.55;">
-                        仅保留装备与面板
-                    </div>
                 </div>
             </div>
 
             {#if buffs.length === 0}
-                <div class="py-8 text-center text-xs" style="color: var(--theme-modal-text); opacity: 0.4;">
+                <div class="py-8 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
                     该角色没有生效的 Buff
                 </div>
             {:else}
-                <div
-                    class="theme-scrollbar mt-3 min-h-0 flex-1 divide-y overflow-y-auto"
-                    style="border-color: var(--theme-divider-border);"
-                >
+                <div class="theme-scrollbar mt-3 min-h-0 flex-1 overflow-y-auto">
                     {#each rows as row (row.key)}
                         {#if row.kind === 'folder'}
                             <div class="relative overflow-hidden" style="border-color: var(--theme-divider-border);">
@@ -186,7 +172,7 @@
                                 {@render treeGuides(row)}
                                 <button
                                     type="button"
-                                    class="relative flex w-full items-center gap-1.5 py-1.5 pr-2 text-left text-[11px] transition-colors hover:bg-(--theme-modal-text)/5"
+                                    class="relative flex w-full items-center gap-1.5 py-2.5 pr-2 text-left text-sm transition-colors hover:bg-(--theme-modal-text)/5"
                                     style="padding-left: {(row.depth + 1) * 16 + 8}px;"
                                     onclick={() => toggleFolder(row.key)}
                                     aria-expanded={!collapsed.has(row.key)}
@@ -217,7 +203,7 @@
                                 ></div>
                                 {@render treeGuides(row)}
                                 <div
-                                    class="relative flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 pr-2 text-[11px]"
+                                    class="relative flex flex-wrap items-center gap-x-2 gap-y-0.5 py-2.5 pr-2 text-sm"
                                     style="padding-left: {(row.depth + 1) * 16 + 8}px;"
                                     title={buffTitle(row)}
                                 >

@@ -16,17 +16,16 @@
     let toasts = $derived(getToasts())
     let position = $derived(getToastPosition())
 
-    /** @desc 左侧状态色条：info 用强调色、success 用主题增益绿、error 用 red-500（危险色） */
     let typeStyles: Record<string, string> = {
-        info: 'border-l-2 border-l-(--theme-accent-bg)',
-        success: 'border-l-2 border-l-(--theme-buff-green-text)',
-        error: 'border-l-2 border-l-red-500'
+        info: 'text-(--theme-accent-text)',
+        success: 'text-(--theme-buff-green-text)',
+        error: 'text-(--theme-danger-text)'
     }
 
     let typeBgStyles: Record<string, string> = {
-        info: 'bg-(--theme-accent-bg)/5',
-        success: 'bg-(--theme-buff-green-text)/10',
-        error: 'bg-red-500/10'
+        info: 'bg-(--theme-accent-bg)/8',
+        success: 'bg-(--theme-success-bg)',
+        error: 'bg-(--theme-danger-bg)'
     }
 
     /** @desc 容器定位（设置 → 交互相关里可选）：左右角/正上下，none 时不渲染 */
@@ -54,11 +53,9 @@
         {#each toasts as toast (toast.id)}
             <div
                 class={[
-                    'pointer-events-auto flex items-center gap-3 rounded-none border border-(--theme-divider-border) px-5 py-3 text-sm',
-                    'theme-glass-surface bg-(--theme-toast-bg) text-(--theme-toast-text)',
+                    'bento pointer-events-auto flex min-w-72 max-w-md items-center gap-3 px-5 py-4 text-sm',
                     typeStyles[toast.type] || typeStyles.info,
                     typeBgStyles[toast.type] || '',
-                    'min-w-72 max-w-md',
                     fromBottom ? 'animate-slide-up' : 'animate-slide-down'
                 ].join(' ')}
                 style={mergedStyle}
@@ -75,7 +72,7 @@
                 <span class="flex-1">{toast.message}</span>
                 <button
                     onclick={() => removeToast(toast.id)}
-                    class="shrink-0 rounded-none p-0.5 opacity-50 transition-opacity hover:opacity-100"
+                    class="shrink-0 rounded-sm p-0.5 opacity-50 transition-opacity hover:opacity-100"
                     aria-label="Dismiss"
                 >
                     <Icon icon="mdi:close" class="size-4" />

@@ -58,8 +58,8 @@
     let { onKeymapEdit, class: className, style: styleProp }: Props = $props()
 
     /** @desc 卡片表面（与 theme / config / cache 的卡片同规格） */
-    const CARD_SURFACE = 'sf-radius rounded-none border'
-    const CARD_STYLE = 'border-color: var(--theme-divider-border); background: var(--theme-input-bg);'
+    const CARD_SURFACE = 'bento-flat flex flex-col gap-2 p-3'
+    const CARD_STYLE = ''
 
     /** @desc Toast 位置按钮文案与说明（顺序取自 TOAST_POSITIONS） */
     const TOAST_POSITION_LABELS: Record<ToastPosition, string> = {
@@ -133,8 +133,8 @@
     }
 </script>
 
-<div class={mergeClass(['flex flex-col', className])} style={styleProp}>
-    <div>
+<div class={mergeClass(['flex flex-col gap-4', className])} style={styleProp}>
+    <section class="bento flex flex-col gap-2 p-5" style="--i: 0">
         <SectionTitle>
             <Icon icon="mdi:widgets-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             界面显示
@@ -142,10 +142,7 @@
         <!-- 拉表视图放在「界面显示」分区里：它本来就是同一类「界面怎么显示」的开关，不是另一类设置。 -->
         <SettingRow>
             <div class="min-w-0">
-                <FieldLabel
-                    label="拉表视图"
-                    hint="分类平铺：按角色×直伤/非直伤分子表；分段平铺：按时间记点分段、所有伤害按顺序列出"
-                />
+                <FieldLabel label="拉表视图" />
             </div>
             <Tabs
                 items={CALC_VIEW_TABS}
@@ -156,12 +153,9 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-        <SettingRow class="mt-2">
+        <SettingRow>
             <div class="min-w-0">
-                <FieldLabel
-                    label="不达门槛的 Buff 列"
-                    hint="拉表时是否显示「未达门槛」的 Buff 列：隐藏后只保留至少一行真正达标的列（分类/分段平铺共用）"
-                />
+                <FieldLabel label="不达门槛的 Buff 列" />
             </div>
             <Tabs
                 items={UNMET_COLUMNS_TABS}
@@ -172,9 +166,9 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-        <SettingRow class="mt-2">
+        <SettingRow>
             <div class="min-w-0">
-                <FieldLabel label="简化底部工具栏" hint="把底部工具栏收成可拖动的图标条，可吸附到侧栏旁或屏幕右缘" />
+                <FieldLabel label="简化底部工具栏" />
             </div>
             <Tabs
                 items={SIMPLIFY_TOOLBAR_TABS}
@@ -185,12 +179,9 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-        <SettingRow class="mt-2">
+        <SettingRow>
             <div class="min-w-0">
-                <FieldLabel
-                    label="侧边栏显示新建 / 导入按钮"
-                    hint="在侧边栏底部显示新建工程与导入入口；关闭后仍可从欢迎页使用"
-                />
+                <FieldLabel label="侧边栏显示新建 / 导入按钮" />
             </div>
             <Tabs
                 items={SIDEBAR_ACTIONS_TABS}
@@ -201,9 +192,9 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-        <SettingRow class="mt-2">
+        <SettingRow>
             <div class="min-w-0">
-                <FieldLabel label="结果页展开多个条目" hint="关闭时同时只展开一个，展开新条目会自动收起上一个" />
+                <FieldLabel label="结果页展开多个条目" />
             </div>
             <Tabs
                 items={MULTI_ENTRY_TABS}
@@ -214,7 +205,7 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-        <SettingRow class="mt-2">
+        <SettingRow>
             <div class="min-w-0">
                 <FieldLabel label="弹窗关闭按钮位置" />
             </div>
@@ -227,12 +218,9 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-        <SettingRow class="mt-2">
+        <SettingRow>
             <div class="min-w-0">
-                <FieldLabel
-                    label="排轴页按键图标"
-                    hint="设置排轴操作块显示的按键图标（键盘或手柄），点「编辑」打开独立编辑窗"
-                />
+                <FieldLabel label="排轴页按键图标" />
             </div>
             <Button
                 variant="icon-text"
@@ -242,22 +230,22 @@
                 onclick={onKeymapEdit}
                 backgroundImage="color-mix(in srgb, var(--theme-accent-bg) 12%, transparent)"
                 textColor="var(--theme-accent-text)"
-                class="h-7 w-44 shrink-0 justify-center gap-1 text-xs transition-colors"
+                class="h-8 w-44 shrink-0 justify-center gap-1 text-sm transition-colors"
             >
-                <Icon icon="mdi:keyboard-outline" class="size-3.5" />
+                <Icon icon="mdi:keyboard-outline" class="size-4" />
                 编辑
             </Button>
         </SettingRow>
-    </div>
+    </section>
 
-    <div class="mt-5">
+    <section class="bento flex flex-col gap-2 p-5" style="--i: 1">
         <SectionTitle>
             <Icon icon="mdi:trash-can-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             删除行为
         </SectionTitle>
         <SettingRow>
             <div class="min-w-0">
-                <FieldLabel label="删除前二次确认" hint="删除工程、Buff、排轴等对象前弹出确认框" />
+                <FieldLabel label="删除前二次确认" />
             </div>
             <Tabs
                 items={CONFIRM_DELETES_TABS}
@@ -268,9 +256,9 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-    </div>
+    </section>
 
-    <div class="mt-5">
+    <section class="bento flex flex-col gap-2 p-5" style="--i: 2">
         <SectionTitle>
             <Icon
                 icon="mdi:cursor-default-click-outline"
@@ -281,7 +269,7 @@
         </SectionTitle>
         <SettingRow>
             <div class="min-w-0">
-                <FieldLabel label="简化右键菜单" hint="操作块与参考线的右键菜单只保留常用项；多选菜单不受影响" />
+                <FieldLabel label="简化右键菜单" />
             </div>
             <Tabs
                 items={SIMPLIFY_CONTEXT_MENU_TABS}
@@ -292,17 +280,16 @@
                 {...TAB_ACCENT}
             />
         </SettingRow>
-    </div>
+    </section>
 
-    <div class="mt-5">
+    <section class="bento flex flex-col gap-2 p-5" style="--i: 3">
         <SectionTitle>
             <Icon icon="mdi:bell-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             消息提示位置
         </SectionTitle>
-        <!-- 说明进卡片：标签 + 分段 + 说明同处一块表面 -->
         <div class={mergeClass([CARD_SURFACE, 'px-3 py-2.5'])} style={CARD_STYLE}>
-            <FieldLabel label="消息提示位置" hint="操作反馈的弹出位置；选「不弹出」后不显示任何反馈" />
-            <div class="mt-2">
+            <FieldLabel label="消息提示位置" />
+            <div>
                 <Tabs
                     items={TOAST_POSITION_TABS}
                     value={getToastPosition()}
@@ -312,17 +299,17 @@
                 />
             </div>
         </div>
-    </div>
+    </section>
 
-    <div class="mt-5">
+    <section class="bento flex flex-col gap-2 p-5" style="--i: 4">
         <SectionTitle>
             <Icon icon="mdi:watermark" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
             锁定水印
         </SectionTitle>
         <div class={CARD_SURFACE} style={CARD_STYLE}>
-            <div class="flex items-center justify-between gap-3 px-3 py-2">
+            <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
-                    <FieldLabel label="显示锁定水印" hint="阶段锁定时在画面上平铺显示自定义文字" />
+                    <FieldLabel label="显示锁定水印" />
                 </div>
                 <Tabs
                     items={LOCK_WATERMARK_TABS}
@@ -333,25 +320,19 @@
                     {...TAB_ACCENT}
                 />
             </div>
-            <div class="border-t px-3 py-2" style="border-color: var(--theme-divider-border);">
-                <div class="flex items-center gap-2">
-                    <input
-                        value={getLockWatermarkText()}
-                        oninput={(e) => setLockWatermarkText(e.currentTarget.value)}
-                        maxlength={LOCK_WATERMARK_TEXT_MAX}
-                        placeholder={DEFAULT_LOCK_WATERMARK_TEXT}
-                        class="min-w-0 flex-1 rounded-none border px-2.5 py-1.5 text-xs text-(--theme-modal-text) outline-none transition-colors placeholder:text-(--theme-modal-text)/30 focus:border-(--theme-accent-bg)/50"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                        title="锁定水印文本"
-                    />
-                    <span class="shrink-0 text-[10px] tabular-nums text-(--theme-modal-text)/40">
-                        {getLockWatermarkText().length}/{LOCK_WATERMARK_TEXT_MAX}
-                    </span>
-                </div>
-                <span class="mt-1 block text-[10px] leading-4 text-(--theme-modal-text)/40">
-                    留空时使用「{DEFAULT_LOCK_WATERMARK_TEXT}」
+            <div class="glass flex items-center gap-2 rounded-(--radius-sm) p-2">
+                <input
+                    value={getLockWatermarkText()}
+                    oninput={(e) => setLockWatermarkText(e.currentTarget.value)}
+                    maxlength={LOCK_WATERMARK_TEXT_MAX}
+                    placeholder={DEFAULT_LOCK_WATERMARK_TEXT}
+                    class="min-w-0 flex-1 bg-transparent text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
+                    aria-label="锁定水印文本"
+                />
+                <span class="shrink-0 text-sm tabular-nums text-(--theme-modal-text)/40">
+                    {getLockWatermarkText().length}/{LOCK_WATERMARK_TEXT_MAX}
                 </span>
             </div>
         </div>
-    </div>
+    </section>
 </div>

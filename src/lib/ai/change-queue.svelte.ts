@@ -36,10 +36,11 @@ let _changes = $state<ProjectChange[]>([])
 const _lastAt = new Map<ChangeKind, number>()
 
 const PHASE_LABELS: Record<string, string> = {
-    team: '队伍配置',
+    team: '编队',
     timeline: '排轴',
+    buff: '增益',
     calculation: '拉表',
-    config: '词条/环境'
+    config: '配置'
 }
 
 /** @desc 入队一条变化（同 kind 且在合并窗口内则累加计数，不新增条目） */

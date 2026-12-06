@@ -20,31 +20,34 @@
     const pool = $derived(MAIN_STAT_POOL[cost] ?? [])
 </script>
 
-<Modal {open} {onclose} backdropClose class={className} style={styleProp}>
+<Modal {open} {onclose} backdropClose class="w-96 max-w-[92vw] {className}" style={styleProp}>
     {#snippet title()}
         <Icon icon="mdi:tune-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span>选择主词条（{cost} COST）</span>
+        <span class="one-line text-lg font-black">{cost} COST</span>
     {/snippet}
-    <div class="theme-scrollbar space-y-0.5 max-h-56 overflow-y-auto">
+    <div class="theme-scrollbar max-h-72 space-y-1 overflow-y-auto p-0.5">
         <button
+            type="button"
+            data-press=""
             onclick={() => onpick(null)}
-            data-sf="widget"
-            data-sf-flat
-            class="flex w-full items-center gap-2 rounded-none border border-(--theme-divider-border) px-3 py-2 text-xs text-left text-(--theme-modal-text)/40 transition-colors hover:border-(--theme-accent-bg)"
-            style="--sf-base: var(--theme-input-bg)">未选择</button
+            class="bento-flat flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-(--theme-modal-text)/45 transition-colors hover:border-(--theme-accent-bg)"
         >
+            <Icon icon="mdi:close" class="size-4 shrink-0" />
+            <span class="one-line min-w-0 flex-1">未选择</span>
+        </button>
         {#each pool as opt (opt.label)}
             <button
+                type="button"
+                data-press=""
                 onclick={() => onpick({ type: opt.label, value: opt.maxValue, unit: opt.unit })}
-                data-sf="widget"
-                data-sf-flat
-                class="flex w-full items-center gap-2 rounded-none border border-(--theme-divider-border) px-3 py-2 text-xs text-left text-(--theme-modal-text) transition-colors hover:border-(--theme-accent-bg)"
-                style="--sf-base: var(--theme-input-bg)"
+                class="bento-flat flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
             >
-                <span class="flex-1 font-black">{opt.label}</span>
-                <span class="text-[10px] font-black text-(--theme-modal-text)/40">{opt.maxValue}{opt.unit}</span>
+                <span class="one-line min-w-0 flex-1 font-black">{opt.label}</span>
+                <span class="one-line shrink-0 text-xs font-black text-(--theme-modal-text)/40"
+                    >{opt.maxValue}{opt.unit}</span
+                >
                 {#if current === opt.label}
-                    <Icon icon="mdi:check" class="size-3 shrink-0 text-(--theme-accent-text)" />
+                    <Icon icon="mdi:check" class="size-4 shrink-0 text-(--theme-accent-text)" />
                 {/if}
             </button>
         {/each}

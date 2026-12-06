@@ -14,7 +14,7 @@ import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
 import type { ConfigState, EchoSlotConfig } from '$lib/calc/config.types'
 import { runContributionAnalysis, type ContributionAnalysisRequest } from '$lib/substat/analysis'
-import { buildStandardSlots } from '$lib/substat/standard'
+import { __seedStandardPlanForTest } from '$lib/data/substat-library.svelte'
 
 const CHAR = '测试角色'
 const ENTRY_ID = 'e1'
@@ -339,11 +339,50 @@ describe('Buff 贡献：文件夹整组移除', () => {
 })
 
 describe('表级 14 词分：标准方案的对照分', () => {
-    const standardSlots = buildStandardSlots({
-        element: charInfo.element,
-        statNodes: charInfo.statNodes,
-        tags: charInfo.tags
-    })
+    const stat = (type: string, value: number, unit: string) => ({ type, value, unit })
+    const standardSlots: EchoSlotConfig[] = [
+        {
+            cost: 4,
+            mainStat: stat('暴击伤害', 44, '%'),
+            secondMainStat: stat('攻击', 150, ''),
+            substats: [
+                stat('暴击率', 8.1, '%'),
+                stat('暴击伤害', 16.2, '%'),
+                stat('攻击%', 8.6, '%'),
+                stat('攻击', 40, '')
+            ]
+        },
+        {
+            cost: 3,
+            mainStat: stat('冷凝伤害加成', 30, '%'),
+            secondMainStat: stat('攻击', 100, ''),
+            substats: [
+                stat('暴击率', 8.1, '%'),
+                stat('暴击伤害', 16.2, '%'),
+                stat('攻击%', 8.6, '%'),
+                stat('攻击', 40, '')
+            ]
+        },
+        {
+            cost: 3,
+            mainStat: stat('冷凝伤害加成', 30, '%'),
+            secondMainStat: stat('攻击', 100, ''),
+            substats: [stat('暴击率', 8.1, '%'), stat('暴击伤害', 16.2, '%')]
+        },
+        {
+            cost: 1,
+            mainStat: stat('攻击%', 18, '%'),
+            secondMainStat: stat('生命', 2280, ''),
+            substats: [stat('暴击率', 8.1, '%'), stat('暴击伤害', 16.2, '%')]
+        },
+        {
+            cost: 1,
+            mainStat: stat('攻击%', 18, '%'),
+            secondMainStat: stat('生命', 2280, ''),
+            substats: [stat('暴击率', 8.1, '%'), stat('暴击伤害', 16.2, '%')]
+        }
+    ]
+    __seedStandardPlanForTest(CHAR, standardSlots)
 
     it('当前配装就是标准方案时，总分与表级14词分相同（同一公式）', () => {
         const res = runContributionAnalysis(makeRequest(makeEntry(), [], configWithEchoes(standardSlots)), [

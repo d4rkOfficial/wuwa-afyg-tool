@@ -55,7 +55,7 @@
  *     `syncThemeEditing()`（外壳那两行赋值的唯一入口）；`editingBgKey` / `editingBg` 两个派生也留在 store，
  *     因为那个 `$effect` 的**依赖语义**建在 `editingBg` 的派生值上（理由见 `syncThemeEditing` 注释）。
  *   - `connection`：`kuroPhone` / `kuroCode` / `kuroLoginBusy` / `kuroLoginInfo` / `kuroLoginError` /
- *     `kuroCountdown`（+ 非响应式的 `kuroTimer`）与 `newWorkshopUrl` 同样因重挂载必须上移；
+ *     `kuroCountdown`（+ 非响应式的 `kuroTimer`）与分享源地址输入同样因重挂载必须上移；
  *     倒计时定时器的起停（`startKuroCountdown`）也随之进 store，否则卸载后没人能清理/复用它。
  *     WS 服务地址草稿 `wsServerInput` 同理上移：输入框允许停在半成品（未点「应用」不落盘），
  *     留在 section 会被切换栏目重挂载清空。**落盘的**开关与地址不在这里，在
@@ -68,23 +68,13 @@
  */
 
 import { listCacheEntries, type CacheCategory, type CacheEntry } from '$lib/api/data-cache'
-import { getActiveId, getOverrides, type SurfaceKey } from '$lib/theme'
 import { deleteProfile, type AiProfile } from '$lib/ai/config.svelte'
 import { deleteProject } from '$lib/data/project.svelte'
 import { addToast } from '$lib/data/toast.svelte'
 
 /** @desc 设置弹窗的栏目键（与外壳 `SETTING_TABS` 的 `key` 一一对应；外壳赋 `tab` 时由此类型校验） */
 export type SettingsTab =
-    | 'theme'
-    | 'interaction'
-    | 'shortcuts'
-    | 'performance'
-    | 'connection'
-    | 'workshop-sync'
-    | 'cache'
-    | 'archive'
-    | 'ai'
-    | 'ai-conn'
+    'theme' | 'interaction' | 'shortcuts' | 'performance' | 'connection' | 'cache' | 'archive' | 'ai' | 'ai-conn'
 
 // ── 栏目切换：侧栏导航 + 仍在外壳的 tab 分支 + keymap tab 的「界面快捷键设置」跳转共用 ──
 let tab = $state<SettingsTab>('theme')
@@ -208,61 +198,6 @@ export const setArchiveEchoSetIcons = (icons: Record<string, string>) => {
     archiveEchoSetIcons = icons
 }
 
-// ── 外观主题：theme tab 的状态；`bgEditingLight` / `bgUrl` 另被外壳「打开设置」的 $effect 写 ──
-let bgEditingLight = $state(false)
-let bgUrl = $state('')
-/** @desc 正在手动调节的区域（六类之一；与「当前昼夜」无关） */
-let surfaceKey = $state<SurfaceKey>('card')
-
-export const getBgEditingLight = () => bgEditingLight
-
-export const setBgEditingLight = (light: boolean) => {
-    bgEditingLight = light
-}
-
-export const getBgUrl = () => bgUrl
-
-export const setBgUrl = (url: string) => {
-    bgUrl = url
-}
-
-export const getSurfaceKey = () => surfaceKey
-
-export const setSurfaceKey = (key: SurfaceKey) => {
-    surfaceKey = key
-}
-
-/** @desc 正在编辑哪一张背景图（黑夜=`backgroundImage` / 白天=`backgroundImageLight`） */
-const editingBgKey = $derived(bgEditingLight ? ('backgroundImageLight' as const) : ('backgroundImage' as const))
-
-export const getEditingBgKey = () => editingBgKey
-
-/**
- * @desc 正在编辑的那张背景图（原外壳的 `editingBg` 派生）。
- * 放在 store 而不是两侧各算一份：外壳 `$effect` 的依赖语义建在它的**派生值**上，见下。
- */
-const editingBg = $derived(getOverrides()[editingBgKey])
-
-export const getEditingBg = () => editingBg
-
-/**
- * @desc 外壳「打开设置」时把编辑目标对齐到当前昼夜（原外壳 `$effect` 里的两行赋值）。
- * 这里必须沿用「读派生 `editingBg`」而不是直接读 `bgEditingLight`：外壳 `$effect` 的依赖语义建在派生的
- * **值**上（`$derived` 的值不变就不通知下游），而直接读 `bgEditingLight` 会在用户点「白天 / 黑夜」时
- * 让外壳 effect 重跑、把选择弹回当前主题。
- * 实测（把「原内联写法 / 本函数写法 / 直接读 `bgEditingLight` 的反例」分别用 `svelte/compiler` 编成
- * runes 模块，在真实 svelte 运行时里 `effect_root` + `flush` 逐步观测 `light` / effect 运行次数 / `bgUrl`）：
- *   · 原写法与本函数写法四步观测**完全一致**；
- *   · 反例在「点白天」后 `light` 被弹回 false、effect 由 1 次变 3 次；
- *   · 改「正在编辑的那张背景图」时原写法与本写法都会让 effect 重跑 —— 即函数调用内的读取确实
- *     注册到了调用方 `$effect` 的依赖上。
- */
-export const syncThemeEditing = () => {
-    bgEditingLight = getActiveId() === 'light'
-    const bg = editingBg
-    bgUrl = bg.startsWith('http') ? bg : ''
-}
-
 // ── 连接配置：connection tab 的状态（库街区登录表单 + 工坊实例输入）──
 /** @desc 库街区登录方式：短信验证码 / 直接粘贴 token（表单切换不丢输入） */
 export type KuroLoginMode = 'sms' | 'token'
@@ -276,8 +211,6 @@ let kuroLoginError = $state<string | null>(null)
 let kuroCountdown = $state(0)
 /** @desc 倒计时定时器句柄（非响应式：只被 `startKuroCountdown` 读写） */
 let kuroTimer: ReturnType<typeof setInterval> | null = null
-let newWorkshopUrl = $state('')
-
 export const getKuroLoginMode = () => kuroLoginMode
 
 export const setKuroLoginMode = (mode: KuroLoginMode) => {
@@ -338,6 +271,9 @@ export const startKuroCountdown = () => {
         if (kuroCountdown <= 0) stopKuroTimer()
     }, 1000)
 }
+
+/** @desc 分享源地址输入草稿（添加实例用；切换栏目不丢） */
+let newWorkshopUrl = $state('')
 
 export const getNewWorkshopUrl = () => newWorkshopUrl
 

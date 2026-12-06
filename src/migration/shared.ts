@@ -4,7 +4,7 @@
 
 import type { CharSlot, EchoSlot, EncounterState, PhaseKey, SelectedSet } from '$lib/types/project'
 
-export const PHASE_ORDER: PhaseKey[] = ['team', 'timeline', 'calculation', 'config']
+export const PHASE_ORDER: PhaseKey[] = ['team', 'timeline', 'buff', 'calculation', 'config']
 
 /**
  * @desc 缺 `project.version` 时的兜底判定门槛（毫秒）：**2026-10-01 00:00 伦敦时间**。
@@ -69,6 +69,7 @@ export const DEFAULT_SLOTS = [0, 1, 2] as const
 export const emptyEncounter = (): EncounterState => ({
     teamLocked: false,
     timeline: { locked: false, data: null },
+    buff: { locked: false, data: null },
     calculation: { locked: false, data: null },
     config: { locked: false, data: null }
 })

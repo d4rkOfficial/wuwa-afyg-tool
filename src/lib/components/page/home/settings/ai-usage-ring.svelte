@@ -35,8 +35,8 @@
         ratio === null || ratio < 0.7
             ? 'var(--theme-accent-bg)'
             : ratio < 0.9
-              ? 'var(--theme-warning-text, #f59e0b)'
-              : 'var(--theme-danger-text, #ef4444)'
+              ? 'var(--theme-warning-text)'
+              : 'var(--theme-danger-text)'
     )
     const label = $derived(
         ratio === null

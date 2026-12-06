@@ -31,34 +31,32 @@
 
 <div
     class={mergeClass([
-        'theme-scrollbar shrink-0 overflow-y-auto rounded-none border p-2.5',
+        'glass theme-scrollbar shrink-0 overflow-y-auto rounded-(--radius-lg) p-3',
         widthClass,
         maxHeightClass,
         className
     ])}
-    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg); {styleProp || ''}"
+    style={styleProp || ''}
 >
-    <div class="mb-1.5 flex items-center gap-1.5 text-[10px] font-black tracking-tight text-(--theme-modal-text)/70">
-        <Icon icon="mdi:toolbox-outline" class="size-3.5 shrink-0" style="color: var(--theme-accent-text);" />
+    <div class="mb-2 flex items-center gap-1.5 text-sm font-black tracking-tight text-(--theme-modal-text)/70">
+        <Icon icon="mdi:toolbox-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         {title}
     </div>
     {#each toolGroups as group (group.label)}
         <div
-            class="mb-1 mt-3 flex items-center gap-1.5 border-b pb-1 text-[10px] font-black tracking-[0.16em] text-(--theme-modal-text)/45"
-            style="border-color: color-mix(in srgb, var(--theme-modal-text) 10%, transparent);"
+            class="glass mb-1 mt-2 flex items-center gap-1.5 rounded-(--radius-xs) px-2 py-1 text-sm font-black tracking-[0.12em] text-(--theme-modal-text)/55"
         >
             <span>{group.label}</span>
-            <span class="text-(--theme-modal-text)/25">{group.items.length}</span>
+            <span class="text-(--theme-modal-text)/30">{group.items.length}</span>
         </div>
         <div class="flex flex-col gap-0.5">
             {#each group.items as tool (tool.name)}
                 <button
                     onclick={() => onpick(tool.name)}
                     title={tool.full}
-                    class="rounded-none px-1.5 py-1 text-left transition-colors hover:bg-(--theme-accent-bg)/15"
+                    class="rounded-(--radius-xs) px-2 py-1.5 text-left transition-colors hover:bg-(--theme-accent-bg)/15"
                 >
-                    <span class="block truncate font-mono text-[11px] text-(--theme-modal-text)/80">{tool.name}</span>
-                    <span class="mt-0.5 block text-[10px] leading-snug text-(--theme-modal-text)/40">{tool.desc}</span>
+                    <span class="one-line block font-mono text-sm text-(--theme-modal-text)/80">{tool.name}</span>
                 </button>
             {/each}
         </div>

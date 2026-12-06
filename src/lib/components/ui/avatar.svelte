@@ -13,7 +13,7 @@
 
     let sizeClass = $derived(
         size === 'xs'
-            ? 'h-6 w-6 text-[10px]'
+            ? 'h-6 w-6 text-xs'
             : size === 'sm'
               ? 'h-8 w-8 text-xs'
               : size === 'lg'

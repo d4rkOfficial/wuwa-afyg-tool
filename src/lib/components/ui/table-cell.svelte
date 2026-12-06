@@ -4,9 +4,9 @@
      * 覆盖 `comparison-modal.svelte` 两张对比表里的三种单元格壳（括号内为实测出现次数）：
      *   - 表头右侧列 `px-2 py-1.5 text-right font-medium`（6 处，含 1 处带 `style`）
      *   - 表体数字列 `px-2 py-2 text-right tabular-nums`（3 处）
-     *   - 表体统计列 `px-2 py-2 text-right text-[10px] tabular-nums`（1 处，带 `style`）
+     *   - 表体统计列 `px-2 py-2 text-right text-xs tabular-nums`（1 处，带 `style`）
      *
-     * 注（**为何只管外壳，不收字重/字号**）：各站点的字重字号从 `text-[10px]` 到 `text-sm font-black`
+     * 注（**为何只管外壳，不收字重/字号**）：各站点的字重字号从 `text-xs` 到 `text-sm font-black`
      * 跨度极大，收进外壳要么造成渲染漂移、要么得为每种组合加枚举 prop。故这些差异一律由调用方
      * 经 `class` 传入——`mergeClass` 把它追加在 base 之后，可覆盖 base。
      * 同理 `style`（如 `opacity: 0.45`）由调用方传入；**不传时不产生 `style` 属性**

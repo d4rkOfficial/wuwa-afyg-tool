@@ -81,22 +81,16 @@
     {#snippet title()}
         <Icon icon="mdi:keyboard-outline" class="size-4.5" style="color: var(--theme-accent-text);" />
         <span>排轴页按键图标</span>
-        <span class="shrink-0 text-[10px] font-normal text-(--theme-modal-text)/40">
+        <span class="shrink-0 text-sm font-normal text-(--theme-modal-text)/40">
             {keymapEntries.length} 个操作
         </span>
     {/snippet}
 
-    <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        <p class="mb-3 text-[10px] leading-4 text-(--theme-modal-text)/40">
-            设置排轴时操作块显示的按键图标（键盘或手柄）；文字按 Enter 或失焦即保存。
-        </p>
-        <div class="flex flex-col gap-1.5">
-            {#each keymapEntries as entry (entry.id)}
-                <div
-                    class="sf-radius flex items-center gap-2.5 rounded-none border px-2.5 py-2"
-                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                >
-                    <span class="flex size-9 shrink-0 items-center justify-center">
+    <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div class="flex flex-col gap-2">
+            {#each keymapEntries as entry, index (entry.id)}
+                <div class="bento-flat flex items-center gap-3 px-3 py-2.5" style="--i: {index}">
+                    <span class="flex size-10 shrink-0 items-center justify-center">
                         {#if iconOf(entry.blockKey)}
                             <img
                                 src={iconOf(entry.blockKey)}
@@ -109,19 +103,19 @@
                             {#if gIcon}
                                 <img src={gIcon} alt={entry.blockKey} draggable="false" class="size-7 object-contain" />
                             {:else}
-                                <span class="text-[10px] font-bold text-(--theme-modal-text)/60">{entry.blockKey}</span>
+                                <span class="text-sm font-bold text-(--theme-modal-text)/60">{entry.blockKey}</span>
                             {/if}
                         {/if}
                     </span>
                     <input
                         value={entry.label}
                         onchange={(e) => updateEntry(entry.id, { label: (e.target as HTMLInputElement).value })}
-                        class="min-w-0 flex-1 bg-transparent text-xs text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--theme-accent-bg)"
-                        placeholder="显示名称"
+                        aria-label={entry.blockKey}
+                        class="min-w-0 flex-1 bg-transparent text-sm text-(--theme-modal-text) outline-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--theme-accent-bg)"
                     />
                     <span
-                        class="sf-radius shrink-0 rounded-none border px-1.5 py-0.5 font-mono text-[10px] text-(--theme-modal-text)/60"
-                        style="border-color: var(--theme-divider-border);"
+                        class="shrink-0 rounded-(--radius-xs) px-2 py-1 font-mono text-sm text-(--theme-modal-text)/60"
+                        style="background: var(--theme-input-bg);"
                         title="快捷键"
                     >
                         {physicalLabel(entry.physical)}
@@ -144,12 +138,9 @@
     </div>
 
     {#snippet footer()}
-        <div
-            class="flex items-center justify-between gap-2 border-t px-6 py-3"
-            style="border-color: var(--theme-divider-border);"
-        >
+        <div class="glass flex items-center justify-between gap-2 rounded-(--radius-lg) px-3 py-2">
             <Button variant="icon-text" size="none" bare onclick={() => resetKeyMap()} class={ACTION_BTN}>
-                <Icon icon="mdi:restore" class="size-3.5" />
+                <Icon icon="mdi:restore" class="size-4" />
                 恢复默认
             </Button>
             <Button variant="text" size="none" bare keepDisabled onclick={closeAll} class={ACTION_BTN}>完成</Button>
@@ -163,65 +154,62 @@
         <span>选择按键与手柄键位</span>
     {/snippet}
     {#if keyPickerFor}
-        <div class="mb-2 flex items-center gap-2 text-[10px] font-medium text-(--theme-modal-text)/60">
-            <Icon icon="mdi:keyboard-outline" class="size-3.5" />
-            键盘
+        <div class="bento-flat flex flex-col gap-2 p-3">
+            <div class="flex items-center gap-2 text-sm font-medium text-(--theme-modal-text)/60">
+                <Icon icon="mdi:keyboard-outline" class="size-4" />
+                键盘
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+                {#each uiBtnIconList as [name, url] (name)}
+                    <button
+                        onclick={() => {
+                            updateEntry(keyPickerFor!, { blockKey: name })
+                            closePicker()
+                        }}
+                        class="glass flex size-11 items-center justify-center rounded-(--radius-sm) transition-colors {entryById(
+                            keyPickerFor
+                        )?.blockKey === name
+                            ? 'border-(--theme-accent-bg)'
+                            : 'hover:bg-(--theme-modal-text)/10'}"
+                        title={name}
+                    >
+                        <img src={url} alt={name} draggable="false" class="size-6 object-contain pointer-events-none" />
+                    </button>
+                {/each}
+            </div>
         </div>
-        <div class="flex flex-wrap gap-1.5">
-            {#each uiBtnIconList as [name, url] (name)}
-                <button
-                    onclick={() => {
-                        updateEntry(keyPickerFor!, { blockKey: name })
-                        closePicker()
-                    }}
-                    class="flex size-10 items-center justify-center rounded-none border transition-colors {entryById(
-                        keyPickerFor
-                    )?.blockKey === name
-                        ? 'border-(--theme-accent-bg)'
-                        : 'hover:bg-(--theme-modal-text)/10'}"
-                    style="border-color: {entryById(keyPickerFor)?.blockKey === name
-                        ? 'var(--theme-accent-bg)'
-                        : 'var(--theme-divider-border)'};"
-                    title={name}
-                >
-                    <img src={url} alt={name} draggable="false" class="size-6 object-contain pointer-events-none" />
-                </button>
-            {/each}
-        </div>
-        <div class="my-3 border-t" style="border-color: var(--theme-divider-border);"></div>
-        <div class="mb-2 flex items-center gap-2 text-[10px] font-medium text-(--theme-modal-text)/60">
-            <Icon icon="mdi:gamepad-variant-outline" class="size-3.5" />
-            手柄图标
-        </div>
-        <div class="flex flex-wrap gap-1.5">
-            {#each GAMEPAD_BUTTONS as btn (btn.id)}
-                <button
-                    onclick={() => {
-                        updateEntry(keyPickerFor!, { blockKey: btn.id })
-                        closePicker()
-                    }}
-                    class="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-none border px-2 transition-colors {entryById(
-                        keyPickerFor
-                    )?.blockKey === btn.id
-                        ? 'border-(--theme-accent-bg)'
-                        : 'hover:bg-(--theme-modal-text)/10'}"
-                    style="border-color: {entryById(keyPickerFor)?.blockKey === btn.id
-                        ? 'var(--theme-accent-bg)'
-                        : 'var(--theme-divider-border)'};"
-                    title={btn.label}
-                >
-                    {#if btn.icon}
-                        <img
-                            src={btn.icon}
-                            alt={btn.label}
-                            draggable="false"
-                            class="size-5 object-contain pointer-events-none"
-                        />
-                    {:else}
-                        <span class="text-[10px] font-bold text-(--theme-modal-text)/80">{btn.label}</span>
-                    {/if}
-                </button>
-            {/each}
+        <div class="bento-flat mt-2 flex flex-col gap-2 p-3">
+            <div class="flex items-center gap-2 text-sm font-medium text-(--theme-modal-text)/60">
+                <Icon icon="mdi:gamepad-variant-outline" class="size-4" />
+                手柄图标
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+                {#each GAMEPAD_BUTTONS as btn (btn.id)}
+                    <button
+                        onclick={() => {
+                            updateEntry(keyPickerFor!, { blockKey: btn.id })
+                            closePicker()
+                        }}
+                        class="glass flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-(--radius-sm) px-2 transition-colors {entryById(
+                            keyPickerFor
+                        )?.blockKey === btn.id
+                            ? 'border-(--theme-accent-bg)'
+                            : 'hover:bg-(--theme-modal-text)/10'}"
+                        title={btn.label}
+                    >
+                        {#if btn.icon}
+                            <img
+                                src={btn.icon}
+                                alt={btn.label}
+                                draggable="false"
+                                class="size-5 object-contain pointer-events-none"
+                            />
+                        {:else}
+                            <span class="text-sm font-bold text-(--theme-modal-text)/80">{btn.label}</span>
+                        {/if}
+                    </button>
+                {/each}
+            </div>
         </div>
     {/if}
 </Modal>

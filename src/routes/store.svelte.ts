@@ -24,7 +24,6 @@ import { clearCache } from '$lib/api/data-cache'
 import { getCalcState, rebindGlobalBuffs } from '$lib/project/calculation.store.svelte'
 import { getConfig } from '$lib/project/config.store.svelte'
 import { loadIcons } from '$lib/project/timeline.store.svelte'
-import { loadGenPrefs, updateGenPrefs } from '$lib/data/ai-prefs.svelte'
 import { setCalcViewMode } from '$lib/data/calc-view.svelte'
 import { loadKeyMap } from '$lib/data/keymap.svelte'
 import {
@@ -41,13 +40,11 @@ import { reloadActiveProjectStores } from '$lib/data/project-reload'
 export { reloadActiveProjectStores }
 import { checkShare, refreshShareCooldown } from '$lib/data/share.svelte'
 import { loadShortcuts } from '$lib/data/shortcuts.svelte'
-import { fetchSubstatPlansFromShare } from '$lib/data/substat-library.svelte'
 import { isFirstVisit, markVisited } from '$lib/data/first-visit.svelte'
+import { runForcedShareSync } from '$lib/data/workshop-sync.svelte'
 import { loadWorkshop } from '$lib/data/workshop.svelte'
-import { runWorkshopAutoSync } from '$lib/data/workshop-sync.svelte'
 import { loadKuroEchoCache } from '$lib/kuro-app/kuro-echo-cache.svelte'
 import { loadKuroPrefs, restoreKuroSession } from '$lib/kuro-app/kuro.svelte'
-import { applyFirstRunAppearance } from '$lib/theme'
 import type { PhaseKey } from '$lib/types/project'
 import { hideSplash } from '$lib/utils/splash'
 
@@ -71,8 +68,8 @@ export const syncUpstreamVersionCache = (): void => {
 
 /** @desc 阶段锁定后的 store 侧收尾：时间线重绑全局 buff 并把内存态写回工程，配置把内存态写回工程 */
 export const syncPhaseLockSideEffects = (phase: PhaseKey): void => {
-    if (phase === 'timeline') {
-        rebindGlobalBuffs()
+    if (phase === 'timeline' || phase === 'buff' || phase === 'calculation') {
+        if (phase === 'timeline') rebindGlobalBuffs()
         updateCalculation(getCalcState())
     }
     if (phase === 'config') {
@@ -108,16 +105,29 @@ export const relockAllPhases = async (): Promise<void> => {
  * 一旦放在 await 之后，刷新后会先长时间空列表）。
  */
 export const bootstrapRouteStores = async (): Promise<void> => {
+    // 已下线的本地配置：数据源 / 旧同步开关
+    if (browser) {
+        for (const key of ['wuwa-afyg:data-provider', 'wuwa-afyg:workshop-sync']) {
+            try {
+                localStorage.removeItem(key)
+            } catch {
+                /* 隐私模式：忽略 */
+            }
+        }
+        // 旧数据缓存命名空间（v2/v3）整体清除；v4 起 info 结构变化，旧缓存不再复用
+        try {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i)
+                if (key?.startsWith('wuwa-afyg:v2:') || key?.startsWith('wuwa-afyg:v3:')) localStorage.removeItem(key)
+            }
+        } catch {
+            /* 隐私模式：忽略 */
+        }
+    }
     hideSplash()
-    // 首次进入：拉表默认分类平铺；禁用 AI 助手；应用默认外观（昼夜质感 + 内置背景图）；
-    // 静默从工坊同步「标准词条集」（不弹「同步工坊数据」弹窗；Buff 集不自动同步，由用户自行同步）
+    // 首次进入：拉表默认分类平铺
     if (isFirstVisit()) {
         setCalcViewMode('categorized')
-        // AI 助手默认隐藏（**持久化**保存：用户可在设置里重新开启）
-        void loadGenPrefs().then(() => updateGenPrefs({ enabled: false }))
-        void applyFirstRunAppearance()
-        // 同步失败静默忽略（工坊不可达等）：用户可在「词条方案」面板随时手动同步
-        void fetchSubstatPlansFromShare()
         markVisited()
     }
     // 本地数据不等待上游版本检查：版本端点是网络请求（实测可能十几秒），
@@ -125,7 +135,6 @@ export const bootstrapRouteStores = async (): Promise<void> => {
     loadProjects()
     loadKeyMap()
     loadShortcuts()
-    loadWorkshop()
     loadKuroPrefs()
     // 库街区：读一次本地暂存的声骸数据（有缓存就不必再打上游）
     loadKuroEchoCache()
@@ -134,10 +143,9 @@ export const bootstrapRouteStores = async (): Promise<void> => {
     void restoreKuroSession()
     await ensureVersion()
     syncUpstreamVersionCache()
-    // 工坊自动同步（设置 → 数据 → 工坊同步，默认关）：放在 `ensureVersion()` 之后，
-    // 「上游新版本」时机才有意义（该时机的判据就是 `getWWVersion()`）。
-    // 后台静默执行、不 await；到底跑哪几类由 store 的开关与时机决定，结果无论成败都弹 toast。
-    void runWorkshopAutoSync()
+    // 先恢复分享源选择，再同步 Buff 集 + 标准词条；同步失败沿用上次缓存。
+    await loadWorkshop()
+    void runForcedShareSync()
     loadIcons()
     checkShare()
     // 分享频率限制：恢复上次分享时间戳并启动倒计时（刷新页面后仍然生效）

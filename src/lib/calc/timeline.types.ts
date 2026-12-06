@@ -21,11 +21,13 @@ export interface SkillHit {
     element: string
     character: string
     hits?: number
+    /** @desc 该倍率的伤害类型（排轴阶段由工坊 info 或自定义直伤写入） */
+    damageTypes?: string[]
 }
 
 export interface SkillPickerGroup {
     type: string
-    hits: { name: string; ratio: string; element: string }[]
+    hits: { name: string; ratio: string; element: string; damageTypes?: string[] }[]
 }
 
 export interface NonDirectEntry {
@@ -52,6 +54,8 @@ export interface CustomHit {
     pctValue: number
     pctUnit: string
     element: string
+    /** @desc 自定义倍率的伤害类型（至少 1 个，排轴时必选） */
+    damageTypes: string[]
     /** @desc 段数（从多段倍率取段时写入；绑定到操作块时作为默认 ×N） */
     hits?: number
 }

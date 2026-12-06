@@ -201,7 +201,7 @@
     <div
         data-sf="widget"
         data-sf-flat
-        class="relative sf-radius rounded-none border shadow-lg"
+        class="relative rounded-xl border shadow-lg"
         style="border-color: var(--theme-divider-border);"
     >
         {#if pending}
@@ -217,7 +217,7 @@
                         class="inline-block size-1.5 shrink-0 rounded-full"
                         style="background: var(--theme-accent-bg); opacity: {runtime.running ? 1 : 0.3};"
                     ></span>
-                    <span class="min-w-0 flex-1 truncate text-[10px] text-(--theme-modal-text)/75">
+                    <span class="min-w-0 flex-1 truncate text-xs text-(--theme-modal-text)/75">
                         {pendingLabel || '等待你的作答'}
                     </span>
                     <Icon icon="mdi:chevron-up" class="size-3.5 shrink-0 opacity-50" />
@@ -229,7 +229,7 @@
                     onclick={() => (collapsed = true)}
                     title="暂时收起，只看 AI 的问题（不影响作答）"
                     aria-label="暂时收起作答区"
-                    class="absolute top-1 right-1 sf-radius rounded-none p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-modal-text)"
+                    class="absolute top-1 right-1 rounded-xl p-1 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-modal-text)"
                 >
                     <Icon icon="mdi:chevron-down" class="size-3.5" />
                 </button>
@@ -251,7 +251,7 @@
                                 <img
                                     src={url}
                                     alt={`附件 ${i + 1}`}
-                                    class="size-12 sf-radius rounded-none border object-cover"
+                                    class="size-12 rounded-xl border object-cover"
                                     style="border-color: var(--theme-divider-border);"
                                 />
                                 <button
@@ -259,7 +259,7 @@
                                     onclick={() => removeImage(i)}
                                     title="移除这张图片"
                                     aria-label={`移除附件 ${i + 1}`}
-                                    class="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center sf-radius rounded-none bg-black/70 text-white transition-colors hover:bg-red-500"
+                                    class="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-xl bg-(--theme-overlay-bg) text-(--theme-accent-text-on-bg) transition-colors hover:bg-(--theme-danger-bg)"
                                 >
                                     <Icon icon="mdi:close" class="size-3" />
                                 </button>
@@ -289,7 +289,7 @@
                         onclick={() => fileInput?.click()}
                         title="添加图片（最多 {MAX_ATTACHMENTS} 张，单张 ≤ {formatBytes(MAX_ATTACHMENT_BYTES)}）"
                         aria-label="添加图片附件"
-                        class="flex size-6 shrink-0 items-center justify-center sf-radius rounded-none border text-(--theme-modal-text)/50 transition-colors hover:text-(--theme-modal-text)"
+                        class="flex size-6 shrink-0 items-center justify-center rounded-xl border text-(--theme-modal-text)/50 transition-colors hover:text-(--theme-modal-text)"
                         style="border-color: var(--theme-divider-border);"
                     >
                         <Icon icon="mdi:paperclip" class="size-3.5" />
@@ -309,8 +309,8 @@
                             type="button"
                             onclick={() => (openMenu = openMenu === 'danger' ? null : 'danger')}
                             title="危险操作权限"
-                            class="flex items-center gap-1 sf-radius rounded-none border px-2 py-1 text-[10px] transition-colors hover:brightness-110 {dangerIsRisky
-                                ? 'text-red-400'
+                            class="flex items-center gap-1 rounded-xl border px-2 py-1 text-xs transition-colors hover:brightness-110 {dangerIsRisky
+                                ? 'text-(--theme-danger-text)'
                                 : 'text-(--theme-modal-text)/60'}"
                             style="border-color: var(--theme-divider-border);"
                         >
@@ -327,10 +327,10 @@
 
                         {#if openMenu === 'danger'}
                             <div
-                                class="theme-scrollbar animate-pop-in absolute bottom-full left-0 z-(--z-modal) mb-1 max-h-64 w-56 overflow-y-auto sf-radius rounded-none border py-1 shadow-2xl"
+                                class="theme-scrollbar animate-pop-in absolute bottom-full left-0 z-(--z-modal) mb-1 max-h-64 w-56 overflow-y-auto rounded-xl border py-1 shadow-2xl"
                                 style="background: color-mix(in srgb, var(--theme-modal-bg) 96%, transparent); border-color: var(--theme-divider-border);"
                             >
-                                <div class="px-2.5 py-1 text-[10px] text-(--theme-modal-text)/40">危险操作策略</div>
+                                <div class="px-2.5 py-1 text-xs text-(--theme-modal-text)/40">危险操作策略</div>
                                 {#each DANGER_MODE_OPTIONS as option (option.value)}
                                     {@const active = config.dangerMode === option.value}
                                     <button
@@ -346,11 +346,11 @@
                                         />
                                         <span class="min-w-0 flex-1">
                                             <span
-                                                class="block text-[11px] {option.value === 'trust'
-                                                    ? 'text-red-400'
+                                                class="block text-xs {option.value === 'trust'
+                                                    ? 'text-(--theme-danger-text)'
                                                     : 'text-(--theme-modal-text)/80'}">{option.label}</span
                                             >
-                                            <span class="block text-[10px] leading-snug text-(--theme-modal-text)/40"
+                                            <span class="block text-xs leading-snug text-(--theme-modal-text)/40"
                                                 >{option.desc}</span
                                             >
                                         </span>
@@ -371,14 +371,14 @@
                             type="button"
                             onclick={() => (openMenu = openMenu === 'model' ? null : 'model')}
                             title="{config.label} · {config.baseUrl}"
-                            class="flex max-w-52 min-w-0 items-center gap-1.5 sf-radius rounded-none border px-2 py-1 whitespace-nowrap transition-colors hover:brightness-110"
+                            class="flex max-w-52 min-w-0 items-center gap-1.5 rounded-xl border px-2 py-1 whitespace-nowrap transition-colors hover:brightness-110"
                             style="border-color: var(--theme-divider-border);"
                         >
                             <span
-                                class="min-w-0 truncate text-[11px] font-black @max-[440px]:hidden"
+                                class="min-w-0 truncate text-xs font-black @max-[440px]:hidden"
                                 style="color: var(--theme-modal-text);">{config.model}</span
                             >
-                            <span class="shrink-0 text-[10px] text-(--theme-modal-text)/40"
+                            <span class="shrink-0 text-xs text-(--theme-modal-text)/40"
                                 >{thinkingLabel(config.thinkingLevel)}</span
                             >
                             <Icon
@@ -389,10 +389,10 @@
 
                         {#if openMenu === 'model'}
                             <div
-                                class="theme-scrollbar animate-pop-in absolute right-0 bottom-full z-(--z-modal) mb-1 max-h-72 w-64 overflow-y-auto sf-radius rounded-none border py-1 shadow-2xl"
+                                class="theme-scrollbar animate-pop-in absolute right-0 bottom-full z-(--z-modal) mb-1 max-h-72 w-64 overflow-y-auto rounded-xl border py-1 shadow-2xl"
                                 style="background: color-mix(in srgb, var(--theme-modal-bg) 96%, transparent); border-color: var(--theme-divider-border);"
                             >
-                                <div class="px-2.5 py-1 text-[10px] text-(--theme-modal-text)/40">提供商配置</div>
+                                <div class="px-2.5 py-1 text-xs text-(--theme-modal-text)/40">提供商配置</div>
                                 {#each profiles as profile (profile.id)}
                                     {@const active = config.profileId === profile.id}
                                     <button
@@ -408,10 +408,10 @@
                                                 : 'text-(--theme-modal-text)/25'}"
                                         />
                                         <span class="min-w-0 flex-1">
-                                            <span class="block truncate text-[11px] text-(--theme-modal-text)/80"
+                                            <span class="block truncate text-xs text-(--theme-modal-text)/80"
                                                 >{profile.label}</span
                                             >
-                                            <span class="block truncate text-[10px] text-(--theme-modal-text)/35"
+                                            <span class="block truncate text-xs text-(--theme-modal-text)/35"
                                                 >{profile.model}</span
                                             >
                                         </span>
@@ -419,7 +419,7 @@
                                 {/each}
 
                                 <div
-                                    class="mt-1 border-t px-2.5 pt-2 pb-1 text-[10px] text-(--theme-modal-text)/40"
+                                    class="mt-1 border-t px-2.5 pt-2 pb-1 text-xs text-(--theme-modal-text)/40"
                                     style="border-color: var(--theme-divider-border);"
                                 >
                                     思考强度（关 = 不发送思考参数）
@@ -430,7 +430,7 @@
                                         <button
                                             type="button"
                                             onclick={() => pickThinking(level)}
-                                            class="sf-radius rounded-none border py-1 text-[10px] transition-colors {active
+                                            class="rounded-xl border py-1 text-xs transition-colors {active
                                                 ? 'font-black'
                                                 : 'text-(--theme-modal-text)/55 hover:text-(--theme-modal-text)'}"
                                             style="border-color: {active
@@ -455,8 +455,8 @@
                         type="button"
                         onclick={() => (busy ? onstop() : submit())}
                         disabled={!busy && !canSend}
-                        class="flex size-8 shrink-0 items-center justify-center sf-radius rounded-none transition-all hover:brightness-110 disabled:opacity-35"
-                        style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-xl transition-all hover:brightness-110 disabled:opacity-35"
+                        style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);"
                         title={busy ? (longTask ? '停止生成并结束长任务' : '停止生成') : '发送（Enter）'}
                     >
                         <Icon icon={busy ? 'mdi:stop' : 'mdi:arrow-up'} class="size-4" />

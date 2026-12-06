@@ -14,12 +14,12 @@
     {#snippet title()}
         <Icon icon="mdi:chart-box-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         <h2>伤害列表</h2>
-        <span class="ml-auto mr-4 text-[10px] tracking-[0.22em] text-(--theme-modal-text)/40"
+        <span class="ml-auto mr-4 text-xs tracking-[0.22em] text-(--theme-modal-text)/40"
             >{getDamageList().length} 条</span
         >
     {/snippet}
     {#if getDamageList().length === 0}
-        <div class="flex items-center justify-center py-8 text-[10px] text-(--theme-modal-text)/40">暂无伤害数据</div>
+        <div class="flex items-center justify-center py-8 text-xs text-(--theme-modal-text)/40">暂无伤害数据</div>
     {:else}
         <table class="w-full text-xs">
             <thead>
@@ -39,7 +39,7 @@
                             >{entry.name}</td
                         >
                         <td class="py-1.5 pr-3 text-(--theme-modal-text)/60">{entry.baseType}</td>
-                        <td class="py-1.5 pr-3" style="color: var(--theme-element-{entry.element}, #888)"
+                        <td class="py-1.5 pr-3" style="color: var(--theme-element-{entry.element})"
                             >{entry.element || '物理'}</td
                         >
                         <td class="py-1.5 text-(--theme-modal-text)/60 max-w-36 truncate" title={entry.value}
@@ -53,7 +53,7 @@
     {#snippet footer()}
         <div class="mt-4 flex items-center justify-end">
             <button
-                class="inline-flex items-center gap-1 rounded-none border px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                class="inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
                 style="border-color: var(--theme-divider-border);"
                 onclick={() => setShowDamageList(false)}>关闭</button
             >

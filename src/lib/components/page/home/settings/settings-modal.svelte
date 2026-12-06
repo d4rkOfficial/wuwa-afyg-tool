@@ -3,7 +3,6 @@
     import Icon from '@iconify/svelte'
     import { getWeaponIcons, getEchoIcons, getEchoSetIcons } from '$lib/api/data-cache'
     import { addToast } from '$lib/data/toast.svelte'
-    import { loadProviderVersions } from '$lib/data/provider-prefs.svelte'
     import { loadGenPrefs } from '$lib/data/ai-prefs.svelte'
     import { consumeKuroSettingsRequest, getKuroSettingsRequest } from '$lib/kuro-app/kuro.svelte'
     import {
@@ -26,7 +25,6 @@
     import PerformanceSection from '$lib/components/page/home/settings/sections/performance.svelte'
     import ShortcutsSection from '$lib/components/page/home/settings/sections/shortcuts.svelte'
     import ThemeSection from '$lib/components/page/home/settings/sections/theme.svelte'
-    import WorkshopSyncSection from '$lib/components/page/home/settings/sections/workshop-sync.svelte'
     import {
         closeArchiveDelete,
         doArchiveDelete,
@@ -45,8 +43,7 @@
         setArchiveWeaponIcons,
         setPromptEditOpen,
         setShortcutCapture,
-        setTab,
-        syncThemeEditing
+        setTab
     } from './settings-ui.svelte'
     import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
@@ -90,10 +87,9 @@
         { group: '界面', key: 'shortcuts', label: '快捷键位', icon: 'mdi:keyboard-settings-outline' },
         { group: '界面', key: 'performance', label: '性能相关', icon: 'mdi:speedometer' },
         { group: '数据', key: 'connection', label: '连接配置', icon: 'mdi:link-variant' },
-        { group: '数据', key: 'workshop-sync', label: '工坊同步', icon: 'mdi:cog-sync-outline' },
         { group: '数据', key: 'cache', label: '缓存清理', icon: 'mdi:database-outline' },
         { group: '数据', key: 'archive', label: '归档管理', icon: 'mdi:archive-outline' },
-        { group: 'AI助手', key: 'ai-conn', label: '启用 / 接入配置', icon: 'mdi:connection' },
+        { group: 'AI助手', key: 'ai-conn', label: '接入配置', icon: 'mdi:connection' },
         { group: 'AI助手', key: 'ai', label: '权限 / 提示词', icon: 'mdi:shield-account-outline' }
     ] as const
 
@@ -110,8 +106,6 @@
 
     $effect(() => {
         if (open) {
-            // 背景图编辑目标对齐当前昼夜（原外壳两行赋值；状态与依赖语义都在 `settings-ui.svelte.ts`）
-            syncThemeEditing()
             void refreshCacheEntries()
             loadAiConfig()
             loadGenPrefs()
@@ -153,16 +147,6 @@
         return () => window.removeEventListener('keydown', onKey, true)
     })
 
-    // ── 进入「连接配置」页时加载各上游最新版本（触发条件是外壳自己的 `tab`，故留在外壳；
-    //    section 只在自己被渲染时才知道「已切到该栏目」，那是第二个判定来源）──
-    let loadedVersionTab = false
-    $effect(() => {
-        if (tab === 'connection' && !loadedVersionTab) {
-            loadedVersionTab = true
-            void loadProviderVersions()
-        }
-    })
-
     // ── 归档卡片图标：外壳挂载时预取一次（原时序不变），结果写进 `settings-ui.svelte.ts`，
     //    由抽出的 `sections/archive.svelte` 读取 ──
     let archiveIconsLoaded = false
@@ -186,8 +170,7 @@
     // ── 外观主题 ── 整块已随 tab 抽到 `sections/theme.svelte`；外壳只保留「打开设置」时对
     //    `bgEditingLight` / `bgUrl` 的初始化（走 `settings-ui.svelte.ts` 的 `syncThemeEditing()`，
     //    状态的依赖语义也在那边，见其注释）
-    // ── 连接配置 ── 整块已随 tab 抽到 `sections/connection.svelte`；「进入该栏目时加载各上游版本」的
-    //    `$effect` 因触发条件是外壳自己的 `tab` 而留在外壳
+    // ── 连接配置 ── 整块已随 tab 抽到 `sections/connection.svelte`；游戏数据源固定、分享源可切换
 </script>
 
 <!-- @desc 设置弹窗：共享弹窗外壳 + 左侧分类导航 / 右侧内容区（内容自行滚动） -->
@@ -205,7 +188,7 @@
         <button
             type="button"
             onclick={onConfigSync}
-            class="ml-1 flex h-6 shrink-0 items-center gap-1 rounded-none border px-2 text-[11px] font-medium text-(--theme-modal-text)/60 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-accent-text)"
+            class="ml-1 flex h-6 shrink-0 items-center gap-1 rounded-sm border px-2 text-xs font-medium text-(--theme-modal-text)/60 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-accent-text)"
             style="border-color: var(--theme-divider-border);"
             title="导出 / 导入全部配置（独立弹窗）"
         >
@@ -214,30 +197,24 @@
         </button>
     {/snippet}
 
-    <div class="flex min-h-0 flex-1 flex-row">
+    <div class="flex min-h-0 flex-1 flex-row gap-3">
         <!-- Sidebar -->
         <div
-            class="theme-scrollbar flex w-52 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3"
-            style="border-color: var(--theme-divider-border);"
+            class="theme-scrollbar flex w-56 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl bg-(--theme-card-bg) p-3"
         >
             {#each SETTING_GROUPS as g (g.group)}
-                <div class="flex flex-col gap-0.5">
-                    <span class="px-3 pb-1 text-[10px] font-black tracking-[0.3em] text-(--theme-muted-text)"
-                        >{g.group}</span
-                    >
+                <div class="flex flex-col gap-1">
+                    <span class="px-3 pb-1 text-sm font-medium text-(--theme-muted-text)">{g.group}</span>
                     {#each g.items as t (t.key)}
                         <button
                             onclick={() => setTab(t.key)}
-                            class="flex shrink-0 items-center gap-2.5 border-l-2 px-3 py-2 text-sm font-black tracking-tight transition-colors {tab ===
+                            class="flex shrink-0 items-center gap-2.5 rounded-full px-3 py-2.5 text-sm font-medium transition-colors {tab ===
                             t.key
-                                ? 'text-(--theme-accent-text)'
-                                : 'text-(--theme-modal-text)/55 hover:text-(--theme-modal-text)'}"
-                            style={tab === t.key
-                                ? 'border-color: var(--theme-accent-bg); background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);'
-                                : 'border-color: transparent;'}
+                                ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                : 'text-(--theme-modal-text)/60 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)'}"
                         >
-                            <Icon icon={t.icon} class="size-4 shrink-0" />
-                            {t.label}
+                            <Icon icon={t.icon} class="size-5 shrink-0" />
+                            <span class="one-line">{t.label}</span>
                         </button>
                     {/each}
                 </div>
@@ -245,7 +222,7 @@
         </div>
 
         <!-- Content -->
-        <div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">
+        <div class="theme-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto rounded-2xl bg-(--theme-card-bg) p-5">
             <TabPanel active={tab}>
                 {#if tab === 'theme'}
                     <ThemeSection />
@@ -257,8 +234,6 @@
                     <PerformanceSection />
                 {:else if tab === 'connection'}
                     <ConnectionSection />
-                {:else if tab === 'workshop-sync'}
-                    <WorkshopSyncSection />
                 {:else if tab === 'archive'}
                     <ArchiveSection />
                 {:else if tab === 'cache'}

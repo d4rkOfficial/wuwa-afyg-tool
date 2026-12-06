@@ -2,7 +2,7 @@
  * @desc 「以下修改还未保存」确认弹窗的数据结构（列表 + 卡片两处共用）。
  *
  * 放在 `$lib/types` 而不是某个组件里：`ui/unsaved-changes-dialog.svelte` 与页面级 diff 工具
- * （`buff-modal` / `damage-type-modal`）都要用它，ui 层不该反向依赖页面级文件。
+ * （`buff-phase`）都要用它，ui 层不该反向依赖页面级文件。
  */
 
 /** @desc 变更卡片色调：新增 / 修改 / 删除 */

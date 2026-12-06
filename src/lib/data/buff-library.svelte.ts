@@ -1,47 +1,27 @@
 import { browser } from '$app/environment'
 import { dbGet, dbSet } from './db'
+import { workshopFetch } from '$lib/api/client'
+import { getWWVersion } from '$lib/api/client-version'
 import { getShareBase } from './workshop.svelte'
+import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
 import { ZONE_MAP, ZONE_NO_REF_IDS, resolveZoneId } from '$lib/calc/calculation.consts'
 import { normalizeZoneCondition } from '$lib/calc/condition'
 import { normalizeRules, rulesFromLegacyCondition } from '$lib/calc/rules'
 import { sanitizeLibraryRules, sanitizeRefOwner, type LibraryRefOwner } from '$lib/buff/library-condition'
 import type { BuffCondition, BuffRule } from '$lib/calc/calculation.types'
 import { CHAIN_MAX, REFINE_MAX } from '$lib/consts/game-terms'
-import {
-    buffFolderPath,
-    buffLeafName,
-    clampBuffPathName,
-    isLeafNameValid,
-    joinBuffPath,
-    sanitizeLeafName
-} from '$lib/buff/name'
+import { buffFolderPath, clampBuffPathName, isLeafNameValid, sanitizeLeafName } from '$lib/buff/name'
 
 export type BuffEntityType = 'character' | 'weapon' | 'echo' | '1set' | '2set' | '3set' | '4set' | '5set'
 
-/**
- * @desc Buff 库的作用域（**导入源语义**，与工程侧 `BuffInstance.scope` 的映射见 `mapImportedScope`）：
- * - `self` = 对自己 / `self_except` = 自己除外
- * - `team` = **通用**（三名角色 + 效应伤害，导入后是 `'all'`）
- * - `team_only` = **全队**（只有三名角色、不含效应，导入后是 `[0,1,2]`）
- * - `effect_only` = 仅效应（导入后是 `[]`）
- */
 export type BuffLibraryScope = 'self' | 'self_except' | 'team' | 'team_only' | 'effect_only'
 
 export { CHAIN_MAX, REFINE_MAX }
 
-/**
- * @desc Buff 库（本地库 / 工坊 share）的**实例级条件**：只有链/阶硬门槛。
- *
- * 这是**导入源格式**，与工程的 `BuffInstance.rules` 不是同一层：导入工程时由
- * `rulesFromLegacyCondition` 换算为 `chain` / `refinement` 规则（见 `buff-import-target`）。
- * 库里保持这个形状：share 接口与既有 localStorage 数据都按它存。
- */
 export interface BuffLibraryGateCondition {
     chains?: { charIdx: number; min: number }[]
     refinements?: { charIdx: number; min: number }[]
-    /** @desc 单值链（参考角色按 0 号位） */
     chain?: number
-    /** @desc 单值阶 */
     refinement?: number
 }
 
@@ -61,7 +41,6 @@ const clampClauses = (value: unknown, max: number, minFloor: number): { charIdx:
     return out
 }
 
-/** @desc 归一化实例级条件：只保留链/阶（旧单值字段升级为数组；链与阶可以并存） */
 function normalizeGateCondition(value: unknown): BuffLibraryGateCondition | undefined {
     if (!value || typeof value !== 'object') return undefined
     const raw = value as Record<string, unknown>
@@ -89,13 +68,7 @@ function cloneZoneCondition(cond: BuffCondition): BuffCondition {
     }
 }
 
-/**
- * @desc 库内 Buff 级条件的**唯一折算入口**：把两份表示合并成一组规则 ——
- * `condition.chains/refinements`（工坊的链阶门槛）折算成 `chain` / `refinement` 规则，
- * 与规则列表（`rules`，工坊放在 `condition.rules` 里）**并存时两者都要**，最后统一过库口径裁剪。
- *
- * 库里只保留一种表示（`rules`），避免同一条 Buff 出现两套条件语义。
- */
+/** @desc 库内 Buff 级条件的唯一折算入口：链/阶门槛与规则列表合并为 rules */
 export const libraryRulesOf = (buff: { rules?: unknown; condition?: unknown }): BuffRule[] | undefined => {
     const cond = (buff.condition && typeof buff.condition === 'object' ? buff.condition : {}) as Record<string, unknown>
     const listed = normalizeRules(buff.rules) ?? normalizeRules(cond.rules)
@@ -121,20 +94,14 @@ export interface BuffLibraryZoneRef {
     discrete?: boolean
     divisor?: number
     multiplier?: number
-    /**
-     * @desc 引用归属（本角色 / 出伤者），导入工程时折算成 `ZoneRef.characterIdx`：
-     * `active` → `-1`（出伤者 = 本条目所属角色），`self` / `owner` → 实体归属槽位。
-     */
     refOwner?: LibraryRefOwner
 }
 
-/** @desc 乘区贡献条目：同一乘区可出现多次，每条各带数值 / 引用 / 覆盖 / 自己的乘区级条件 */
 export interface BuffLibraryZone {
     zoneId: string
     value: number
     ref?: BuffLibraryZoneRef
     override?: boolean
-    /** @desc 乘区级生效条件（伤害类型 / 伤害属性；链阶只能挂在整条 Buff 上） */
     condition?: BuffCondition
 }
 
@@ -144,7 +111,6 @@ export interface BuffLibraryItem {
     buffName: string
     scope?: BuffLibraryScope
     exclusive?: boolean
-    /** @desc Buff 级规则（库口径，见 `buff/library-condition`） */
     rules?: BuffRule[]
     zones: BuffLibraryZone[]
 }
@@ -153,18 +119,12 @@ export interface BuffLibraryBuff {
     buffName: string
     scope?: BuffLibraryScope
     exclusive?: boolean
-    /**
-     * @desc 链/阶门槛的**输入载荷通道**（工坊 `condition` jsonb、AI 生成结果用它）。
-     * 读入时由 `libraryRulesOf` 折算成 `rules`，实体上不保留该字段。
-     */
     condition?: BuffLibraryGateCondition
-    /** @desc Buff 级规则（库口径：5 种 kind，`charIdx` 只有「本角色 0 / 出伤者 -1」两档） */
     rules?: BuffRule[]
     zones: BuffLibraryZone[]
 }
 
 export interface BuffLibraryFolder {
-    /** @desc 一级文件夹短名（不含反斜杠） */
     name: string
     sortOrder: number
 }
@@ -172,13 +132,14 @@ export interface BuffLibraryFolder {
 export interface BuffLibraryEntity {
     entityType: BuffEntityType
     entityName: string
-    source: 'share' | 'custom'
-    /** @desc 一级文件夹（只负责空文件夹/排序；成员按 buffName 的 `A\短名` 前缀归属） */
+    /** @desc 固定 share：库里只存工坊同步的数据 */
+    source: 'share'
     folders: BuffLibraryFolder[]
     buffs: BuffLibraryBuff[]
 }
 
-const LIBRARY_KEY = 'buff-library'
+const CACHE_KEY = 'buff-library:v2'
+const LEGACY_CACHE_KEY = 'buff-library'
 
 export const ENTITY_TYPE_LABELS: Record<BuffEntityType, string> = {
     character: '角色',
@@ -221,16 +182,25 @@ export const SCOPE_LABELS: Record<BuffLibraryScope, string> = {
     effect_only: '效应'
 }
 
+interface BuffLibraryCache {
+    /** @desc 同步来源工坊地址；与当前分享源不同则视为无效缓存 */
+    base: string
+    version: string
+    syncedAt: number
+    entities: BuffLibraryEntity[]
+}
+
 let _entities = $state<BuffLibraryEntity[]>([])
 let _loaded = false
 let _loading = false
 let _error = $state<string | null>(null)
+let _syncedAt = $state(0)
+let _version = $state('')
 
 function entityKey(entityType: BuffEntityType, entityName: string) {
     return `${entityType}/${entityName}`
 }
 
-/** @desc 从 Buff 全名推导一级文件夹（只取第一段；保留空文件夹由 folders 参数提供） */
 export function deriveFoldersFromBuffs(buffs: readonly BuffLibraryBuff[]): BuffLibraryFolder[] {
     const names = new Set<string>()
     for (const buff of buffs) {
@@ -242,7 +212,6 @@ export function deriveFoldersFromBuffs(buffs: readonly BuffLibraryBuff[]): BuffL
         .map((name, sortOrder) => ({ name, sortOrder }))
 }
 
-/** @desc 归一化文件夹列表：去空/去反斜杠/去重/稳定排序 */
 export function normalizeFolderList(value: unknown): BuffLibraryFolder[] {
     if (!Array.isArray(value)) return []
     const map = new Map<string, BuffLibraryFolder>()
@@ -259,7 +228,6 @@ export function normalizeFolderList(value: unknown): BuffLibraryFolder[] {
         .map((folder, index) => ({ ...folder, sortOrder: index }))
 }
 
-/** @desc 把「目录里已有但 Buff 前缀未覆盖」的文件夹并入列表（保留空文件夹） */
 export const mergeFolders = (
     folders: readonly BuffLibraryFolder[],
     buffs: readonly BuffLibraryBuff[]
@@ -308,11 +276,39 @@ export function getBuffLibraryError() {
     return _error
 }
 
+export function getBuffLibrarySyncedAt() {
+    return _syncedAt
+}
+
+export function getBuffLibraryVersion() {
+    return _version
+}
+
+/** @desc 切换分享源时清掉内存态；下次同步会重新读新来源的缓存 */
+export function resetBuffLibraryForShare(): void {
+    _entities = []
+    _loaded = false
+    _loading = false
+    _error = null
+    _syncedAt = 0
+    _version = ''
+}
+
+/** @desc 读本地缓存：v2 优先，旧键只做一次性归一化 */
 export async function loadBuffLibrary() {
     if (!browser || _loaded) return
-    const stored = await dbGet<unknown>(LIBRARY_KEY)
-    if (stored?.data != null) {
-        _entities = normalizeStored(stored.data)
+    const stored = await dbGet<BuffLibraryCache | unknown>(CACHE_KEY)
+    if (stored?.data && typeof stored.data === 'object' && !Array.isArray(stored.data)) {
+        const cache = stored.data as BuffLibraryCache
+        // 旧缓存没有 base 字段：当时只可能是默认工坊
+        if ((cache.base ?? DEFAULT_WORKSHOP_BASE) === getShareBase()) {
+            _entities = Array.isArray(cache.entities) ? cache.entities : []
+            _syncedAt = Number(cache.syncedAt) || 0
+            _version = typeof cache.version === 'string' ? cache.version : ''
+        }
+    } else {
+        const legacy = await dbGet<unknown>(LEGACY_CACHE_KEY)
+        if (legacy?.data != null) _entities = normalizeStored(legacy.data)
     }
     _loaded = true
 }
@@ -361,7 +357,7 @@ function normalizeStored(data: unknown): BuffLibraryEntity[] {
                 map.set(key, {
                     entityType: et as BuffEntityType,
                     entityName: en,
-                    source: obj.source === 'custom' ? 'custom' : 'share',
+                    source: 'share',
                     folders: mergeFolders(folders, buffs),
                     buffs
                 })
@@ -391,7 +387,6 @@ function normalizeStored(data: unknown): BuffLibraryEntity[] {
     return [...map.values()]
 }
 
-/** @desc 归一化引用条目：目标乘区必填，归属档位走白名单（白名单外丢弃，避免脏值流到工程侧） */
 const normalizeLibraryRef = (ref: unknown): BuffLibraryZoneRef | undefined => {
     if (!ref || typeof ref !== 'object') return undefined
     const raw = ref as Record<string, unknown>
@@ -404,11 +399,6 @@ const normalizeLibraryRef = (ref: unknown): BuffLibraryZoneRef | undefined => {
     return next
 }
 
-/**
- * @desc 归一化乘区贡献条目列表（历史乘区 id 重映射 + 白名单校验 + 引用 / 覆盖 /
- * **乘区级生效条件**保留 + 允许同乘区多条）：与工程侧 `migration.normalizeZoneList` 同口径，
- * 这里保留一份实现以免 `data → calc/migration` 的反向依赖。
- */
 function normalizeZones(value: unknown): BuffLibraryZone[] {
     if (!Array.isArray(value)) return []
     const zones: BuffLibraryZone[] = []
@@ -425,7 +415,7 @@ function normalizeZones(value: unknown): BuffLibraryZone[] {
             value: Number.isNaN(num) ? 0 : num,
             ...(ref ? { ref } : {}),
             ...(zo.override ? { override: true } : {}),
-            ...(condition ? { condition } : {})
+            ...(condition ? { condition: condition ? cloneZoneCondition(condition) : undefined } : {})
         })
     }
     return zones
@@ -433,126 +423,46 @@ function normalizeZones(value: unknown): BuffLibraryZone[] {
 
 async function persist() {
     if (!browser) return
-    await dbSet(LIBRARY_KEY, JSON.parse(JSON.stringify(_entities)))
+    await dbSet(CACHE_KEY, {
+        base: getShareBase(),
+        version: _version,
+        syncedAt: _syncedAt,
+        entities: JSON.parse(JSON.stringify(_entities))
+    })
 }
 
-function cloneBuffsValid(buffs: BuffLibraryBuff[]): BuffLibraryBuff[] {
-    const out: BuffLibraryBuff[] = []
-    const seen = new Set<string>()
-    for (const b of buffs) {
-        const name = b.buffName.trim()
-        if (!name || seen.has(name)) continue
-        seen.add(name)
-        const rules = libraryRulesOf(b)
-        out.push({
-            buffName: name,
-            scope: b.scope,
-            exclusive: b.exclusive,
-            ...(rules ? { rules } : {}),
-            zones: b.zones.map((z) => {
-                const copy: BuffLibraryZone = { ...z }
-                // 层数类乘区（集谐干涉/同奏增益等）只填固定层数，持久化前丢弃该类乘区上可能存在的引用
-                if (ZONE_NO_REF_IDS.has(z.zoneId)) delete copy.ref
-                if (copy.condition) copy.condition = cloneZoneCondition(copy.condition)
-                if (copy.ref) copy.ref = { ...copy.ref }
-                return copy
-            })
-        })
-    }
-    return out
-}
-
-export async function updateEntityBuffs(
-    entityType: BuffEntityType,
-    entityName: string,
-    buffs: BuffLibraryBuff[],
-    folders?: BuffLibraryFolder[]
-) {
-    const key = entityKey(entityType, entityName)
-    const valid = cloneBuffsValid(buffs)
-    const exists = _entities.some((e) => entityKey(e.entityType, e.entityName) === key)
-    const nextFolders = mergeFolders(folders ?? [], valid)
-    if (exists) {
-        _entities = _entities.map((e) =>
-            entityKey(e.entityType, e.entityName) === key
-                ? { ...e, source: 'custom', buffs: valid, folders: nextFolders }
-                : e
-        )
-    } else {
-        _entities = [..._entities, { entityType, entityName, source: 'custom', folders: nextFolders, buffs: valid }]
-    }
-    await persist()
-}
-
-/** @desc 只更新自定义实体的文件夹结构（空文件夹/排序） */
-export async function updateEntityFolders(
-    entityType: BuffEntityType,
-    entityName: string,
-    folders: BuffLibraryFolder[]
-) {
-    const key = entityKey(entityType, entityName)
-    _entities = _entities.map((e) =>
-        entityKey(e.entityType, e.entityName) === key && e.source === 'custom'
-            ? { ...e, folders: mergeFolders(folders, e.buffs) }
-            : e
-    )
-    await persist()
-}
-
-/** @desc 把 Buff 移入/移出一级文件夹（只改全名前缀；短名保持不变） */
-export const buffNameInFolder = (name: string, folder: string | null): string =>
-    joinBuffPath(folder, buffLeafName(name))
-
-export async function setEntitySource(entityType: BuffEntityType, entityName: string, source: 'share' | 'custom') {
-    const key = entityKey(entityType, entityName)
-    _entities = _entities.map((e) => (entityKey(e.entityType, e.entityName) === key ? { ...e, source } : e))
-    await persist()
-}
-
-export async function deleteBuffEntity(entityType: BuffEntityType, entityName: string) {
-    const key = entityKey(entityType, entityName)
-    _entities = _entities.filter((e) => entityKey(e.entityType, e.entityName) !== key)
-    await persist()
-}
-
-export function clearBuffLibrary() {
-    _entities = []
-    persist()
-}
-
-export interface FetchBuffSetsResult {
+export interface SyncBuffLibraryResult {
     ok: boolean
     added: number
     error?: string
 }
 
-export async function fetchBuffSetsFromShare(): Promise<FetchBuffSetsResult> {
+interface ShareBuffResponse {
+    buffSets?: Array<{
+        entity_type?: string
+        entity_name?: string
+        buff_name?: string
+        scope?: BuffLibraryScope
+        exclusive?: boolean
+        condition?: BuffLibraryGateCondition
+        rules?: unknown
+        buff_set?: BuffLibraryZone[]
+    }>
+    folders?: Array<{ entity_type?: string; entity_name?: string; name?: string; sort_order?: number }>
+}
+
+/**
+ * @desc 强制同步工坊 Buff 集：成功时整体替换本地缓存，失败保留旧缓存。
+ * 工具箱没有本地编辑入口，所以不需要 source 区分或合并策略。
+ */
+export async function syncBuffLibrary(): Promise<SyncBuffLibraryResult> {
     if (_loading) return { ok: false, added: 0 }
     _loading = true
     _error = null
     try {
-        const res = await fetch(`${getShareBase()}/api/buff-sets`)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const json = (await res.json()) as {
-            buffSets?: Array<{
-                entity_type?: string
-                entity_name?: string
-                buff_name?: string
-                scope?: BuffLibraryScope
-                exclusive?: boolean
-                /** @desc 工坊侧的实例级条件（链/阶），读入后折算为 `rules` */
-                condition?: BuffLibraryGateCondition
-                /** @desc 工坊侧的 Buff 级规则（与工具箱同一套判据） */
-                rules?: unknown
-                buff_set?: BuffLibraryZone[]
-            }>
-            folders?: Array<{
-                entity_type?: string
-                entity_name?: string
-                name?: string
-                sort_order?: number
-            }>
-        }
+        await loadBuffLibrary()
+        const base = getShareBase()
+        const json = await workshopFetch<ShareBuffResponse>('/api/buff-sets')
         const foldersByKey = new Map<string, BuffLibraryFolder[]>()
         for (const raw of json.folders ?? []) {
             const et = raw.entity_type as BuffEntityType
@@ -578,7 +488,10 @@ export async function fetchBuffSetsFromShare(): Promise<FetchBuffSetsResult> {
                 }
             })
             .filter((row) => ENTITY_TYPES.includes(row.entityType) && !!row.entityName && !!row.buffName)
-        mergeShareRows(rows, foldersByKey)
+        if (base !== getShareBase()) return { ok: false, added: 0, error: '分享源已切换' }
+        _entities = groupRows(rows, foldersByKey)
+        _version = getWWVersion()
+        _syncedAt = Date.now()
         await persist()
         return { ok: true, added: rows.length }
     } catch (e) {
@@ -589,19 +502,21 @@ export async function fetchBuffSetsFromShare(): Promise<FetchBuffSetsResult> {
     }
 }
 
-function mergeShareRows(rows: BuffLibraryItem[], foldersByKey: ReadonlyMap<string, BuffLibraryFolder[]>) {
-    const byKey = new Map<string, { buffs: BuffLibraryBuff[] }>()
+function groupRows(
+    rows: BuffLibraryItem[],
+    foldersByKey: ReadonlyMap<string, BuffLibraryFolder[]>
+): BuffLibraryEntity[] {
+    const byKey = new Map<string, BuffLibraryBuff[]>()
     const order: string[] = []
     for (const row of rows) {
-        if (!row.entityType || !row.entityName) continue
         const key = entityKey(row.entityType, row.entityName)
         const zones = normalizeZones(row.zones)
         if (!zones.length) continue
         if (!byKey.has(key)) {
-            byKey.set(key, { buffs: [] })
+            byKey.set(key, [])
             order.push(key)
         }
-        byKey.get(key)!.buffs.push({
+        byKey.get(key)!.push({
             buffName: row.buffName.trim(),
             scope: row.scope,
             exclusive: row.exclusive,
@@ -609,32 +524,17 @@ function mergeShareRows(rows: BuffLibraryItem[], foldersByKey: ReadonlyMap<strin
             zones
         })
     }
-
-    const next: (BuffLibraryEntity | null)[] = [..._entities]
-    const coveredKeys = new Set<string>()
-
+    const out: BuffLibraryEntity[] = []
     for (const key of order) {
-        const group = byKey.get(key)!
-        const [et, en] = key.split('/') as [BuffEntityType, string]
-        const folders = mergeFolders(foldersByKey.get(key) ?? [], group.buffs)
-        const idx = next.findIndex((e) => e !== null && entityKey(e.entityType, e.entityName) === key)
-        if (idx >= 0) {
-            const e = next[idx] as BuffLibraryEntity
-            if (e.source === 'share') {
-                next[idx] = { ...e, buffs: group.buffs, folders }
-                coveredKeys.add(key)
-            }
-        } else {
-            next.push({ entityType: et, entityName: en, source: 'share', buffs: group.buffs, folders })
-            coveredKeys.add(key)
-        }
+        const buffs = byKey.get(key)!
+        const [entityType, entityName] = key.split('/') as [BuffEntityType, string]
+        out.push({
+            entityType,
+            entityName,
+            source: 'share',
+            folders: mergeFolders(foldersByKey.get(key) ?? [], buffs),
+            buffs
+        })
     }
-
-    for (let i = 0; i < next.length; i++) {
-        const e = next[i]
-        if (e !== null && e.source === 'share' && !coveredKeys.has(entityKey(e.entityType, e.entityName))) {
-            next[i] = null
-        }
-    }
-    _entities = next.filter((e): e is BuffLibraryEntity => e !== null)
+    return out
 }

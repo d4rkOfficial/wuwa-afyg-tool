@@ -58,7 +58,7 @@
     >
         <div
             class={mergeClass([
-                'animate-pop-in theme-glass-surface absolute min-w-36 rounded-none border border-(--theme-divider-border) py-1',
+                'bento absolute min-w-44 rounded-2xl p-1.5',
                 'bg-(--theme-context-menu-bg) text-(--theme-context-menu-text)',
                 className || ''
             ])}
@@ -74,7 +74,7 @@
                     disabled={item.disabled}
                     onclick={() => handleItemClick(item)}
                     class={[
-                        'flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors',
+                        'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm transition-colors',
                         item.disabled
                             ? 'cursor-not-allowed opacity-40'
                             : 'hover:bg-(--theme-context-menu-bg-focused) hover:text-(--theme-context-menu-text-focused) focus-visible:bg-(--theme-context-menu-bg-focused) focus-visible:text-(--theme-context-menu-text-focused)',

@@ -134,10 +134,10 @@ export const SCOPE_RULES_TEXT = `受影响者（scope）判定：
 // ── 生效条件判定细则（get_condition_rules 工具返回；按实体类型 / 生成目标裁剪）──
 
 /**
- * @desc 生成目标是「主页 Buff 集」时的槽位口径：库内没有配队上下文，charIdx 一律 0。
+ * @desc 生成目标是「主页 Buff 集」时的槽位口径：库内没有编队上下文，charIdx 一律 0。
  * 这段会盖在下面的细则之前，避免模型照着「0/1/2 队伍槽位」写出库里表达不了的归属。
  */
-export const CONDITION_LIBRARY_SLOT_TEXT = `⚠️ 本次生成目标是**主页 Buff 集**：库内没有配队/槽位概念 ——
+export const CONDITION_LIBRARY_SLOT_TEXT = `⚠️ 本次生成目标是**主页 Buff 集**：库内没有编队/槽位概念 ——
 - 链 / 阶条件与面板条件的 charIdx **一律写 0**（= 本角色，即该增益所属的角色）；
 - 面板条件只允许 charIdx = 0（本角色）或 -1（出伤者，本次伤害所属角色）；
 - 导入工程时系统会按实体真实归属自动重指槽位。
@@ -148,7 +148,7 @@ export const CONDITION_LIBRARY_SLOT_TEXT = `⚠️ 本次生成目标是**主页
  */
 export const CONDITION_PROJECT_ONLY_TEXT = `⚠️ 本次生成目标是**工程 Buff 配置**（不是主页 Buff 集）。下面两项只有工程侧有，但**生成阶段一律不输出**：
 - 「buffActive」（依赖其它 BUFF 生效）：引用的是工程内 BUFF id，生成时这些 id 还不存在 → 不要写；
-- 「zoneCompare」的 0/1/2 队伍槽位：生成结果会按实体归属导入当前配队，槽位不确定 → 只写 0（本角色）或 -1（出伤者）。
+- 「zoneCompare」的 0/1/2 队伍槽位：生成结果会按实体归属导入当前编队，槽位不确定 → 只写 0（本角色）或 -1（出伤者）。
 其余规则（链 / 阶、伤害名、面板、敌人类型）两端一致，照常输出。`
 
 export const CONDITION_CHAIN_RULES_TEXT = `- "chains":[{"charIdx":0,"min":n}]：需角色共鸣链 ≥ n（n 取 0-6，0 表示角色本体/未点共鸣链）。仅角色实体的增益使用。

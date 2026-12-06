@@ -192,12 +192,6 @@ export const migrateCalcState = (raw: unknown): CalcState => {
         return out
     }
 
-    const types: Record<string, string[]> = {}
-    for (const [entryId, list] of Object.entries(asRecord(src.damageEntryDamageTypes))) {
-        if (!Array.isArray(list)) continue
-        types[entryId] = (list as string[]).map((t) => (t === '视为效应伤害' ? '效应伤害' : t))
-    }
-
     const bindings = remapTable(src.damageEntryBuffSetIds)
     const treeGlobalIds = buffs.filter((b) => b.global).map((b) => b.id)
     const rawTree = isRecord(src.buffTree) ? (src.buffTree as unknown as BuffTreeState) : undefined
@@ -206,7 +200,6 @@ export const migrateCalcState = (raw: unknown): CalcState => {
     return {
         buffSets: buffs,
         damageEntryBuffSetIds: bindings,
-        damageEntryDamageTypes: types,
         ...(buffTree ? { buffTree } : {}),
         ...(typeof src.buffTreeVersion === 'number' ? { buffTreeVersion: src.buffTreeVersion } : {})
     }

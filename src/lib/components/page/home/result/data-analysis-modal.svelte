@@ -172,20 +172,20 @@
     let totalDur = $derived(validTimings.length > 0 ? validTimings[validTimings.length - 1].seconds! : 0)
     let overallDps = $derived(totalDur > 0 ? totalDamage / totalDur : null)
 
-    // ── 非配队条目（效应结算 / 处决 / 响应）按来源效应分流 ──
+    // ── 非编队条目（效应结算 / 处决 / 响应）按来源效应分流 ──
     interface EffectAgg {
         damages: Record<string, number>
         elements: Record<string, string>
         counts: Record<string, number>
     }
 
-    /** @desc 非配队条目的展示名：效应结算 →「XX效应伤害」，处决/响应 →「XX伤害」 */
+    /** @desc 非编队条目的展示名：效应结算 →「XX效应伤害」，处决/响应 →「XX伤害」 */
     const effectLabelOf = (e: ResultEntry) =>
         e.skillType === '效应结算' ? `${e.hitName}伤害` : `${e.hitName || e.displayName}伤害`
 
     const emptyEffectAgg = (): EffectAgg => ({ damages: {}, elements: {}, counts: {} })
 
-    /** @desc 把一个非配队条目累加进分流聚合：同 label 合并，元素取首个非空值 */
+    /** @desc 把一个非编队条目累加进分流聚合：同 label 合并，元素取首个非空值 */
     const addEffectEntry = (agg: EffectAgg, e: ResultEntry) => {
         const label = effectLabelOf(e)
         agg.damages[label] = (agg.damages[label] ?? 0) + e.totalDamage
@@ -193,7 +193,7 @@
         if (!agg.elements[label]) agg.elements[label] = e.element
     }
 
-    /** @desc 整段（总计口径）的非配队条目分流聚合 */
+    /** @desc 整段（总计口径）的非编队条目分流聚合 */
     let effectTotals = $derived.by(() => {
         const agg = emptyEffectAgg()
         for (const e of entries) {
@@ -378,7 +378,7 @@
     })
 
     // ── KPI 大卡片：① 总伤害 ② 总 DPS ③ 角色伤害（降序）④ 效应伤害（永远最后，降序）──
-    /** @desc 角色伤害卡片：配队角色按当前口径伤害降序（头像叠底、元素色上色） */
+    /** @desc 角色伤害卡片：编队角色按当前口径伤害降序（头像叠底、元素色上色） */
     let charCards: CharCard[] = $derived.by(() =>
         team
             .filter((s) => !!s.character)
@@ -396,7 +396,7 @@
             .sort((a, b) => b.damage - a.damage)
     )
 
-    /** @desc 效应伤害卡片：非配队条目按来源效应分流，按当前口径伤害降序（元素色上色，无叠底图） */
+    /** @desc 效应伤害卡片：非编队条目按来源效应分流，按当前口径伤害降序（元素色上色，无叠底图） */
     let effectCards: EffectCard[] = $derived.by(() =>
         Object.entries(rangeStats.effectDamages)
             .map(([label, damage]) => ({
@@ -408,14 +408,15 @@
             .sort((a, b) => b.damage - a.damage)
     )
 
-    /** @desc 伤害占比：配队角色在前、效应分流在后，各自按伤害降序；颜色为元素色 + 按贡献淡化 */
+    /** @desc 伤害占比：编队角色在前、效应分流在后，各自按伤害降序；颜色为元素色 + 按贡献淡化 */
     let shareItems = $derived.by(() => {
         const items: ShareItem[] = []
         const charBase = (character: string) => {
             const el = charElements[character]
-            return el ? cssVar(`--theme-element-${el}`, '#888') : '#888'
+            return el ? cssVar(`--theme-element-${el}`, '') : 'var(--theme-muted-text)'
         }
-        const elementBase = (element: string) => (element ? cssVar(`--theme-element-${element}`, '#888') : '#888')
+        const elementBase = (element: string) =>
+            element ? cssVar(`--theme-element-${element}`, '') : 'var(--theme-muted-text)'
         const charRows = charSummaries
             .filter((cs) => team.some((s) => s.character === cs.character))
             .sort((a, b) => b.totalDamage - a.totalDamage)
@@ -457,12 +458,12 @@
                 value={activeTab}
                 onchange={(v) => (activeTab = v as TabId)}
                 backgroundImage="var(--theme-accent-bg)"
-                textColor="var(--theme-accent-text-on-bg, #ffffff)"
+                textColor="var(--theme-accent-text-on-bg)"
                 class="ml-1 min-w-[12rem] shrink-0"
             />
         </div>
         <div
-            class="flex items-center gap-2 text-[11px] {getModalClosePosition() === 'top-left' ? '' : 'ml-auto'}"
+            class="flex items-center gap-2 text-sm {getModalClosePosition() === 'top-left' ? '' : 'ml-auto'}"
             style="color: var(--theme-modal-text); opacity: 0.55;"
         >
             {#if substatComputing || buffComputing}
@@ -471,7 +472,7 @@
                     <span class="inline-flex animate-spin" style="will-change: transform;">
                         <Icon icon="mdi:loading" class="size-3.5" />
                     </span>
-                    计算中…
+                    计算中
                 </span>
                 <span class="size-1 rounded-full" style="background: var(--theme-divider-border);"></span>
             {/if}
@@ -486,8 +487,6 @@
                         >{overallDps ? Math.round(overallDps).toLocaleString() : '—'}</span
                     >
                 </span>
-            {:else}
-                <span style="opacity: 0.6;">配置时间记点后显示 DPS</span>
             {/if}
         </div>
         <button
@@ -502,7 +501,7 @@
                 oncompare?.()
             }}
             disabled={!comparisonEligible}
-            class="inline-flex items-center gap-1 rounded-none px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:opacity-70"
+            class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:opacity-70"
             style="color: var(--theme-accent-text);"
             title={comparisonEligible ? '共鸣链/武器精炼对比' : (comparisonReason ?? '本工程不支持对比')}
             aria-label="链/阶对比"
@@ -512,7 +511,7 @@
         </button>
         <button
             onclick={() => openPanel('character-detail', true)}
-            class="rounded-none p-1 transition-colors hover:opacity-70"
+            class="rounded-full p-1.5 transition-colors hover:opacity-70"
             style="color: var(--theme-accent-text);"
             title="打开角色详情配置"
             aria-label="打开角色详情配置"
@@ -522,7 +521,7 @@
     {/snippet}
 
     <!-- Scrollable body -->
-    <div class="theme-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+    <div class="theme-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {#if activeTab === 'overview'}
             <!-- ── KPI 总览（口径随「分段 DPS」里选中的时段切换，默认总计）── -->
             <KpiOverview {rangeLabel} {rangeStats} {charCards} {effectCards} />

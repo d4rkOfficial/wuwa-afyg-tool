@@ -27,7 +27,7 @@
 </script>
 
 <div class={mergeClass(['flex flex-col', className])} style={styleProp}>
-    <div class="mt-5">
+    <section class="bento flex flex-col gap-3 p-5" style="--i: 0">
         <SectionTitle>
             <Icon
                 icon="mdi:keyboard-settings-outline"
@@ -36,26 +36,21 @@
             />
             界面快捷键
         </SectionTitle>
-        <p class="mb-3 text-[10px] leading-4 text-(--theme-modal-text)/40">
-            点「记录」后按下新键即可绑定，ESC 取消；与已有快捷键冲突时会被拒绝。部分全局快捷键不可修改
-        </p>
-        {#each SHORTCUT_GROUPS as g (g.key)}
-            <div class="mt-3">
-                <span class="text-[11px] font-medium text-(--theme-modal-text)/45">{g.label}</span>
-                <div class="mt-1 grid grid-cols-1 gap-1.5 xl:grid-cols-2 xl:gap-x-4">
+        {#each SHORTCUT_GROUPS as g, groupIndex (g.key)}
+            <div style="--i: {groupIndex + 1}">
+                <span
+                    class="bento-flat mb-1.5 inline-flex items-center px-2.5 py-1 text-sm font-black"
+                    style="color: var(--theme-card-text);">{g.label}</span
+                >
+                <div class="grid grid-cols-1 gap-2 xl:grid-cols-2 xl:gap-x-4">
                     {#each getShortcuts().filter((s) => s.group === g.key) as s (s.id)}
                         <SettingRow>
-                            <div class="min-w-0 flex-1">
-                                <span class="block text-xs text-(--theme-modal-text)">{s.label}</span>
-                                <span
-                                    class="block truncate text-[10px] leading-4 text-(--theme-modal-text)/40"
-                                    title={s.desc}>{s.desc}</span
-                                >
+                            <div class="min-w-0 flex-1" title={s.desc}>
+                                <span class="one-line block text-sm text-(--theme-modal-text)">{s.label}</span>
                             </div>
                             <span
-                                class="sf-radius shrink-0 rounded-none border px-1.5 py-0.5 font-mono text-[10px] text-(--theme-modal-text)/70"
-                                style="border-color: var(--theme-divider-border);"
-                                >{shortcutLabel(getShortcutKey(s.id))}</span
+                                class="shrink-0 rounded-(--radius-xs) px-2 py-1 font-mono text-sm text-(--theme-modal-text)/70"
+                                style="background: var(--theme-input-bg);">{shortcutLabel(getShortcutKey(s.id))}</span
                             >
                             <Button
                                 variant="text"
@@ -80,11 +75,11 @@
                 </div>
             </div>
         {/each}
-        <div class="mt-3 flex items-center gap-2">
+        <div class="glass flex items-center justify-end rounded-(--radius-sm) p-2">
             <Button variant="icon-text" size="none" bare onclick={() => resetShortcuts()} class={ACTION_BTN}>
-                <Icon icon="mdi:restore" class="size-3.5" />
+                <Icon icon="mdi:restore" class="size-4" />
                 恢复默认
             </Button>
         </div>
-    </div>
+    </section>
 </div>

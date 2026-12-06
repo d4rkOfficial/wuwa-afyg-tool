@@ -40,15 +40,16 @@
 
 ## 功能
 
-把角色整场战斗拆成**五步**，逐段配置**伤害与 Buff**，算清每段伤害的**来源、DPS 与词条收益**；整套配置可**保存、分享、对比**。
+把角色整场战斗拆成**六步**，逐段配置**伤害与 Buff**，算清每段伤害的**来源、DPS 与词条收益**；整套配置可**保存、分享、对比**。
 
-| 阶段            | 内容                              |
-| --------------- | --------------------------------- |
-| **队伍**        | 角色 / 武器 / 声骸 / 套装         |
-| **排轴**        | 三轨操作块 + 时间线               |
-| **拉表**        | 每段伤害绑定倍率与 Buff           |
-| **词条 / 环境** | 声骸词条、敌人属性与环境          |
-| **结果**        | 逐段伤害、乘区溯源、DPS、贡献分析 |
+| 阶段     | 内容                              |
+| -------- | --------------------------------- |
+| **配队** | 角色 / 武器 / 声骸 / 套装         |
+| **排轴** | 三轨操作块 + 时间线               |
+| **增益** | 工程 Buff 与乘区                  |
+| **拉表** | 每段伤害绑定 Buff                 |
+| **配置** | 声骸词条、敌人属性与环境          |
+| **结果** | 逐段伤害、乘区溯源、DPS、贡献分析 |
 
 ## 一切皆 Buff
 
@@ -78,8 +79,8 @@ npm i https://github.com/d4rkOfficial/wuwa-afyg-tool/releases/download/core-v0.1
 | [docs/adding-calculation-feature.md](docs/adding-calculation-feature.md)                 | 新增计算特性（作用 / 乘子 / 公式 / 系数）的步骤、测试与闸门清单          |
 | [docs/buff-engine.md](docs/buff-engine.md)                                               | 一切皆 Buff、乘区算子、条件系统、引用转模                                |
 | [docs/agent-harness.md](docs/agent-harness.md)                                           | AI 助手：回合结构、上下文装配、变化队列、自定义 Skill                    |
-| [docs/upstream-integration.md](docs/upstream-integration.md)                             | 接入新数据上游（`DataProvider` 适配器、数据质量验收）                    |
-| [docs/damage-type-inference.md](docs/damage-type-inference.md)                           | 伤害类型推导算法与 TDD 用例流程                                          |
+| [docs/workshop-data.md](docs/workshop-data.md)                                           | 游戏数据固定源、可切换分享源与本地缓存                                   |
+| [docs/damage-types.md](docs/damage-types.md)                                             | 伤害类型来源与只读约束                                                   |
 | [docs/tools.md](docs/tools.md)                                                           | AI 助手与 WS 远程接管共用的工具清单（按源码自动生成）                    |
 | [docs/fast-calc.md](docs/fast-calc.md)                                                   | 简表 fast-calc：导入工程、编辑词条/敌怪、乘区溯源与 postMessage 协议     |
 | [docs/workshop-frame.md](docs/workshop-frame.md)                                         | 工坊 iframe：上传页从工具箱取工程的 postMessage 协议                     |
@@ -95,14 +96,13 @@ pnpm test         # 全部
 pnpm test calc    # 只跑路径含 "calc" 的文件
 pnpm test:list    # 列出文件
 pnpm test:watch   # 监视重跑
-pnpm test:infer   # 联网 TDD 夹具（默认不在 pnpm test 内）
 ```
 
 单文件：`node --import ./test/preload-runes.mjs --import ./test/preload.mjs test/src/coconut-core/engine/coeff-crit.test.ts`
 
 ## API
 
-**只读数据接口**，供 AI 助手、外部脚本与自建站点使用，随游戏版本自动更新；上游以 `DataProvider` 适配器接入（[`src/lib/api/provider/`](src/lib/api/provider)），见 [docs/upstream-integration.md](docs/upstream-integration.md)。
+游戏数据固定由默认工坊提供，工具箱不直连上游；分享源可在连接配置切换。接口与缓存见 [docs/workshop-data.md](docs/workshop-data.md)，工坊接口契约见 [工坊 API 文档](https://github.com/d4rkOfficial/wuwa-afyg-share/blob/master/docs/api.md)。
 
 ## 声明
 

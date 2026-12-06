@@ -11,15 +11,14 @@
     import { MOTION_MS, slideParams } from '$lib/utils/motion'
     import { getModalClosePosition } from '$lib/data/interaction-prefs.svelte'
     import { openHelp } from '$lib/data/help.svelte'
-    import { CARD_SURFACE_STYLE } from '$lib/result/styles'
     import type { CharSlot } from '$lib/types/project'
     import type { RefLine } from '$lib/calc/timeline.types'
-    import { joinStyle, mergeClass } from '$lib/utils/component-style'
+    import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
     import type { DpsSegment, SegTotals, Timing } from './types'
 
     interface Props extends ComponentsProps {
-        /** @desc 配队（含空位），表格角色列按此顺序 */
+        /** @desc 编队（含空位），表格角色列按此顺序 */
         team: [CharSlot, CharSlot, CharSlot]
         /** @desc 分段表的效应列：整段与分段口径的并集，按整段伤害降序 */
         effectColumns: string[]
@@ -107,15 +106,15 @@
 </script>
 
 <!-- ── 时间记点 + 分段 DPS ── -->
-<section class={mergeClass(['rounded-none border', className])} style={joinStyle([CARD_SURFACE_STYLE, styleProp])}>
+<section class={mergeClass(['bento-flat overflow-hidden', className])} style={styleProp}>
     {#snippet dpsHeadCells()}
         {#each team as slot, i (i)}
             {#if slot.character}
-                <th class="py-1.5 pl-2 text-right font-medium">{slot.character}</th>
+                <th class="py-2.5 pl-2 text-right font-medium">{slot.character}</th>
             {/if}
         {/each}
         {#each effectColumns as label (label)}
-            <th class="py-1.5 pl-2 text-right font-medium">{label}</th>
+            <th class="py-2.5 pl-2 text-right font-medium">{label}</th>
         {/each}
     {/snippet}
 
@@ -137,16 +136,13 @@
         {/each}
     {/snippet}
 
-    <div
-        class="flex flex-wrap items-center gap-2 border-b px-4 py-3"
-        style="border-color: var(--theme-divider-border);"
-    >
+    <div class="flex flex-wrap items-center gap-2 p-4">
         <div class="flex items-center gap-2">
             <Icon icon="mdi:chart-timeline-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-            <h3 class="text-base font-black tracking-tight" style="color: var(--theme-modal-text);">分段 DPS</h3>
+            <h3 class="text-lg font-black tracking-tight" style="color: var(--theme-modal-text);">分段 DPS</h3>
             <button
                 onclick={() => openHelp('时间记点规则', refLineHelpItems)}
-                class="flex h-5 w-5 items-center justify-center rounded-none text-xs font-black transition-colors hover:bg-(--theme-modal-text)/10"
+                class="glass flex size-7 items-center justify-center rounded-full text-xs font-black transition-colors hover:opacity-80"
                 style="color: var(--theme-accent-text);"
                 title="时间参考线命名解析与限制规则"
             >
@@ -154,8 +150,8 @@
             </button>
             {#if overallDps}
                 <span
-                    class="rounded-none border px-2 py-0.5 text-[10px] font-black tabular-nums"
-                    style="background: color-mix(in srgb, var(--theme-accent-bg) 16%, transparent); color: var(--theme-accent-text); border-color: var(--theme-divider-border);"
+                    class="rounded-full border px-2.5 py-1 text-xs font-black tabular-nums"
+                    style="background: color-mix(in srgb, var(--theme-accent-bg) 16%, transparent); color: var(--theme-accent-text); border-color: var(--theme-card-border);"
                 >
                     总 DPS {Math.round(overallDps).toLocaleString()}
                 </span>
@@ -164,32 +160,32 @@
         <div class="{getModalClosePosition() === 'top-left' ? '' : 'ml-auto '}flex items-center gap-2">
             <button
                 onclick={onAutoConfigure}
-                class="flex cursor-pointer items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:opacity-80"
-                style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                class="glass flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors hover:opacity-80"
+                style="color: var(--theme-modal-text);"
                 title="按参考线命名自动启用时间记点：能解析出时间的全部启用；遇到解析不出的收尾到「结束」（25s）"
             >
-                <Icon icon="mdi:auto-fix" class="size-3.5" />
+                <Icon icon="mdi:auto-fix" class="size-4" />
                 <span>自动配置</span>
             </button>
             <button
                 onclick={() => (timingOpen = !timingOpen)}
-                class="flex cursor-pointer items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:opacity-80"
-                style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                class="glass flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors hover:opacity-80"
+                style="color: var(--theme-modal-text);"
             >
-                <Icon icon="mdi:tune-variant" class="size-3.5" />
+                <Icon icon="mdi:tune-variant" class="size-4" />
                 <span>时间记点</span>
-                <span class="text-[10px] tabular-nums" style="opacity: 0.5;">{timings.length}</span>
-                <Icon icon={timingOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'} class="size-3.5" />
+                <span class="text-xs tabular-nums" style="opacity: 0.5;">{timings.length}</span>
+                <Icon icon={timingOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'} class="size-4" />
             </button>
         </div>
     </div>
 
     {#if timingOpen}
-        <div class="border-b px-4 py-3" style="border-color: var(--theme-divider-border);">
+        <div class="bento-flat m-3 p-3">
             <div transition:slide|local={slideParams(MOTION_MS.base)}>
                 {#if refLines.length === 0}
-                    <div class="text-[11px]" style="color: var(--theme-modal-text); opacity: 0.4;">
-                        暂无时间参考线，请先在时间轴添加参考线
+                    <div class="one-line text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
+                        暂无时间参考线
                     </div>
                 {:else}
                     <div class="flex flex-wrap gap-2">
@@ -198,19 +194,20 @@
                             {@const selIdx = sortedTimings.findIndex((t) => t.refLineId === rl.id)}
                             {@const timing = timings.find((t) => t.refLineId === rl.id)}
                             {@const prevV = onPrevValidSeconds(selIdx)}
+                            <!-- svelte-ignore a11y_click_events_have_key_events -->
                             <div
                                 data-press=""
-                                class="flex items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-xs select-none transition-colors"
+                                class="flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm select-none transition-colors"
                                 style="border-color: {isSelected
                                     ? 'var(--theme-accent-bg)'
-                                    : 'var(--theme-divider-border)'}; background: {isSelected
+                                    : 'var(--theme-card-border)'}; background: {isSelected
                                     ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
                                     : 'transparent'}; color: var(--theme-modal-text);"
                                 onclick={() => onToggleRefLine(rl.id)}
                                 role="button"
                                 tabindex="0"
                             >
-                                <span class="truncate opacity-60">{rl.name || '—'}</span>
+                                <span class="one-line opacity-60">{rl.name || '—'}</span>
                                 {#if isSelected}
                                     <input
                                         type="number"
@@ -219,16 +216,16 @@
                                         oninput={(e) => onUpdateSeconds(rl.id, (e.target as HTMLInputElement).value)}
                                         min={prevV}
                                         step="0.1"
-                                        class="w-16 rounded-none border px-1.5 py-0.5 text-right text-[11px] tabular-nums outline-none"
-                                        style="background: var(--theme-input-bg); border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                                        class="w-16 rounded-(--radius-xs) border px-1.5 py-0.5 text-right text-xs tabular-nums outline-none"
+                                        style="background: var(--theme-input-bg); border-color: var(--theme-card-border); color: var(--theme-modal-text);"
                                         onclick={(e) => e.stopPropagation()}
                                     />
-                                    <span class="text-[10px] opacity-40">秒</span>
+                                    <span class="text-xs opacity-40">秒</span>
                                     {#if timing?.seconds === null}
-                                        <span class="text-[10px] whitespace-nowrap text-red-500">未填写</span>
+                                        <span class="text-xs whitespace-nowrap text-(--theme-danger-text)">未填写</span>
                                     {/if}
                                     {#if selIdx > 0 && prevV > 0}
-                                        <span class="text-[10px]" style="color: var(--theme-accent-text); opacity: 0.6;"
+                                        <span class="text-xs" style="color: var(--theme-accent-text); opacity: 0.6;"
                                             >(≥ {prevV.toFixed(1)}s)</span
                                         >
                                     {/if}
@@ -241,19 +238,19 @@
         </div>
     {/if}
 
-    <div class="overflow-x-auto px-4 py-3">
+    <div class="overflow-x-auto p-4">
         {#if segments.length === 0}
-            <div class="py-4 text-center text-xs" style="color: var(--theme-modal-text); opacity: 0.4;">
-                请先在上方选择时间记点以计算分段 DPS
+            <div class="py-8 text-center text-sm" style="color: var(--theme-modal-text); opacity: 0.5;">
+                暂无分段数据
             </div>
         {:else}
-            <table class="w-full text-xs">
+            <table class="w-full text-sm">
                 <thead>
                     <tr style="color: var(--theme-modal-text); opacity: 0.5;">
-                        <th class="py-1.5 pr-2 text-left font-medium">时段</th>
-                        <th class="px-2 py-1.5 text-right font-medium">跨度</th>
-                        <th class="px-2 py-1.5 text-right font-medium">总伤</th>
-                        <th class="px-2 py-1.5 text-right font-medium">总 DPS</th>
+                        <th class="py-2.5 pr-2 text-left font-medium">时段</th>
+                        <th class="px-2 py-2.5 text-right font-medium">跨度</th>
+                        <th class="px-2 py-2.5 text-right font-medium">总伤</th>
+                        <th class="px-2 py-2.5 text-right font-medium">总 DPS</th>
                         {@render dpsHeadCells()}
                     </tr>
                 </thead>
@@ -262,7 +259,7 @@
                         {@const span = seg.endSeconds - seg.startSeconds}
                         <!-- svelte-ignore a11y_click_events_have_key_events -->
                         <tr
-                            class="cursor-pointer border-t transition-colors"
+                            class="cursor-pointer transition-colors {si % 2 === 1 ? 'bg-(--theme-modal-text)/3' : ''}"
                             data-press="row"
                             style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); background: {activeRange ===
                             si
@@ -273,17 +270,17 @@
                             tabindex="0"
                             title="点击后上方 KPI 按该时段呈现"
                         >
-                            <td class="py-2 pr-2 text-[10px] tabular-nums" style="opacity: 0.45;">
+                            <td class="py-2.5 pr-2 text-sm tabular-nums" style="opacity: 0.45;">
                                 {seg.startSeconds.toFixed(1)}s — {seg.endSeconds.toFixed(1)}s
                             </td>
-                            <td class="px-2 py-2 text-right text-[10px] tabular-nums" style="opacity: 0.45;">
+                            <td class="px-2 py-2.5 text-right text-sm tabular-nums" style="opacity: 0.45;">
                                 {span.toFixed(1)}s
                             </td>
-                            <td class="px-2 py-2 text-right tabular-nums"
+                            <td class="px-2 py-2.5 text-right tabular-nums"
                                 >{Math.round(seg.totalDamage).toLocaleString()}</td
                             >
                             <td
-                                class="px-2 py-2 text-right text-sm font-black tabular-nums"
+                                class="px-2 py-2.5 text-right text-sm font-black tabular-nums"
                                 style="color: var(--theme-accent-text);"
                             >
                                 {Math.round(seg.totalDamage / span).toLocaleString()}
@@ -292,13 +289,13 @@
                                 seg.charDamages,
                                 seg.effectDamages,
                                 span,
-                                'py-2 pl-2 text-right tabular-nums'
+                                'py-2.5 pl-2 text-right tabular-nums'
                             )}
                         </tr>
                     {/each}
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <tr
-                        class="cursor-pointer border-t transition-colors"
+                        class="cursor-pointer transition-colors"
                         data-press="row"
                         style="border-color: var(--theme-divider-border); background: {activeRange === 'total'
                             ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
@@ -309,15 +306,16 @@
                         title="点击后上方 KPI 按总计呈现"
                     >
                         <td
-                            class="py-2 pr-2 text-[10px] font-black tracking-[0.22em]"
+                            class="py-2.5 pr-2 text-sm font-black tracking-[0.12em]"
                             style="color: var(--theme-modal-text); opacity: 0.6;"
                             colspan="2">总计</td
                         >
-                        <td class="px-2 py-2 text-right font-black tabular-nums" style="color: var(--theme-modal-text);"
-                            >{Math.round(segTotals.total).toLocaleString()}</td
+                        <td
+                            class="px-2 py-2.5 text-right font-black tabular-nums"
+                            style="color: var(--theme-modal-text);">{Math.round(segTotals.total).toLocaleString()}</td
                         >
                         <td
-                            class="px-2 py-2 text-right text-sm font-black tabular-nums"
+                            class="px-2 py-2.5 text-right text-sm font-black tabular-nums"
                             style="color: var(--theme-accent-text);"
                         >
                             {Math.round(segTotalDps).toLocaleString()}
@@ -326,7 +324,7 @@
                             segTotals.perChar,
                             segTotals.effectDamages,
                             totalDur,
-                            'py-2 pl-2 text-right font-medium tabular-nums'
+                            'py-2.5 pl-2 text-right font-medium tabular-nums'
                         )}
                     </tr>
                 </tbody>

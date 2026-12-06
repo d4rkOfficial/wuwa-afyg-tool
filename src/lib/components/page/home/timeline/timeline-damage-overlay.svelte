@@ -139,8 +139,8 @@
                                   ? (team[srcOp.trackIndex]?.character ?? '')
                                   : ''}
                         <span
-                            class="text-[11px] font-bold leading-tight border border-dashed rounded-none px-1.5 py-px"
-                            style="color: var(--theme-element-{hit.element}, #888); border-color: var(--theme-element-{hit.element}, #888);"
+                            class="rounded-(--radius-xs) border border-dashed px-1.5 py-px text-xs font-bold leading-tight"
+                            style="color: var(--theme-element-{hit.element}); border-color: var(--theme-element-{hit.element});"
                         >
                             {(dmg.sourceType === 'ref' && hit.character
                                 ? `[${hit.character}]`
@@ -159,10 +159,10 @@
                                 : nd.category === '处决'
                                   ? 'var(--theme-accent-text)'
                                   : (NON_DIRECT_ELEMENT as Record<string, string>)[nd.name]
-                                    ? `var(--theme-element-${(NON_DIRECT_ELEMENT as Record<string, string>)[nd.name]}, #888)`
+                                    ? `var(--theme-element-${(NON_DIRECT_ELEMENT as Record<string, string>)[nd.name]})`
                                     : 'var(--theme-accent-bg)'}
                         <span
-                            class="text-[11px] font-bold leading-tight border border-dashed rounded-none px-1.5 py-px"
+                            class="rounded-(--radius-xs) border border-dashed px-1.5 py-px text-xs font-bold leading-tight"
                             style="color: {c}; border-color: {c}; opacity: {nd.category === '效应' ? 0.75 : 1};"
                         >
                             {nd.category === '效应'

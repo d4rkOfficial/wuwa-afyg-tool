@@ -2,16 +2,11 @@
 // 运行：node --import ./test/preload.mjs test/src/lib/theme/tag-ink.test.ts
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-    TAG_INK_LIGHT_L,
-    LIGHT_SURFACES,
-    DARK_SURFACE,
-    UPSTREAM_TAG_COLORS,
-    tagInkLight,
-    contrastRatio,
-    hueDistance,
-    oklchToHex
-} from '$lib/theme/tag-ink'
+import { TAG_INK_LIGHT_L, tagInkLight, contrastRatio, hueDistance, oklchToHex } from '$lib/theme/tag-ink'
+
+const LIGHT_SURFACES = ['#ffffff', '#f1f5f9', '#f8fafc'] as const
+const DARK_SURFACE = '#0e0e10'
+const UPSTREAM_TAG_COLORS = ['#ff8441', '#ff4040', '#77ffb7', '#ffde73', '#77adff', '#ff7777', '#dd77ff'] as const
 
 describe('tag-ink', () => {
     it('白天：全部上游标签色压到 42% 明度后，在白天各表面上都 ≥4.5:1', () => {

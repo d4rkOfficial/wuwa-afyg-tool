@@ -7,7 +7,7 @@
     import PickerSearch from './picker-search.svelte'
     import PickerFooter from './picker-footer.svelte'
     import { mergeClass } from '$lib/utils/component-style'
-    import { pickerCardClass } from '$lib/utils/picker-card-class'
+    import { pickerCardClass } from './picker-card-class'
 
     interface Props extends ComponentsProps {
         open: boolean
@@ -73,96 +73,20 @@
         {#if query}
             <div class="flex flex-wrap gap-2">
                 {#each filtered as e (e.name)}
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                    <div
-                        data-press=""
-                        onclick={() => toggleSelect(e)}
-                        onkeydown={(ev) => {
-                            if (ev.key === 'Enter' || ev.key === ' ') {
-                                ev.preventDefault()
-                                toggleSelect(e)
-                            }
-                        }}
-                        role="button"
-                        tabindex="0"
-                        data-sf="widget"
-                        data-sf-flat
-                        style="--sf-base: var(--theme-input-bg)"
-                        class={pickerCardClass(isSelected(e), 'w-[110px]')}
-                    >
-                        <div class="size-14 overflow-hidden rounded-none bg-(--theme-modal-text)/10 p-1">
-                            {#if icons[e.name]}
-                                <img
-                                    src={icons[e.name]}
-                                    alt={e.name}
-                                    use:fallbackIcon={'/icons/placeholder-echo.svg'}
-                                    class="size-full object-contain"
-                                />
-                            {:else}
-                                <div
-                                    class="flex size-full items-center justify-center text-xs text-(--theme-modal-text)/40"
-                                >
-                                    {e.name.charAt(0)}
-                                </div>
-                            {/if}
-                        </div>
-                        <span class="truncate text-[11px] font-black leading-tight text-(--theme-modal-text)"
-                            >{e.name}</span
-                        >
-                        <span class="text-[10px] font-black text-(--theme-accent-text)">C{e.cost}</span>
-                    </div>
+                    {@render echoCard(e)}
                 {/each}
             </div>
         {:else}
             {#each groupedByCost as [cost, list] (cost)}
                 <div class="mb-4">
                     <div
-                        class="mb-2 flex items-center gap-1.5 border-t pt-3 text-xs font-black tracking-tight text-(--theme-modal-text)/80"
-                        style="border-color: var(--theme-divider-border);"
+                        class="mb-3 flex items-center gap-2 px-1 text-sm font-black tracking-tight text-(--theme-modal-text)/70"
                     >
-                        C{cost}
+                        <span class="one-line">C{cost}</span>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         {#each list as e (e.name)}
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <div
-                                data-press=""
-                                onclick={() => toggleSelect(e)}
-                                onkeydown={(ev) => {
-                                    if (ev.key === 'Enter' || ev.key === ' ') {
-                                        ev.preventDefault()
-                                        toggleSelect(e)
-                                    }
-                                }}
-                                role="button"
-                                tabindex="0"
-                                data-sf="widget"
-                                data-sf-flat
-                                style="--sf-base: var(--theme-input-bg)"
-                                class={pickerCardClass(isSelected(e), 'w-[110px]')}
-                            >
-                                <div class="size-14 overflow-hidden rounded-none bg-(--theme-modal-text)/10 p-1">
-                                    {#if icons[e.name]}
-                                        <img
-                                            src={icons[e.name]}
-                                            alt={e.name}
-                                            use:fallbackIcon={'/icons/placeholder-echo.svg'}
-                                            class="size-full object-contain"
-                                        />
-                                    {:else}
-                                        <div
-                                            class="flex size-full items-center justify-center text-xs text-(--theme-modal-text)/40"
-                                        >
-                                            {e.name.charAt(0)}
-                                        </div>
-                                    {/if}
-                                </div>
-                                <span class="truncate text-[11px] font-black leading-tight text-(--theme-modal-text)"
-                                    >{e.name}</span
-                                >
-                            </div>
+                            {@render echoCard(e)}
                         {/each}
                     </div>
                 </div>
@@ -173,3 +97,31 @@
         <PickerFooter onconfirm={handleConfirm} />
     {/snippet}
 </Modal>
+
+{#snippet echoCard(e: Echo)}
+    <button
+        type="button"
+        data-press=""
+        onclick={() => toggleSelect(e)}
+        class={pickerCardClass(isSelected(e), 'w-[120px]')}
+    >
+        <span
+            class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--theme-input-bg) p-1"
+        >
+            {#if icons[e.name]}
+                <img
+                    src={icons[e.name]}
+                    alt=""
+                    use:fallbackIcon={'/icons/placeholder-echo.svg'}
+                    class="size-full object-contain"
+                />
+            {:else}
+                <span class="text-sm text-(--theme-modal-text)/40">{e.name.charAt(0)}</span>
+            {/if}
+        </span>
+        <span class="one-line w-full text-center text-sm font-black leading-tight text-(--theme-modal-text)"
+            >{e.name}</span
+        >
+        <span class="one-line text-xs font-black tabular-nums text-(--theme-accent-text)">C{e.cost}</span>
+    </button>
+{/snippet}

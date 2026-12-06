@@ -71,9 +71,9 @@
         setPointerX,
         hasClipboard,
         getQuickMode,
-        getQuickSpecial,
         getQuickCharIndex,
         toggleQuickMode,
+        enterQuickMode,
         quickInput,
         quickUndoLast,
         quickAddRefLine,
@@ -90,7 +90,7 @@
         setQuickCharIndex
     } from '$lib/project/timeline.store.svelte'
     import { remapDuplicatedDamageBuffs } from '$lib/project/calculation.store.svelte'
-    import { SIDE_PAD, NON_DIRECT_ELEMENT, TRACK_COLORS, GAMEPAD_BUTTONS } from '$lib/timeline/consts'
+    import { SIDE_PAD, NON_DIRECT_ELEMENT, GAMEPAD_BUTTONS } from '$lib/timeline/consts'
     import type { OpBlock, DamageBlock } from '$lib/calc/timeline.types'
     import ContextMenu from './timeline-menus.svelte'
     import SkillPicker from './skill-picker.svelte'
@@ -105,6 +105,7 @@
     import { addToast } from '$lib/data/toast.svelte'
     import { blockStyle as blockStyleOf, refLineLeft as refLineLeftOf } from './timeline-styles.utils'
     import TimelineDamageOverlay from './timeline-damage-overlay.svelte'
+    import QuickInputBar from './quick-input-bar.svelte'
 
     interface Props extends ComponentsProps {
         team: [CharSlot, CharSlot, CharSlot]
@@ -550,301 +551,315 @@
     }}
 />
 
-<div data-sf="content" class="flex h-full flex-col text-(--theme-timeline-text) {className}" style={styleProp}>
-    <div
-        class="theme-scrollbar flex-1 overflow-x-auto overflow-y-hidden"
-        bind:this={timelineEl}
-        onscroll={refreshTimelineMetrics}
-        onwheel={onWheel}
-    >
-        <div class="relative" style="width: {getTableWidth()}px; min-width: 100%; height: 100%;">
-            <div class="flex flex-col h-full">
-                <!-- Header row -->
-                <div class="relative shrink-0 h-8 border-b" style="border-bottom-color: var(--theme-divider-border);">
-                    <div
-                        class="sticky left-0 z-35 w-20 h-full border-r backdrop-blur-sm flex items-center justify-center"
-                        style="background: color-mix(in srgb, var(--theme-timeline-bg) 40%, transparent); border-right-color: var(--theme-divider-border);"
-                    >
-                        {#if getQuickMode() && getQuickSpecial() !== 'none'}
-                            <span
-                                class="text-[10px] font-black {getQuickSpecial() === 'intro'
-                                    ? 'text-(--theme-intro-text)'
-                                    : 'text-(--theme-switchback-text)'}"
-                            >
-                                {getQuickSpecial() === 'intro' ? '变奏' : '切回'}
-                            </span>
-                        {/if}
-                    </div>
-                </div>
-
-                <!-- Track rows -->
-                {#each getTRACKS() as name, i (i)}
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <div
-                        class="relative shrink-0 {i < getTRACKS().length - 1 ? 'h-14' : 'flex-1'}"
-                        data-track-index={i}
-                        style="border-bottom: 1px solid color-mix(in srgb, {TRACK_COLORS[
-                            i
-                        ]} 15%, transparent);{getQuickMode() && i < getTRACKS().length - 1 && i === getQuickCharIndex()
-                            ? ` background: color-mix(in srgb, ${elementColor(name)} 18%, transparent);`
-                            : ''}"
-                        oncontextmenu={(e) => {
-                            e.preventDefault()
-                            onTrackContextMenu(e, i)
-                        }}
-                    >
-                        <!-- Sticky label column -->
+<div
+    data-sf="content"
+    class="relative flex h-full flex-col p-2 text-(--theme-timeline-text) {className}"
+    style={styleProp}
+>
+    <div class="bento-flat flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+            class="theme-scrollbar min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+            bind:this={timelineEl}
+            onscroll={refreshTimelineMetrics}
+            onwheel={onWheel}
+        >
+            <div class="relative" style="width: {getTableWidth()}px; min-width: 100%; height: 100%;">
+                <div class="flex h-full flex-col gap-2">
+                    <!-- Header row -->
+                    <div class="relative h-10 shrink-0">
                         <div
-                            class="sticky left-0 z-35 w-20 h-full border-r backdrop-blur-sm flex items-center justify-center"
-                            style="background: color-mix(in srgb, var(--theme-timeline-bg) 40%, transparent); border-right-color: var(--theme-divider-border);"
-                        >
-                            {#if i < getTRACKS().length - 1}
-                                <div
-                                    class="flex items-center justify-center w-full h-full overflow-hidden"
-                                    style="border-right: 3px solid {elementColor(
-                                        name
-                                    )}; margin-right: 4px; width: calc(100% - 4px); background: linear-gradient(135deg, transparent 0%, color-mix(in srgb, {elementColor(
-                                        name
-                                    )} 25%, transparent) 100%);"
-                                >
-                                    {#if getCharIconMap()[name]}
-                                        <img
-                                            src={getCharIconMap()[name]}
-                                            alt={name}
-                                            draggable="false"
-                                            decoding="async"
-                                            use:fallbackIcon={'/icons/placeholder-character.svg'}
-                                            class="h-full w-full object-cover"
-                                        />
-                                    {/if}
-                                </div>
-                            {:else}
-                                <div
-                                    class="flex items-center justify-center w-full h-full overflow-hidden"
-                                    style="border-right: 3px dashed color-mix(in srgb, var(--theme-timeline-text) 50%, transparent); margin-right: 4px; width: calc(100% - 4px);"
-                                >
-                                    <div
-                                        class="[writing-mode:vertical-rl] text-sm font-black tracking-tight text-(--theme-timeline-text)/60"
-                                    >
-                                        伤害绑定
-                                    </div>
-                                </div>
-                            {/if}
-                        </div>
+                            class="sticky left-0 z-(--z-sticky) flex h-full w-20 items-center justify-center px-1.5 py-1"
+                            style="background: color-mix(in srgb, var(--theme-card-bg) 92%, transparent); backdrop-filter: blur(var(--glass-blur));"
+                        ></div>
+                    </div>
 
-                        <!-- Op blocks overlay -->
-                        {#if i < getTRACKS().length - 1}
-                            <div class="absolute pointer-events-none" style="left: 5rem; top: 0; right: 0; bottom: 0;">
-                                {#each getOpBlocks().filter((b: OpBlock) => b.trackIndex === i) as block (block.id)}
-                                    {@const effKey = blockIconKey(block)}
-                                    {@const blockIcon = uiBtnIconMap.get(effKey) ?? gamepadIconMap.get(effKey)}
-                                    {@const isGroupDrag = getIsGroupDrag()}
-                                    {@const isHighlighted =
-                                        getDragBlockId() === block.id ||
-                                        (getSelectedBlockIds()[block.id] && isGroupDrag)}
-                                    {@const isSelected = getSelectedBlockIds()[block.id] !== undefined}
-                                    {@const isOtherBlockDimmed =
-                                        (getDragBlockId() !== null &&
-                                            block.id !== getDragBlockId() &&
-                                            !getSelectedBlockIds()[block.id]) ||
-                                        (isGroupDrag && !getSelectedBlockIds()[block.id])}
-                                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                                    <div
-                                        class="absolute inset-y-0 flex items-center pointer-events-auto cursor-grab active:cursor-grabbing select-none"
-                                        style={blockStyle(
-                                            block,
-                                            isHighlighted,
-                                            isOtherBlockDimmed,
-                                            getDragBlockId() === block.id && !isGroupDrag
-                                        )}
-                                        data-block={block.id}
-                                        onmousedown={(e) => {
-                                            if (e.ctrlKey) {
-                                                e.stopPropagation()
-                                                toggleBlockSelection(block.id, true)
-                                                return
-                                            }
-                                            if (!timelineEl) return
-                                            const rect = timelineEl.getBoundingClientRect()
-                                            const scrollL2 = timelineEl.scrollLeft
-                                            const mx = e.clientX - rect.left + scrollL2 - 80
-                                            startBlockDrag(e, block.id, mx)
-                                        }}
-                                        oncontextmenu={(e) => onBlockContextMenu(e, block.id)}
-                                        ondblclick={() => {
-                                            if (!getLocked()) handleBlockDblclick(block.id)
-                                        }}
+                    <!-- Track rows -->
+                    {#each getTRACKS() as name, i (i)}
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <div
+                            class="relative shrink-0 {i < getTRACKS().length - 1 ? 'h-18' : 'flex-1'}"
+                            data-track-index={i}
+                            style="border-radius: var(--radius-md);{getQuickMode() &&
+                            i < getTRACKS().length - 1 &&
+                            i === getQuickCharIndex()
+                                ? ` background: color-mix(in srgb, ${elementColor(name)} 16%, transparent);`
+                                : ' background: color-mix(in srgb, var(--theme-card-bg) 40%, transparent);'}"
+                            oncontextmenu={(e) => {
+                                e.preventDefault()
+                                onTrackContextMenu(e, i)
+                            }}
+                        >
+                            <!-- Sticky label column -->
+                            <div
+                                class="sticky left-0 z-(--z-sticky) flex h-full w-20 items-center justify-center px-1.5 py-1"
+                                style="background: color-mix(in srgb, var(--theme-card-bg) 92%, transparent); backdrop-filter: blur(var(--glass-blur));"
+                            >
+                                {#if i < getTRACKS().length - 1}
+                                    <button
+                                        type="button"
+                                        class="bento flex h-full w-full items-center justify-center overflow-hidden p-0"
+                                        style="--i: {i +
+                                            1}; border-radius: var(--radius-md); border-color: color-mix(in srgb, {elementColor(
+                                            name
+                                        )} 55%, var(--theme-card-border));{getQuickMode() && i === getQuickCharIndex()
+                                            ? ' box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent-bg) 55%, transparent);'
+                                            : ''}"
+                                        title={name}
+                                        aria-label={name}
+                                        onclick={() => enterQuickMode(i)}
                                     >
-                                        <!-- svelte-ignore a11y_click_events_have_key_events -->
+                                        {#if getCharIconMap()[name]}
+                                            <img
+                                                src={getCharIconMap()[name]}
+                                                alt={name}
+                                                draggable="false"
+                                                decoding="async"
+                                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                                class="h-full w-full object-cover"
+                                            />
+                                        {:else}
+                                            <span class="one-line text-xs font-black">{name}</span>
+                                        {/if}
+                                    </button>
+                                {:else}
+                                    <div
+                                        class="bento-flat flex h-full w-full items-center justify-center overflow-hidden"
+                                        style="border-radius: var(--radius-md); border-style: dashed; border-color: color-mix(in srgb, var(--theme-timeline-text) 40%, transparent);"
+                                    >
                                         <div
-                                            data-sf="widget"
-                                            data-sf-flat
-                                            class="flex items-center gap-1 h-full rounded-none {getEditingBlockId() ===
-                                            block.id
-                                                ? ''
-                                                : 'px-2.5'} text-sm border whitespace-nowrap min-w-14"
-                                            style="--sf-base: var(--theme-timeline-bg); border-color: {isHighlighted ||
-                                            isSelected
-                                                ? 'var(--theme-accent-bg)'
-                                                : 'var(--theme-divider-border)'};{isHighlighted || isSelected
-                                                ? ' background: color-mix(in srgb, var(--theme-accent-bg) 12%, var(--sf-mix, transparent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent-bg) 50%, transparent);'
-                                                : ''}"
-                                            use:measureWidth={block.id}
+                                            class="[writing-mode:vertical-rl] one-line text-xs font-black tracking-tight text-(--theme-timeline-text)/60"
                                         >
-                                            {#if block.intro}
-                                                <span class="text-xs text-(--theme-intro-text) font-black shrink-0"
-                                                    >变奏</span
-                                                >
-                                            {/if}
-                                            {#if block.switchback}
-                                                <span class="text-xs text-(--theme-switchback-text) font-black shrink-0"
-                                                    >切回</span
-                                                >
-                                            {/if}
-                                            {#if blockIcon}
-                                                <img
-                                                    src={blockIcon}
-                                                    alt={effKey}
-                                                    draggable="false"
-                                                    decoding="async"
-                                                    class="size-10 object-contain shrink-0"
-                                                />
-                                            {:else}
-                                                <span class="font-black text-(--theme-timeline-text)">{effKey}</span>
-                                            {/if}
-                                            {#if getEditingBlockId() === block.id}
-                                                <input
-                                                    bind:this={blockEditInput}
-                                                    value={getEditingBlockDesc()}
-                                                    oninput={(e) =>
-                                                        setEditingBlockDesc((e.target as HTMLInputElement).value)}
-                                                    onblur={confirmBlockDesc}
-                                                    onkeydown={(e) => {
-                                                        if (e.key === 'Enter') confirmBlockDesc()
-                                                        if (e.key === 'Escape') setEditingBlockId(null)
-                                                    }}
-                                                    size={Math.max(6, (getEditingBlockDesc()?.length || 0) + 3)}
-                                                    class="bg-(--theme-timeline-bg)/60 text-(--theme-timeline-text) text-xs text-left rounded-none outline-none border px-1"
-                                                    style="border-color: color-mix(in srgb, var(--theme-accent-bg) 50%, transparent);"
-                                                />
-                                            {:else}
-                                                <span class="text-(--theme-timeline-text)/60">{block.desc}</span>
-                                            {/if}
+                                            伤害绑定
                                         </div>
                                     </div>
-                                {/each}
+                                {/if}
                             </div>
-                        {:else}
-                            <!-- Damage blocks overlay for track 3 -->
-                            <TimelineDamageOverlay {damageStack} {team} {teamByChar} {opBlockById} {gpuAccel} />
-                        {/if}
-                    </div>
-                {/each}
-            </div>
 
-            <!-- Ref line overlay (vertical lines spanning all tracks) -->
-            <div class="absolute pointer-events-none" style="left: 5rem; top: 2rem; right: 0; bottom: 0; z-index: 10;">
-                {#each getRefLines() as rl (rl.id)}
-                    <div
-                        class="absolute top-0 bottom-0 border-l-2 border-dashed"
-                        style="{refLineLeft(rl.id, rl.pos)}border-left-color: {getDraggingId() === rl.id ||
-                        getSelectedRefLineIds()[rl.id]
-                            ? 'var(--theme-accent-bg)'
-                            : 'color-mix(in srgb, var(--theme-timeline-text) 30%, transparent)'};{gpuAccel &&
-                        getDraggingId() === rl.id
-                            ? ' will-change: transform;'
-                            : ''}"
-                    ></div>
-                {/each}
-            </div>
+                            <!-- Op blocks overlay -->
+                            {#if i < getTRACKS().length - 1}
+                                <div
+                                    class="absolute pointer-events-none"
+                                    style="left: 5rem; top: 0; right: 0; bottom: 0;"
+                                >
+                                    {#each getOpBlocks().filter((b: OpBlock) => b.trackIndex === i) as block, bi (block.id)}
+                                        {@const effKey = blockIconKey(block)}
+                                        {@const blockIcon = uiBtnIconMap.get(effKey) ?? gamepadIconMap.get(effKey)}
+                                        {@const isGroupDrag = getIsGroupDrag()}
+                                        {@const isHighlighted =
+                                            getDragBlockId() === block.id ||
+                                            (getSelectedBlockIds()[block.id] && isGroupDrag)}
+                                        {@const isSelected = getSelectedBlockIds()[block.id] !== undefined}
+                                        {@const isOtherBlockDimmed =
+                                            (getDragBlockId() !== null &&
+                                                block.id !== getDragBlockId() &&
+                                                !getSelectedBlockIds()[block.id]) ||
+                                            (isGroupDrag && !getSelectedBlockIds()[block.id])}
+                                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                                        <div
+                                            class="absolute inset-y-0 flex items-center pointer-events-auto cursor-grab active:cursor-grabbing select-none"
+                                            style={blockStyle(
+                                                block,
+                                                isHighlighted,
+                                                isOtherBlockDimmed,
+                                                getDragBlockId() === block.id && !isGroupDrag
+                                            )}
+                                            data-block={block.id}
+                                            onmousedown={(e) => {
+                                                if (e.ctrlKey) {
+                                                    e.stopPropagation()
+                                                    toggleBlockSelection(block.id, true)
+                                                    return
+                                                }
+                                                if (!timelineEl) return
+                                                const rect = timelineEl.getBoundingClientRect()
+                                                const scrollL2 = timelineEl.scrollLeft
+                                                const mx = e.clientX - rect.left + scrollL2 - 80
+                                                startBlockDrag(e, block.id, mx)
+                                            }}
+                                            oncontextmenu={(e) => onBlockContextMenu(e, block.id)}
+                                            ondblclick={() => {
+                                                if (!getLocked()) handleBlockDblclick(block.id)
+                                            }}
+                                        >
+                                            <!-- svelte-ignore a11y_click_events_have_key_events -->
+                                            <div
+                                                data-sf="widget"
+                                                data-sf-flat
+                                                class="bento-flat flex h-12 min-w-18 items-center gap-1.5 rounded-(--radius-sm) border px-3 text-sm whitespace-nowrap"
+                                                style="--i: {bi}; border-color: {isHighlighted || isSelected
+                                                    ? 'var(--theme-accent-bg)'
+                                                    : 'var(--theme-divider-border)'};{isHighlighted || isSelected
+                                                    ? ' background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent-bg) 50%, transparent);'
+                                                    : ''}"
+                                                use:measureWidth={block.id}
+                                            >
+                                                {#if block.intro}
+                                                    <span class="shrink-0 text-xs font-black text-(--theme-intro-text)"
+                                                        >变奏</span
+                                                    >
+                                                {/if}
+                                                {#if block.switchback}
+                                                    <span
+                                                        class="shrink-0 text-xs font-black text-(--theme-switchback-text)"
+                                                        >切回</span
+                                                    >
+                                                {/if}
+                                                {#if blockIcon}
+                                                    <img
+                                                        src={blockIcon}
+                                                        alt={effKey}
+                                                        draggable="false"
+                                                        decoding="async"
+                                                        class="size-9 shrink-0 object-contain"
+                                                    />
+                                                {:else}
+                                                    <span class="text-sm font-black text-(--theme-timeline-text)"
+                                                        >{effKey}</span
+                                                    >
+                                                {/if}
+                                                {#if getEditingBlockId() === block.id}
+                                                    <input
+                                                        bind:this={blockEditInput}
+                                                        value={getEditingBlockDesc()}
+                                                        oninput={(e) =>
+                                                            setEditingBlockDesc((e.target as HTMLInputElement).value)}
+                                                        onblur={confirmBlockDesc}
+                                                        onkeydown={(e) => {
+                                                            if (e.key === 'Enter') confirmBlockDesc()
+                                                            if (e.key === 'Escape') setEditingBlockId(null)
+                                                        }}
+                                                        size={Math.max(6, (getEditingBlockDesc()?.length || 0) + 3)}
+                                                        class="rounded-(--radius-xs) border bg-(--theme-input-bg) px-1 text-left text-xs text-(--theme-timeline-text) outline-none"
+                                                        style="border-color: color-mix(in srgb, var(--theme-accent-bg) 50%, transparent);"
+                                                    />
+                                                {:else}
+                                                    <span class="one-line max-w-64 text-(--theme-timeline-text)/60"
+                                                        >{block.desc}</span
+                                                    >
+                                                {/if}
+                                            </div>
+                                        </div>
+                                    {/each}
+                                </div>
+                            {:else}
+                                <!-- Damage blocks overlay for track 3 -->
+                                <TimelineDamageOverlay {damageStack} {team} {teamByChar} {opBlockById} {gpuAccel} />
+                            {/if}
+                        </div>
+                    {/each}
+                </div>
 
-            <!-- 参考线名称浮层（名称只是标签，不代表时间） -->
-            <div class="absolute pointer-events-none" style="left: 5rem; top: 0; height: 2rem; z-index: 20;">
-                {#each getRefLines() as rl (rl.id)}
-                    <div
-                        class="absolute top-0 h-full flex items-center pointer-events-auto"
-                        style="{gpuAccel
-                            ? `left: ${rl.pos}px; transform: translateX(${vx(rl.id, rl.pos) - rl.pos}px) translateX(-50%);`
-                            : `left: ${vx(rl.id, rl.pos)}px; transform: translateX(-50%);`} white-space: nowrap;"
-                    >
-                        {#if getEditingId() === rl.id && !(rl.id === 'left' || rl.id === 'right')}
-                            <input
-                                bind:this={editInput}
-                                value={getEditValue()}
-                                oninput={(e) => setEditValue((e.target as HTMLInputElement).value)}
-                                onblur={confirmEdit}
-                                onkeydown={(e) => {
-                                    if (e.key === 'Enter') confirmEdit()
-                                    if (e.key === 'Escape') setEditingId(null)
-                                }}
-                                size={Math.max(5, (getEditValue()?.length || 0) + 2)}
-                                class="bg-(--theme-timeline-bg)/60 text-[9px] text-(--theme-timeline-text) text-left rounded-none outline-none border tabular-nums"
-                                style="border-color: color-mix(in srgb, var(--theme-accent-bg) 50%, transparent);"
-                            />
-                        {:else}
-                            <span
-                                class="tabular-nums cursor-pointer {timingRefLineIds.has(rl.id)
-                                    ? 'text-[11.25px] font-bold'
-                                    : 'text-[9px]'}"
-                                style="color: {getDraggingId() === rl.id || getSelectedRefLineIds()[rl.id]
-                                    ? 'var(--theme-accent-bg)'
-                                    : 'var(--theme-timeline-text)'}; transform: scale({getDraggingId() === rl.id
-                                    ? 1.2
-                                    : 1}); transition: color 150ms ease, transform 150ms ease;"
-                                data-ref-line={rl.id}
-                                onmousedown={(e) => {
-                                    if (e.ctrlKey) {
-                                        e.preventDefault()
-                                        e.stopPropagation()
-                                        toggleRefLineSelection(rl.id, true)
-                                    }
-                                }}
-                                oncontextmenu={(e) => onRefContextMenu(e, rl.id)}
-                                role="button"
-                                tabindex="-1">{rl.name || ''}</span
-                            >
-                        {/if}
-                    </div>
-                {/each}
-            </div>
-
-            <!-- Selection rect overlay -->
-            {#if getSelectionRect()}
-                {@const sr = getSelectionRect()!}
-                {@const rectLeft = Math.min(sr.startX, sr.currentX)}
-                {@const rectWidth = Math.abs(sr.currentX - sr.startX)}
+                <!-- Ref line overlay (vertical lines spanning all tracks) -->
                 <div
                     class="absolute pointer-events-none"
-                    style="{gpuAccel
-                        ? `left:0;transform: translateX(${5 * 16 + rectLeft}px);`
-                        : `left: ${5 * 16 + rectLeft}px;`} top: 2rem; width: {rectWidth}px; bottom: 0; z-index: 7; background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); border-left: 1px solid color-mix(in srgb, var(--theme-accent-bg) 40%, transparent); border-right: 1px solid color-mix(in srgb, var(--theme-accent-bg) 40%, transparent);"
-                ></div>
-            {/if}
-            <!-- Drag hot zone overlay -->
-            <div class="absolute pointer-events-none" style="top: 2rem; left: 5rem; right: 0; bottom: 0; z-index: 30;">
-                {#each getRefLines() as rl (rl.id)}
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    style="left: 5rem; top: 2.5rem; right: 0; bottom: 0; z-index: 10;"
+                >
+                    {#each getRefLines() as rl (rl.id)}
+                        <div
+                            class="absolute top-0 bottom-0 border-l-2 border-dashed"
+                            style="{refLineLeft(rl.id, rl.pos)}border-left-color: {getDraggingId() === rl.id ||
+                            getSelectedRefLineIds()[rl.id]
+                                ? 'var(--theme-accent-bg)'
+                                : 'color-mix(in srgb, var(--theme-timeline-text) 30%, transparent)'};{gpuAccel &&
+                            getDraggingId() === rl.id
+                                ? ' will-change: transform;'
+                                : ''}"
+                        ></div>
+                    {/each}
+                </div>
+
+                <!-- 参考线名称浮层（名称只是标签，不代表时间） -->
+                <div class="absolute pointer-events-none" style="left: 5rem; top: 0; height: 2.5rem; z-index: 20;">
+                    {#each getRefLines() as rl (rl.id)}
+                        <div
+                            class="absolute top-0 h-full flex items-center pointer-events-auto"
+                            style="{gpuAccel
+                                ? `left: ${rl.pos}px; transform: translateX(${vx(rl.id, rl.pos) - rl.pos}px) translateX(-50%);`
+                                : `left: ${vx(rl.id, rl.pos)}px; transform: translateX(-50%);`} white-space: nowrap;"
+                        >
+                            {#if getEditingId() === rl.id && !(rl.id === 'left' || rl.id === 'right')}
+                                <input
+                                    bind:this={editInput}
+                                    value={getEditValue()}
+                                    oninput={(e) => setEditValue((e.target as HTMLInputElement).value)}
+                                    onblur={confirmEdit}
+                                    onkeydown={(e) => {
+                                        if (e.key === 'Enter') confirmEdit()
+                                        if (e.key === 'Escape') setEditingId(null)
+                                    }}
+                                    size={Math.max(5, (getEditValue()?.length || 0) + 2)}
+                                    class="rounded-(--radius-xs) border bg-(--theme-input-bg) px-1 text-left text-xs text-(--theme-timeline-text) tabular-nums outline-none"
+                                    style="border-color: color-mix(in srgb, var(--theme-accent-bg) 50%, transparent);"
+                                />
+                            {:else}
+                                <span
+                                    class="one-line max-w-40 cursor-pointer tabular-nums {timingRefLineIds.has(rl.id)
+                                        ? 'text-xs font-bold'
+                                        : 'text-xs'}"
+                                    style="color: {getDraggingId() === rl.id || getSelectedRefLineIds()[rl.id]
+                                        ? 'var(--theme-accent-bg)'
+                                        : 'var(--theme-timeline-text)'}; transform: scale({getDraggingId() === rl.id
+                                        ? 1.2
+                                        : 1});"
+                                    data-ref-line={rl.id}
+                                    onmousedown={(e) => {
+                                        if (e.ctrlKey) {
+                                            e.preventDefault()
+                                            e.stopPropagation()
+                                            toggleRefLineSelection(rl.id, true)
+                                        }
+                                    }}
+                                    oncontextmenu={(e) => onRefContextMenu(e, rl.id)}
+                                    role="button"
+                                    tabindex="-1">{rl.name || ''}</span
+                                >
+                            {/if}
+                        </div>
+                    {/each}
+                </div>
+
+                <!-- Selection rect overlay -->
+                {#if getSelectionRect()}
+                    {@const sr = getSelectionRect()!}
+                    {@const rectLeft = Math.min(sr.startX, sr.currentX)}
+                    {@const rectWidth = Math.abs(sr.currentX - sr.startX)}
                     <div
-                        class="absolute inset-y-0 pointer-events-auto cursor-col-resize"
+                        class="absolute pointer-events-none"
                         style="{gpuAccel
-                            ? `left: ${rl.pos - 10}px; transform: translateX(${vx(rl.id, rl.pos) - rl.pos}px);`
-                            : `left: ${vx(rl.id, rl.pos) - 10}px;`} width: 20px;"
-                        data-ref-line={rl.id}
-                        onmousedown={(e) => {
-                            if (e.ctrlKey) {
-                                e.preventDefault()
-                                e.stopPropagation()
-                                toggleRefLineSelection(rl.id, true)
-                                return
-                            }
-                            startDrag(e, rl.id)
-                        }}
-                        oncontextmenu={(e) => onRefContextMenu(e, rl.id)}
+                            ? `left:0;transform: translateX(${5 * 16 + rectLeft}px);`
+                            : `left: ${5 * 16 + rectLeft}px;`} top: 2.5rem; width: {rectWidth}px; bottom: 0; z-index: 7; background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); border-left: 1px solid color-mix(in srgb, var(--theme-accent-bg) 40%, transparent); border-right: 1px solid color-mix(in srgb, var(--theme-accent-bg) 40%, transparent);"
                     ></div>
-                {/each}
+                {/if}
+                <!-- Drag hot zone overlay -->
+                <div
+                    class="absolute pointer-events-none"
+                    style="top: 2.5rem; left: 5rem; right: 0; bottom: 0; z-index: 30;"
+                >
+                    {#each getRefLines() as rl (rl.id)}
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <div
+                            class="absolute inset-y-0 pointer-events-auto cursor-col-resize"
+                            style="{gpuAccel
+                                ? `left: ${rl.pos - 10}px; transform: translateX(${vx(rl.id, rl.pos) - rl.pos}px);`
+                                : `left: ${vx(rl.id, rl.pos) - 10}px;`} width: 20px;"
+                            data-ref-line={rl.id}
+                            onmousedown={(e) => {
+                                if (e.ctrlKey) {
+                                    e.preventDefault()
+                                    e.stopPropagation()
+                                    toggleRefLineSelection(rl.id, true)
+                                    return
+                                }
+                                startDrag(e, rl.id)
+                            }}
+                            oncontextmenu={(e) => onRefContextMenu(e, rl.id)}
+                        ></div>
+                    {/each}
+                </div>
             </div>
         </div>
     </div>
+    <QuickInputBar onreveal={scrollQuickBlockIntoView} />
 </div>
 
 <ContextMenu />

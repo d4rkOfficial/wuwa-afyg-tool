@@ -2,29 +2,30 @@
     import type { CharSlot, SelectedSet } from '$lib/types/project'
     import type { Character, Weapon, Echo, EchoSetItem } from '$lib/api/types'
     import { addToast } from '$lib/data/toast.svelte'
-    import Icon from '@iconify/svelte'
     import {
         getCharacterList,
         getWeaponList,
         getEchoList,
         getEchoSetList,
         getCharacterIcons,
+        getCharacterPortraits,
         getWeaponIcons,
         getEchoIcons,
         getEchoSetIcons,
         getElementIcons,
         getWeaponTypeIcons
     } from '$lib/api/data-cache'
-    import { fetchApiJson } from '$lib/api/local-api'
+    import { getRecommendedWeapons } from '$lib/api/data-cache'
     import CharacterPicker from '$lib/components/page/home/team/pickers/character-picker.svelte'
     import WeaponPicker from '$lib/components/page/home/team/pickers/weapon-picker.svelte'
     import EchoPicker from '$lib/components/page/home/team/pickers/echo-picker.svelte'
     import SetPicker from '$lib/components/page/home/team/pickers/set-picker.svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
+    import TeamCardWide from '$lib/components/page/home/team/team-card-wide.svelte'
+    import TeamCardStack from '$lib/components/page/home/team/team-card-stack.svelte'
     import { HECATE_ECHO } from '$lib/consts/game-terms'
     import type { ComponentsProps } from '$lib/types'
     import { mergeClass } from '$lib/utils/component-style'
-    import { totalPiecesOf, formatSetSelection } from '$lib/utils/set-selection'
+    import { totalPiecesOf } from '$lib/utils/set-selection'
 
     interface Props extends ComponentsProps {
         team: [CharSlot, CharSlot, CharSlot]
@@ -57,6 +58,7 @@
     let echoes: Echo[] = $state([])
     let echoSets: EchoSetItem[] = $state([])
     let characterIcons: Record<string, string> = $state({})
+    let portraits: Record<string, string> = $state({})
     let weaponIcons: Record<string, string> = $state({})
     let echoIcons: Record<string, string> = $state({})
     let echoSetIcons: Record<string, string> = $state({})
@@ -71,8 +73,23 @@
     let echoMap = $derived(new Map(echoes.map((e) => [e.name, e])))
     let weaponMap = $derived(new Map(weapons.map((w) => [w.name, w])))
 
+    /** @desc 容器实测宽度：>= 1100px 用三列宽卡，否则用独立的三层堆叠卡（两套卡片各有自己的标记结构） */
+    let shellEl = $state<HTMLDivElement | undefined>(undefined)
+    let wide = $state(true)
+
     $effect(() => {
         localTeam = JSON.parse(JSON.stringify(_team)) as [CharSlot, CharSlot, CharSlot]
+    })
+
+    $effect(() => {
+        const el = shellEl
+        if (!el) return
+        const observer = new ResizeObserver((entries) => {
+            const width = entries[0]?.contentRect.width ?? 0
+            if (width > 0) wide = width >= 1100
+        })
+        observer.observe(el)
+        return () => observer.disconnect()
     })
 
     $effect(() => {
@@ -86,9 +103,10 @@
             getEchoIcons(),
             getEchoSetIcons(),
             getElementIcons(),
-            getWeaponTypeIcons()
+            getWeaponTypeIcons(),
+            getCharacterPortraits()
         ]).then((results) => {
-            const [cl, wl, el, esl, ci, wi, ei, esi, eli, wti] = results
+            const [cl, wl, el, esl, ci, wi, ei, esi, eli, wti, cp] = results
             if (cl.status === 'fulfilled') characters = cl.value
             if (wl.status === 'fulfilled') weapons = wl.value
             if (el.status === 'fulfilled') echoes = el.value
@@ -99,6 +117,7 @@
             if (esi.status === 'fulfilled') echoSetIcons = esi.value
             if (eli.status === 'fulfilled') elementIcons = eli.value
             if (wti.status === 'fulfilled') weaponTypeIcons = wti.value
+            if (cp.status === 'fulfilled') portraits = cp.value
         })
     })
 
@@ -170,10 +189,7 @@
             const controller = new AbortController()
             autoRecommendAbort = controller
             try {
-                const weapons = await fetchApiJson<string[]>(
-                    `/api/v1/recommend-weapon/${encodeURIComponent(char.name)}`,
-                    { signal: controller.signal }
-                )
+                const weapons = await getRecommendedWeapons(char.name)
                 if (!controller.signal.aborted) {
                     const recommended = weapons[0]
                     if (recommended && weaponMap.get(recommended)?.weaponType === char.weaponType) {
@@ -243,12 +259,6 @@
         onupdate(localTeam)
     }
 
-    /** @desc 触发套装摘要（同名取最大件数，避免把 5 件套附带的 2 件套重复显示成 `A(5) + A(2)`） */
-    function getTriggerSetSummary(slot: CharSlot): string {
-        if (slot.triggerSets.length === 0) return ''
-        return formatSetSelection(slot.triggerSets)
-    }
-
     function getEffectiveTotal(sets: SelectedSet[]): number {
         return totalPiecesOf(sets)
     }
@@ -283,263 +293,64 @@
 </script>
 
 <div
+    bind:this={shellEl}
     data-sf="content"
-    class="flex h-full flex-col p-6 {className}"
-    style="color: var(--theme-modal-text); {styleProp || ''}"
+    class={mergeClass(['flex h-full min-h-0 flex-col p-4 sm:p-6', className])}
+    style={styleProp}
 >
-    <div class="flex min-h-0 flex-1 gap-4">
-        {#each localTeam as slot, i (i)}
-            {@const charData = characterMap.get(slot.character ?? '')}
-            {@const eColor = charData ? `var(--theme-element-${charData.element})` : ''}
-            <div
-                data-sf="card"
-                data-sf-flat
-                class="group relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border p-6"
-                style="border-color: var(--theme-divider-border)"
-            >
-                <div class="pointer-events-none absolute inset-0 flex select-none items-center justify-center">
-                    <span class="text-[280px] font-black leading-none opacity-[0.06] text-(--theme-accent-text)"
-                        >{i + 1}</span
-                    >
-                </div>
-
-                <!-- 角色卡片的重置按钮已按要求隐藏（保留 resetSlot / onreset 通路，需要时再挂回） -->
-
-                <div class="relative z-1 flex min-h-0 flex-1 flex-col overflow-y-auto hide-scrollbar px-3 py-2">
-                    <!-- 包装层：非滚动 flex 容器，内容按自然高度撑开以触发滚动，min-h-full 保证内容不足时仍均分填满 -->
-                    <div class="flex min-h-full flex-col gap-3">
-                        <!-- Character -->
-                        <div class="flex shrink-0 flex-1 flex-col">
-                            <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <div
-                                data-press=""
-                                data-sf="widget"
-                                data-sf-flat
-                                class={[
-                                    'relative flex flex-1 cursor-pointer items-center gap-3 rounded-none border px-4 py-2 text-xs transition-colors hover:border-(--theme-accent-bg) hover:bg-[color-mix(in_srgb,var(--theme-modal-text)_5%,var(--sf-mix,var(--theme-input-bg)))]!',
-                                    slot.character
-                                        ? 'border-(--theme-divider-border)'
-                                        : 'border-dashed border-(--theme-card-border)',
-                                    !slot.character && !locked ? 'border-dashed border-(--theme-card-border)' : ''
-                                ].join(' ')}
-                                style="--sf-base: var(--theme-input-bg)"
-                                onclick={() => openPicker(i, 'character')}
-                            >
-                                <span
-                                    class="absolute right-1.5 top-1.5 z-5 rounded-none bg-(--theme-modal-text) px-[7px] py-[1px] text-[10px] leading-4 font-black tracking-[0.08em] text-(--theme-modal-bg) opacity-75 pointer-events-none"
-                                    >角色</span
-                                >
-                                {#if slot.character && characterIcons[slot.character]}
-                                    <img
-                                        src={characterIcons[slot.character]}
-                                        alt={slot.character}
-                                        use:fallbackIcon={'/icons/placeholder-character.svg'}
-                                        class="size-14 shrink-0 rounded-full object-cover ring-2"
-                                        style={eColor ? `--tw-ring-color: ${eColor}` : ''}
-                                    />
-                                {/if}
-                                <div class="flex flex-col min-w-0 flex-1">
-                                    <span
-                                        class="truncate text-xs font-black {!slot.character
-                                            ? 'text-(--theme-muted-text)'
-                                            : ''}"
-                                        class:opacity-40={!slot.character}
-                                        style={slot.character && eColor ? `color: ${eColor}` : ''}
-                                    >
-                                        {slot.character || (locked ? '未设置' : '点击选择')}
-                                    </span>
-                                    {#if slot.character}
-                                        {@const charData = characterMap.get(slot.character)}
-                                        {#if charData}
-                                            <span
-                                                class="flex items-center gap-1.5 text-[10px] text-(--theme-modal-text)/40"
-                                            >
-                                                {#if elementIcons[charData.element]}
-                                                    <img
-                                                        src={elementIcons[charData.element]}
-                                                        alt={charData.element}
-                                                        class="size-4 shrink-0"
-                                                    />
-                                                {/if}
-                                                <span>{charData.element}</span>
-                                                {#if weaponTypeIcons[charData.weaponType]}
-                                                    <img
-                                                        src={weaponTypeIcons[charData.weaponType]}
-                                                        alt={charData.weaponType}
-                                                        class="size-4 shrink-0 w-icon"
-                                                    />
-                                                {/if}
-                                                <span>{charData.weaponType}</span>
-                                            </span>
-                                        {/if}
-                                    {/if}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Weapon -->
-                        <div class="flex shrink-0 flex-1 flex-col">
-                            <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <div
-                                data-press=""
-                                data-sf="widget"
-                                data-sf-flat
-                                class={mergeClass([
-                                    'relative flex flex-1 cursor-pointer items-center gap-3 rounded-none border px-4 py-2 text-xs transition-colors hover:border-(--theme-accent-bg) hover:bg-[color-mix(in_srgb,var(--theme-modal-text)_5%,var(--sf-mix,var(--theme-input-bg)))]!',
-                                    slot.weapon
-                                        ? 'border-(--theme-divider-border)'
-                                        : 'border-dashed border-(--theme-card-border)',
-                                    !slot.character && !locked ? 'pointer-events-none opacity-40' : ''
-                                ])}
-                                style="--sf-base: var(--theme-input-bg)"
-                                onclick={() => openPicker(i, 'weapon')}
-                            >
-                                <span
-                                    class="absolute right-1.5 top-1.5 z-5 rounded-none bg-(--theme-modal-text) px-[7px] py-[1px] text-[10px] leading-4 font-black tracking-[0.08em] text-(--theme-modal-bg) opacity-75 pointer-events-none"
-                                    >武器</span
-                                >
-                                {#if slot.weapon && weaponIcons[slot.weapon]}
-                                    <img
-                                        src={weaponIcons[slot.weapon]}
-                                        alt={slot.weapon}
-                                        use:fallbackIcon={'/icons/placeholder-weapon.svg'}
-                                        class="size-14 shrink-0 rounded-none object-contain bg-(--theme-card-bg)"
-                                    />
-                                {/if}
-                                <div class="flex flex-col min-w-0 flex-1">
-                                    {#if autoRecommending[i]}
-                                        <span class="text-xs text-(--theme-modal-text)/40">自动推荐中...</span>
-                                    {:else}
-                                        <span
-                                            class="truncate text-xs font-black {!slot.weapon
-                                                ? 'text-(--theme-muted-text)'
-                                                : ''}"
-                                            class:opacity-40={!slot.weapon}
-                                        >
-                                            {slot.weapon ||
-                                                (slot.character ? '点击选择' : locked ? '未设置' : '请先选择角色')}
-                                        </span>
-                                    {/if}
-                                    {#if slot.weapon}
-                                        {@const wpData = weaponMap.get(slot.weapon)}
-                                        {#if wpData}
-                                            <span class="text-xs font-black tracking-wider text-amber-600">
-                                                {'★'.repeat(wpData.star)}
-                                            </span>
-                                        {/if}
-                                    {/if}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- First Echo -->
-                        <div class="flex shrink-0 flex-1 flex-col">
-                            <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <div
-                                data-press=""
-                                data-sf="widget"
-                                data-sf-flat
-                                class={mergeClass([
-                                    'relative flex flex-1 cursor-pointer items-center gap-3 rounded-none border px-4 py-2 text-xs transition-colors hover:border-(--theme-accent-bg) hover:bg-[color-mix(in_srgb,var(--theme-modal-text)_5%,var(--sf-mix,var(--theme-input-bg)))]!',
-                                    slot.echoes[0].name
-                                        ? 'border-(--theme-divider-border)'
-                                        : 'border-dashed border-(--theme-card-border)',
-                                    !slot.character && !locked ? 'pointer-events-none opacity-40' : ''
-                                ])}
-                                style="--sf-base: var(--theme-input-bg)"
-                                onclick={() => openPicker(i, 'echo')}
-                            >
-                                <span
-                                    class="absolute right-1.5 top-1.5 z-5 rounded-none bg-(--theme-modal-text) px-[7px] py-[1px] text-[10px] leading-4 font-black tracking-[0.08em] text-(--theme-modal-bg) opacity-75 pointer-events-none"
-                                    >首位声骸</span
-                                >
-                                {#if slot.echoes[0].name && echoIcons[slot.echoes[0].name]}
-                                    <img
-                                        src={echoIcons[slot.echoes[0].name]}
-                                        alt={slot.echoes[0].name}
-                                        use:fallbackIcon={'/icons/placeholder-echo.svg'}
-                                        class="size-14 shrink-0 rounded-none object-contain bg-(--theme-card-bg)"
-                                    />
-                                {/if}
-                                <span
-                                    class="min-w-0 flex-1 truncate text-xs font-black {!slot.echoes[0].name
-                                        ? 'text-(--theme-muted-text)'
-                                        : ''}"
-                                    class:opacity-40={!slot.echoes[0].name}
-                                >
-                                    {slot.echoes[0].name
-                                        ? `${slot.echoes[0].name} (C${slot.echoes[0].cost})`
-                                        : slot.character
-                                          ? '点击选择'
-                                          : locked
-                                            ? '未设置'
-                                            : '请先选择角色'}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Trigger Sets -->
-                        <div class="flex shrink-0 flex-1 flex-col">
-                            <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <div
-                                data-press=""
-                                data-sf="widget"
-                                data-sf-flat
-                                class={mergeClass([
-                                    'relative flex flex-1 cursor-pointer items-center gap-2 rounded-none border px-4 py-2 text-xs transition-colors hover:border-(--theme-accent-bg) hover:bg-[color-mix(in_srgb,var(--theme-modal-text)_5%,var(--sf-mix,var(--theme-input-bg)))]!',
-                                    slot.triggerSets.length > 0
-                                        ? 'border-(--theme-divider-border)'
-                                        : 'border-dashed border-(--theme-card-border)',
-                                    !slot.character && !locked ? 'pointer-events-none opacity-40' : ''
-                                ])}
-                                style="--sf-base: var(--theme-input-bg)"
-                                onclick={() => openPicker(i, 'sets')}
-                            >
-                                <span
-                                    class="absolute right-1.5 top-1.5 z-5 rounded-none bg-(--theme-modal-text) px-[7px] py-[1px] text-[10px] leading-4 font-black tracking-[0.08em] text-(--theme-modal-bg) opacity-75 pointer-events-none"
-                                    >触发套装</span
-                                >
-                                {#if slot.triggerSets.length > 0}
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        {#each slot.triggerSets as set, si (si)}
-                                            <span
-                                                class="inline-flex items-center gap-1 rounded-none border px-2 py-1 text-[10px] font-black"
-                                                style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                                            >
-                                                {#if echoSetIcons[set.name]}
-                                                    <img
-                                                        src={echoSetIcons[set.name]}
-                                                        alt={set.name}
-                                                        use:fallbackIcon={'/icons/placeholder-echo-set.svg'}
-                                                        class="size-5 shrink-0 rounded-none"
-                                                    />
-                                                {/if}
-                                                <span>{set.name}</span>
-                                                ({set.pieces})
-                                            </span>
-                                        {/each}
-                                    </div>
-                                {:else}
-                                    <span
-                                        class="min-w-0 flex-1 truncate text-xs {slot.triggerSets.length === 0
-                                            ? 'text-(--theme-muted-text)'
-                                            : ''}"
-                                        class:opacity-40={slot.triggerSets.length === 0}
-                                    >
-                                        {slot.character ? '点击选择' : locked ? '未设置' : '请先选择角色'}
-                                    </span>
-                                {/if}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        {/each}
-    </div>
+    {#if wide}
+        <div class="grid min-h-0 flex-1 grid-cols-3 gap-4">
+            {#each localTeam as slot, i (i)}
+                {@const charData = characterMap.get(slot.character ?? '')}
+                <TeamCardWide
+                    {slot}
+                    index={i}
+                    {charData}
+                    weaponData={weaponMap.get(slot.weapon ?? '')}
+                    {portraits}
+                    {characterIcons}
+                    {weaponIcons}
+                    {echoIcons}
+                    {echoSetIcons}
+                    {elementIcons}
+                    {weaponTypeIcons}
+                    {locked}
+                    autoRecommending={autoRecommending[i]}
+                    onPickCharacter={(idx) => openPicker(idx, 'character')}
+                    onPickWeapon={(idx) => openPicker(idx, 'weapon')}
+                    onPickEcho={(idx) => openPicker(idx, 'echo')}
+                    onPickSets={(idx) => openPicker(idx, 'sets')}
+                    onReset={resetSlot}
+                />
+            {/each}
+        </div>
+    {:else}
+        <div class="grid min-h-0 flex-1 grid-rows-[repeat(3,minmax(12rem,1fr))] gap-2 overflow-y-auto">
+            {#each localTeam as slot, i (i)}
+                {@const charData = characterMap.get(slot.character ?? '')}
+                <TeamCardStack
+                    {slot}
+                    index={i}
+                    {charData}
+                    weaponData={weaponMap.get(slot.weapon ?? '')}
+                    {portraits}
+                    {characterIcons}
+                    {weaponIcons}
+                    {echoIcons}
+                    {echoSetIcons}
+                    {elementIcons}
+                    {weaponTypeIcons}
+                    {locked}
+                    autoRecommending={autoRecommending[i]}
+                    onPickCharacter={(idx) => openPicker(idx, 'character')}
+                    onPickWeapon={(idx) => openPicker(idx, 'weapon')}
+                    onPickEcho={(idx) => openPicker(idx, 'echo')}
+                    onPickSets={(idx) => openPicker(idx, 'sets')}
+                    onReset={resetSlot}
+                />
+            {/each}
+        </div>
+    {/if}
 </div>
 
 <CharacterPicker

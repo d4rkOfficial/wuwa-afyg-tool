@@ -151,7 +151,7 @@ for (const c of comps) {
 }
 md.push('')
 md.push(
-    `> 另有 2 个共享 helper：\`$lib/utils/component-style.ts\`（\`mergeComponentsStyle\` / \`joinStyle\` / \`mergeClass\`）、\`$lib/utils/picker-card-class.ts\`（\`pickerCardClass\`）。`
+    `> 另有共享 helper：\`$lib/utils/component-style.ts\`（\`mergeComponentsStyle\` / \`joinStyle\` / \`mergeClass\`）。`
 )
 md.push('')
 

@@ -34,7 +34,7 @@
     /** @desc 卡片色调（语义色描边 + 半透明底；与全局红/主题色口径一致） */
     const cardStyle = (tone: UnsavedChangeItem['tone']): string => {
         if (tone === 'remove')
-            return 'border-color: color-mix(in srgb, #ef4444 55%, transparent); background: color-mix(in srgb, #ef4444 8%, transparent);'
+            return 'border-color: color-mix(in srgb, var(--theme-danger-border) 55%, transparent); background: color-mix(in srgb, var(--theme-danger-bg) 55%, transparent);'
         if (tone === 'create') {
             return 'border-color: color-mix(in srgb, var(--theme-accent-bg) 55%, transparent); background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);'
         }
@@ -50,7 +50,7 @@
 
     const toneClass = (tone: UnsavedChangeItem['tone']): string =>
         tone === 'remove'
-            ? 'text-red-400'
+            ? 'text-(--theme-danger-text)'
             : tone === 'create'
               ? 'text-(--theme-accent-text)'
               : 'text-(--theme-modal-text)/50'
@@ -69,18 +69,18 @@
     <!-- @desc 变更清单：列表 + 卡片（长清单内部滚动，弹窗高度不超过 60vh） -->
     <div class="theme-scrollbar max-h-[55vh] space-y-1.5 overflow-y-auto pr-1">
         {#each items as item (item.key)}
-            <div class="rounded-none border px-2.5 py-2" style={cardStyle(item.tone)}>
+            <div class="rounded-(--radius-sm) border px-2.5 py-2" style={cardStyle(item.tone)}>
                 <div class="flex items-center gap-1.5">
                     <Icon icon={toneIcon(item.tone)} class={['size-3.5 shrink-0', toneClass(item.tone)].join(' ')} />
                     <span class="min-w-0 flex-1 truncate text-xs font-black tracking-tight text-(--theme-modal-text)">
                         {item.title}
                     </span>
                     {#if item.subtitle}
-                        <span class={['shrink-0 text-[10px]', toneClass(item.tone)].join(' ')}>{item.subtitle}</span>
+                        <span class={['shrink-0 text-xs', toneClass(item.tone)].join(' ')}>{item.subtitle}</span>
                     {/if}
                 </div>
                 {#if item.lines.length > 0}
-                    <ul class="mt-1 space-y-0.5 pl-5 text-[10px] text-(--theme-modal-text)/55">
+                    <ul class="mt-1 space-y-0.5 pl-5 text-xs text-(--theme-modal-text)/55">
                         {#each item.lines as line, i (i)}
                             <li class="break-words">· {line}</li>
                         {/each}
@@ -98,7 +98,8 @@
                 bare
                 onclick={ondiscard}
                 backgroundImage=""
-                class="bg-red-500 text-white transition-all hover:brightness-110">不保存</Button
+                class="bg-(--theme-danger-bg) text-(--theme-danger-text) transition-all hover:brightness-110"
+                >不保存</Button
             >
             <Button
                 variant="text"
@@ -106,7 +107,7 @@
                 bare
                 onclick={onsave}
                 backgroundImage="var(--theme-accent-bg)"
-                textColor="var(--theme-accent-text-on-bg, #ffffff)"
+                textColor="var(--theme-accent-text-on-bg)"
                 class="transition-all hover:brightness-125">保存并退出</Button
             >
         </div>

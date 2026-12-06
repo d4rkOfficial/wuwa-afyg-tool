@@ -1,5 +1,5 @@
 import { browser } from '$app/environment'
-import { SHARE_BASE } from '$lib/api/consts'
+import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
 import { dbGet, dbSet } from './db'
 
 export interface WorkshopInstance {
@@ -17,7 +17,7 @@ const KEY = 'workshop'
 /** @desc 鸣算屋转接器：站点同时支持 http/https，默认用 https，避免 https 页面请求明文工坊被浏览器当混合内容拦截 */
 const WUWACALC_CONV_BASE = 'https://wuwacalc-conv.200503.xyz'
 
-const DEFAULT_URLS = [SHARE_BASE, WUWACALC_CONV_BASE]
+const DEFAULT_URLS = [DEFAULT_WORKSHOP_BASE, WUWACALC_CONV_BASE]
 
 const defaultInstances = (): WorkshopInstance[] => DEFAULT_URLS.map((url, i) => ({ id: `ws-${i}`, url }))
 
@@ -40,7 +40,7 @@ const fetchWorkshopTitle = (url: string): Promise<string> => {
     if (existing) return existing
     const job = (async () => {
         try {
-            const res = await fetch(`/api/v1/workshop/title?url=${encodeURIComponent(url)}`)
+            const res = await fetch(`/api/workshop/title?url=${encodeURIComponent(url)}`)
             if (!res.ok) return ''
             const data = (await res.json()) as { title?: unknown }
             return typeof data.title === 'string' ? data.title.trim() : ''
@@ -84,11 +84,17 @@ export async function loadWorkshop() {
         instances = saved.data.instances
         activeId = instances.some((i) => i.id === saved.data.activeId) ? saved.data.activeId : instances[0].id
     }
-    await ensureAllTitles()
+    // 标题抓取是网络请求：读盘返回后后台补齐，不阻塞启动序列
+    void ensureAllTitles()
 }
 
 export function getWorkshopInstances(): WorkshopInstance[] {
     return instances
+}
+
+/** @desc 游戏数据固定工坊（开发态本地、线上椰果工坊），不受分享源切换影响 */
+export function getGameWorkshopUrl(): string {
+    return DEFAULT_WORKSHOP_BASE
 }
 
 export function getActiveWorkshopUrl(): string {
@@ -99,6 +105,7 @@ export function getActiveWorkshopId(): string {
     return instances.some((i) => i.id === activeId) ? activeId : (instances[0]?.id ?? '')
 }
 
+/** @desc 分享源：工程广场、分享、iframe、Buff 集、标准词条都使用当前选中工坊 */
 export function getShareBase(): string {
     return getActiveWorkshopUrl()
 }

@@ -40,7 +40,7 @@ import {
 import { getCharElementMap } from '$lib/data/char-elements.svelte'
 import { customHitRatio } from '$lib/timeline/custom-hit'
 import { parseValueString } from '$lib/utils/parse-value-string'
-import { ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
+import { DAMAGE_TYPES, ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
 import { updateTimeline, updateResultAnalysis, getActiveProject, getProjects } from '$lib/data/project.svelte'
 import { BUTTON_KEY_ORDER, NON_DIRECT_CONFIGS } from '$lib/timeline/consts'
 import { resolveRefLineSeconds, type RefLineLike } from '$lib/timeline/ref-line-timing'
@@ -131,6 +131,18 @@ const readElement = (value: unknown): string | undefined => {
     return element
 }
 
+const readDamageTypes = (value: unknown): string[] | undefined => {
+    if (value === undefined || value === null) return undefined
+    const list = (Array.isArray(value) ? value : [value]).map((v) => str(v)).filter(Boolean)
+    if (list.length === 0) throw new Error('damageTypes 至少需要 1 个伤害类型')
+    for (const type of list) {
+        if (!(DAMAGE_TYPES as readonly string[]).includes(type)) {
+            throw new Error(`damageTypes 取值须为 ${DAMAGE_TYPES.join(' / ')}`)
+        }
+    }
+    return [...new Set(list)]
+}
+
 const customHitView = (hit: CustomHit) => ({
     id: hit.id,
     name: hit.name,
@@ -138,6 +150,7 @@ const customHitView = (hit: CustomHit) => ({
     pctValue: hit.pctValue,
     pctUnit: hit.pctUnit,
     element: hit.element,
+    damageTypes: hit.damageTypes,
     hits: hit.hits ?? 1,
     ratio: customHitRatio(hit)
 })
@@ -469,9 +482,14 @@ defineTool('add_custom_hit', {
                 enum: ['物理', '冷凝', '热熔', '导电', '气动', '衍射', '湮灭'],
                 description: '伤害属性（默认 物理）'
             },
-            hits: { type: 'number', description: '段数（默认 1，整数 1-999）' }
+            hits: { type: 'number', description: '段数（默认 1，整数 1-999）' },
+            damageTypes: {
+                type: 'array',
+                items: { type: 'string' },
+                description: '伤害类型（至少 1 个；取值同 DAMAGE_TYPES）'
+            }
         },
-        required: ['character', 'name']
+        required: ['character', 'name', 'damageTypes']
     },
     handler: (args) => {
         const character = str(args.character)
@@ -495,6 +513,7 @@ defineTool('add_custom_hit', {
             pctValue,
             pctUnit: readPctUnit(args.pctUnit) ?? '攻击%',
             element: readElement(args.element) ?? '物理',
+            damageTypes: readDamageTypes(args.damageTypes) ?? ['其它类型伤害'],
             hits
         }
         addCustomHit(character, hit)
@@ -524,7 +543,12 @@ defineTool('update_custom_hit', {
                 enum: ['物理', '冷凝', '热熔', '导电', '气动', '衍射', '湮灭'],
                 description: '新的伤害属性'
             },
-            hits: { type: 'number', description: '新的段数（整数 1-999）' }
+            hits: { type: 'number', description: '新的段数（整数 1-999）' },
+            damageTypes: {
+                type: 'array',
+                items: { type: 'string' },
+                description: '新的伤害类型（至少 1 个）'
+            }
         },
         required: ['character', 'hitName']
     },
@@ -557,6 +581,8 @@ defineTool('update_custom_hit', {
         if (element !== undefined) patch.element = element
         const hits = readHits(args.hits)
         if (hits !== undefined) patch.hits = hits
+        const damageTypes = readDamageTypes(args.damageTypes)
+        if (damageTypes !== undefined) patch.damageTypes = damageTypes
 
         if (Object.keys(patch).length === 0) throw new Error('没有需要修改的字段')
         const finalFlat = patch.flatValue ?? source.flatValue

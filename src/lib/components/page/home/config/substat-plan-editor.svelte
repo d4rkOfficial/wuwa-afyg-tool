@@ -6,7 +6,7 @@
     import type { ComponentsProps } from '$lib/types'
     import type { EchoSlotConfig } from '$lib/calc/config.types'
     import EchoSlotCard from './echo-slot-card.svelte'
-    import Button from '$lib/components/ui/button.svelte'
+    import Icon from '@iconify/svelte'
     import SubstatPickerModal from './substat-picker-modal.svelte'
     import MainStatPickerModal from './main-stat-picker-modal.svelte'
     import RandomEnhanceModal from './random-enhance-modal.svelte'
@@ -96,12 +96,16 @@
     }
 </script>
 
-<div class="flex flex-col gap-3 {className ?? ''}" style={styleProp || ''}>
+<div
+    class="theme-scrollbar flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1 {className ?? ''}"
+    style={styleProp || ''}
+>
     <!-- 五张声骸卡片打横一排（窄屏时整排横向滚动，卡片平分可用宽度） -->
-    <div class="theme-scrollbar -mb-1 flex min-h-0 gap-3 overflow-x-auto pb-1">
+    <div class="theme-scrollbar -mb-1 flex shrink-0 items-start gap-3 overflow-x-auto pb-1">
         {#each draft as slot, si (si)}
             <EchoSlotCard
-                class="flex-1"
+                index={si}
+                class="w-[300px] shrink-0"
                 {slot}
                 reserveSubstatRows
                 otherCost={totalCost - slot.cost}
@@ -116,32 +120,40 @@
         {/each}
     </div>
 
-    <div class="flex shrink-0 flex-wrap items-center gap-2">
-        <span class="text-[10px] {costOk ? 'text-(--theme-modal-text)/40' : 'text-red-500'}"
-            >cost 合计 <span class="font-black">{totalCost}</span>/12</span
+    <div class="bento-flat flex flex-wrap items-center gap-3 rounded-xl p-2.5">
+        <span
+            class="flex items-center gap-1.5 text-sm font-black tabular-nums {costOk
+                ? 'text-(--theme-card-text)/55'
+                : 'text-(--theme-danger-text)'}"
         >
-        <span class="text-[10px] {standard && !substatOk ? 'text-red-500' : 'text-(--theme-modal-text)/40'}"
-            >副词条 <span class="font-black">{totalSubstats}</span> 条{#if standard}（标准14词条需恰好 {STANDARD_SUBSTAT_TOTAL}
-                条）{/if}</span
+            <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0" />
+            <span>{totalCost}</span>
+            <span class="text-xs opacity-60">/12</span>
+        </span>
+        <span
+            class="flex items-center gap-1.5 text-sm font-black tabular-nums {standard && !substatOk
+                ? 'text-(--theme-danger-text)'
+                : 'text-(--theme-card-text)/55'}"
         >
+            <Icon icon="mdi:format-list-bulleted" class="size-4 shrink-0" />
+            <span>{totalSubstats}</span>
+            {#if standard}
+                <span class="text-xs opacity-60">/ {STANDARD_SUBSTAT_TOTAL}</span>
+            {/if}
+        </span>
         <span class="flex-1"></span>
-        <Button
-            variant="text"
-            size="none"
-            bare
-            surface="none"
+        <button
+            type="button"
+            data-press=""
             onclick={oncancel}
-            data-sf="widget"
-            data-sf-flat
-            backgroundImage="transparent"
-            class="shrink-0 gap-1 border border-(--theme-divider-border) px-2.5 py-1 text-[10px] text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
-            style="--sf-base: var(--theme-input-bg);">取消</Button
+            class="shrink-0 rounded-lg border border-(--theme-card-border) px-3 py-1.5 text-sm text-(--theme-card-text)/60 transition-colors hover:text-(--theme-card-text)"
+            >取消</button
         >
         <button
             onclick={() => onsave(cloneSlots(draft))}
             disabled={!costOk || !substatOk || saving}
-            class="inline-flex shrink-0 items-center gap-1 rounded-none px-2.5 py-1 text-[10px] font-medium transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
-            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg, #fff);">保存</button
+            class="inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-black transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+            style="background: var(--theme-accent-bg); color: var(--theme-accent-text-on-bg);">保存</button
         >
     </div>
 </div>

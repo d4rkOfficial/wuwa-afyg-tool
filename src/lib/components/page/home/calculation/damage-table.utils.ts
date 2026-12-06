@@ -10,7 +10,6 @@
  * 故此处按该层的写法自律（纯函数、入参不可重赋值、只用 `const` 与箭头函数），但规则本身不强制。
  */
 import { resolveDamageTypes, zoneConditionMet, type ConditionProfile } from '$lib/calc/compute'
-import { inferDamageTypes } from '$lib/calc/utils'
 import {
     isEffectEntry,
     formulaAcceptsRef,
@@ -22,6 +21,7 @@ import {
 import { DAMAGE_TYPE_SHORT } from '$lib/calc/calculation.consts'
 import { actionRefLabel } from '$lib/calc/display-meta'
 import type { BuffConf, BuffZoneValue, DamageEntry } from '$lib/calc/calculation.types'
+import type { CharacterInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
 
 /** @desc 直伤判定的最小入参（两个表的入参都是 `DamageEntry`，此处放宽便于共用） */
@@ -48,49 +48,38 @@ export const buildCharToIdx = (team: readonly CharSlot[]): Record<string, number
 export const entryCharIdx = (entry: Pick<DamageEntry, 'character'>, charToIdx: Record<string, number>): number =>
     entry.character ? (charToIdx[entry.character] ?? -1) : -1
 
-/** @desc `resolveDamageTypes` 的实参类型（避免在此重述 charInfo / echoDesc 的具体形状） */
-type ResolveArgs = Parameters<typeof resolveDamageTypes>
-/** @desc 角色信息表（伤害类型推导规则 2 需要） */
-type CharInfoMap = ResolveArgs[2]
-
 /**
- * @desc 条目 → 生效伤害类型：`resolveDamageTypes()` 只依赖条目与角色/声骸信息，与具体 buff 无关，
- * 不该按「条目 × buff」重算。两个视图共用同一口径与同一次记忆。
- *
- * **非直伤条目（处决/响应/效应）也要收进来**：引擎给它们的乘区条件判定传的就是解析后的伤害类型
- * （效应 → `效应伤害`、处决/响应 → 推断类型），拉表若在这里跳过它们，条件过滤就失去了上下文，
- * 会把「带属性/类型条件的乘区」一律判成不匹配（实测：效应条目上带「导电/效应」条件的加深 buff
- * 被默认开启的「可用Buff」过滤挡掉、挂不上）。本 Map 只服务于条件判定，**不用于展示** ——
- * 展示仍走 `entryDamageTypeMap`（用户显式）与 `inferredDamageTypeMap`（自动推导）。
+ * @desc 条目 → 生效伤害类型（只读 `entry.damageTypes`，与引擎同一口径）。
+ * 保留后三个可选参数只为兼容既有调用；不再读角色 / 声骸文案。
  */
 export const buildDamageTypesByEntry = (
     damageEntries: readonly DamageEntry[],
-    entryDamageTypeMap: ResolveArgs[1],
-    charInfoMap: CharInfoMap,
-    echoDescByEntry: ResolveArgs[3]
+    _entryDamageTypeMap?: Record<string, string[]>,
+    _charInfoMap?: Record<string, CharacterInfo>,
+    _echoDescByEntry?: Record<string, string>
 ): Map<string, string[]> => {
     const m = new Map<string, string[]>()
-    for (const e of damageEntries) {
-        m.set(e.id, resolveDamageTypes(e, entryDamageTypeMap, charInfoMap, echoDescByEntry))
-    }
+    for (const e of damageEntries)
+        m.set(e.id, resolveDamageTypes(e, _entryDamageTypeMap, _charInfoMap, _echoDescByEntry))
     return m
 }
 
-/** @desc 单条目的自动推导伤害类型（未手填伤害类型时展示推导结果；规则 2 需要角色/声骸技能文案） */
+/** @desc 单条目的生效伤害类型（工坊 info 或自定义直伤已写入） */
 export const inferredDamageTypesOf = (
     entry: DamageEntry,
-    charInfoMap: CharInfoMap,
-    echoDescByEntry: Record<string, string>
-): string[] =>
-    inferDamageTypes(entry, entry.character ? charInfoMap?.[entry.character] : undefined, echoDescByEntry[entry.id])
+    _charInfoMap?: Record<string, CharacterInfo>,
+    _echoDescByEntry?: Record<string, string>
+): string[] => resolveDamageTypes(entry, undefined, _charInfoMap, _echoDescByEntry)
 
-/** @desc 全表「条目 → 自动推导伤害类型」映射 */
+/** @desc 全表「条目 → 伤害类型」映射 */
 export const buildInferredDamageTypeMap = (
     damageEntries: readonly DamageEntry[],
-    charInfoMap: CharInfoMap,
-    echoDescByEntry: Record<string, string>
+    _charInfoMap?: Record<string, CharacterInfo>,
+    _echoDescByEntry?: Record<string, string>
 ): Record<string, string[]> =>
-    Object.fromEntries(damageEntries.map((e) => [e.id, inferredDamageTypesOf(e, charInfoMap, echoDescByEntry)]))
+    Object.fromEntries(
+        damageEntries.map((e) => [e.id, resolveDamageTypes(e, undefined, _charInfoMap, _echoDescByEntry)])
+    )
 
 /** @desc 伤害类型短名（查不到时回落原值） */
 export const damageTypeShort = (dt: string): string => DAMAGE_TYPE_SHORT[dt as keyof typeof DAMAGE_TYPE_SHORT] ?? dt

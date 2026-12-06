@@ -219,7 +219,7 @@ describe('归属轴：出伤者档与归属槽位无关', () => {
             (rule) => rule.kind === 'zoneCompare'
         )
 
-    it('本角色档重指到主人在配队里的槽位', () => {
+    it('本角色档重指到主人在编队里的槽位', () => {
         assert.deepEqual(importRules(0, 1), [cmp(1)], '「本角色」跟着主人走')
     })
 
@@ -227,7 +227,7 @@ describe('归属轴：出伤者档与归属槽位无关', () => {
         assert.deepEqual(importRules(-1, 1), [cmp(-1)])
     })
 
-    it('实体不在配队里：本角色档丢弃，出伤者档照常保留', () => {
+    it('实体不在编队里：本角色档丢弃，出伤者档照常保留', () => {
         assert.deepEqual(importRules(0, -1), [], '没有归属就不留「本角色」档')
         assert.deepEqual(importRules(-1, -1), [cmp(-1)], '出伤者与实体归属无关，不能跟着一起丢')
     })
@@ -277,6 +277,6 @@ describe('归属轴：出伤者档与归属槽位无关', () => {
         } as unknown as BuffLibraryEntity
         importBuffSetsWithDecisions(buildEntityImportItems(entity, TEAM), {}, -1, TEAM.length)
         const written = getAllBuffConfs().find((s) => s.name.endsWith('转模本角色'))
-        assert.equal(written?.zones[0]?.ref?.characterIdx, 0, '本角色 = 该套装在配队里的首个主人')
+        assert.equal(written?.zones[0]?.ref?.characterIdx, 0, '本角色 = 该套装在编队里的首个主人')
     })
 })

@@ -88,8 +88,8 @@
             <div class="h-full rounded-full" style="width: {fillPct}%; background: {activeColor};"></div>
         </div>
         <div
-            class="pointer-events-none absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-none px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap tabular-nums"
-            style="left: clamp(1.25rem, {fillPct}%, calc(100% - 1.25rem)); background: {activeColor}; color: var(--theme-accent-text-on-bg, #ffffff);"
+            class="pointer-events-none absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-sm px-1.5 py-0.5 text-xs font-black whitespace-nowrap tabular-nums"
+            style="left: clamp(1.25rem, {fillPct}%, calc(100% - 1.25rem)); background: {activeColor}; color: var(--theme-accent-text-on-bg);"
         >
             {valueText}
         </div>
@@ -117,11 +117,11 @@
             style={trackStyle}
             class={mergeClass([TRACK_CLASS, 'min-w-0 flex-1'])}
         />
-        <span class="shrink-0 font-mono text-[11px] text-(--theme-accent-text)">{valueText}</span>
+        <span class="shrink-0 font-mono text-xs text-(--theme-accent-text)">{valueText}</span>
     </div>
 {:else}
     <div class={className} style={styleProp}>
-        <span class="mb-2 flex items-center justify-between text-[11px] text-(--theme-modal-text)/55">
+        <span class="mb-2 flex items-center justify-between text-xs text-(--theme-modal-text)/55">
             {#if labelSnippet}{@render labelSnippet()}{:else}<span>{label}</span>{/if}
             <span class="font-mono text-(--theme-accent-text)">{valueText}</span>
         </span>
@@ -137,7 +137,7 @@
             class={mergeClass([TRACK_CLASS, 'w-full'])}
         />
         {#if captions}
-            <div class="mt-1 flex justify-between text-[9px] text-(--theme-modal-text)/25">{@render captions()}</div>
+            <div class="mt-1 flex justify-between text-xs text-(--theme-modal-text)/25">{@render captions()}</div>
         {/if}
     </div>
 {/if}

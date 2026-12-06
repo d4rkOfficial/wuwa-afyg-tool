@@ -8,8 +8,7 @@ import {
     getEchoInfo,
     getEchoSetInfo
 } from '$lib/api/data-cache'
-import { ApiError, fetchApiJson } from '$lib/api/local-api'
-import { providerQuery } from '$lib/api/provider'
+import { GameApiError, gameFetch } from '$lib/api/client'
 import { getBuffEntities } from '$lib/data/buff-library.svelte'
 import { getAllBuffConfs } from '$lib/project/calculation.store.svelte'
 import { ZONE_DEFS, ZONE_MAP, ZONE_REF_DEFS, ZONE_REF_MAP } from '$lib/calc/calculation.consts'
@@ -71,15 +70,19 @@ function includesQuery(name: string, query: string): boolean {
 /** @desc 生成器角色信息统一走 v1 纯文本接口，避免把界面富文本带入模型上下文 */
 const getCharacterInfoForGeneration = async (entityName: string): Promise<unknown> => {
     try {
-        return await fetchApiJson<unknown>(`/api/v1/info/character/${encodeURIComponent(entityName)}${providerQuery()}`)
+        const raw = await gameFetch<unknown>(`/info/character/${encodeURIComponent(entityName)}`)
+        // 工坊 info 响应是 { info, ... }；兼容直接返回 info 对象的旧模拟
+        if (raw && typeof raw === 'object' && 'info' in raw) {
+            const envelope = raw as { info?: unknown }
+            return envelope.info ?? { error: '角色数据不可用' }
+        }
+        return raw
     } catch (e) {
-        // 在线部署抛 ApiError（带 HTTP 状态，文案与改造前一致）；静态包在浏览器内解析，
-        // 失败时是 provider 的原始错误，把它的 message 原样带上
-        if (e instanceof ApiError)
+        if (e instanceof GameApiError)
             return {
-                error: e.status === 404 ? `未找到角色「${entityName}」` : `v1 接口失败（HTTP ${e.status}）`
+                error: e.status === 404 ? `未找到角色「${entityName}」` : `工坊数据失败（HTTP ${e.status}）`
             }
-        return { error: `v1 接口失败（${e instanceof Error ? e.message : String(e)}）` }
+        return { error: `工坊数据失败（${e instanceof Error ? e.message : String(e)}）` }
     }
 }
 
@@ -575,6 +578,7 @@ export function summarizeAiInfo(entityType: GenerateEntityType, info: unknown): 
                 element: o.element,
                 weaponType: o.weaponType,
                 skills: o.skills,
+                inherentSkills: o.inherentSkills,
                 statNodes: o.statNodes,
                 chains: o.chains
             }

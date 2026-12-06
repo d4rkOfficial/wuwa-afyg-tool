@@ -270,6 +270,7 @@ const entry = (patch: Partial<DamageEntry> & Pick<DamageEntry, 'id'>): DamageEnt
     damageElement: '冷凝',
     sourceTimelineBlockId: 'blk',
     hits: 1,
+    damageTypes: ['普攻伤害'],
     ...patch
 })
 
@@ -291,7 +292,8 @@ const entries: DamageEntry[] = [
         formula: 'tune',
         ratioValue: 1600,
         damageBaseType: '偏谐系数',
-        damageElement: '物理'
+        damageElement: '物理',
+        damageTypes: ['处决']
     }),
     // e5：偏谐响应（系数基类 · 同一条公式）
     entry({
@@ -302,7 +304,8 @@ const entries: DamageEntry[] = [
         formula: 'tune',
         ratioValue: 400,
         damageBaseType: '偏谐系数',
-        damageElement: '冷凝'
+        damageElement: '冷凝',
+        damageTypes: ['处决']
     }),
     // e6：效应伤害（层数倍率在条目生成时折算 + 独立基础值）
     entry({
@@ -314,7 +317,8 @@ const entries: DamageEntry[] = [
         formula: 'effect',
         ratioValue: 249.51,
         damageBaseType: '效应系数',
-        damageElement: '衍射'
+        damageElement: '衍射',
+        damageTypes: ['效应伤害']
     }),
     // e7：固定值条目（旁路全部乘区）
     entry({ id: 'e7', ratioValue: 5000, ratioUnit: 'fixed', damageBaseType: '固定' }),

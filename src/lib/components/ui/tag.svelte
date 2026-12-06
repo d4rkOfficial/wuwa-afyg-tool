@@ -16,7 +16,7 @@
 
     let { class: className, style: styleProp, children }: Props = $props()
     const tagClass = $derived(
-        mergeClass(['rounded-none px-1 text-[10px] leading-tight text-(--theme-modal-text)/70', className])
+        mergeClass(['rounded-sm px-1 text-xs leading-tight text-(--theme-modal-text)/70', className])
     )
 </script>
 

@@ -1,12 +1,19 @@
 import { browser } from '$app/environment'
 import { dbGet, dbSet } from './db'
-import { getConditionProfile, getCalcState } from '$lib/project/calculation.store.svelte'
+import { getBuffConfigState, getCalcTableState, getConditionProfile } from '$lib/project/calculation.store.svelte'
 import { getTimelineState } from '$lib/project/timeline.store.svelte'
 import { getConfig } from '$lib/project/config.store.svelte'
-import type { Project, CharSlot, PhaseKey, ResultAnalysisData } from '$lib/types/project'
+import type {
+    BuffConfigState,
+    CalcTableState,
+    Project,
+    CharSlot,
+    PhaseKey,
+    ResultAnalysisData
+} from '$lib/types/project'
 import { PROJECT_VERSION } from '$lib/types/project'
-import type { TimelineData } from '$lib/calc/timeline.types'
 import type { CalcState } from '$lib/calc/calculation.types'
+import type { TimelineData } from '$lib/calc/timeline.types'
 import type { ConfigState } from '$lib/calc/config.types'
 import { conditionProfileFromTeam, migrateProject, toPlainProject, PHASE_ORDER } from '$src/migration'
 import { clearProjectSession } from './view-session'
@@ -26,6 +33,7 @@ function cloneEncounterPhase(target: Project, source: Project, phase: PhaseKey):
         data: from.data ? toPlain(from.data) : null
     })
     if (phase === 'timeline') target.encounter.timeline = copyOne(source.encounter.timeline)
+    else if (phase === 'buff') target.encounter.buff = copyOne(source.encounter.buff)
     else if (phase === 'calculation') target.encounter.calculation = copyOne(source.encounter.calculation)
     else target.encounter.config = copyOne(source.encounter.config)
 }
@@ -49,10 +57,16 @@ function syncLegacyIntoNew(p: Project): Project {
                 data: (phases.timeline.data ?? null) as TimelineData | null
             }
         }
+        if (phases.buff) {
+            enc.buff = {
+                locked: phases.buff.locked,
+                data: (phases.buff.data ?? null) as BuffConfigState | null
+            }
+        }
         if (phases.calculation) {
             enc.calculation = {
                 locked: phases.calculation.locked,
-                data: (phases.calculation.data ?? null) as CalcState | null
+                data: (phases.calculation.data ?? null) as CalcTableState | null
             }
         }
         if (phases.config) {
@@ -87,6 +101,7 @@ function applyDerivedViews(p: Project): Project {
     p.phases = {
         team: { locked: p.encounter.teamLocked, data: null },
         timeline: { locked: p.encounter.timeline.locked, data: p.encounter.timeline.data },
+        buff: { locked: p.encounter.buff.locked, data: p.encounter.buff.data },
         calculation: { locked: p.encounter.calculation.locked, data: p.encounter.calculation.data },
         config: { locked: p.encounter.config.locked, data: p.encounter.config.data }
     }
@@ -187,17 +202,19 @@ function mergeLiveStateIntoEncounter(project: Project): void {
     if (project.id !== activeId) return
     const mirrors: { phase: PhaseKey; data: unknown }[] = [
         { phase: 'timeline', data: getTimelineState() },
-        { phase: 'calculation', data: getCalcState() },
+        { phase: 'buff', data: getBuffConfigState() },
+        { phase: 'calculation', data: getCalcTableState() },
         { phase: 'config', data: getConfig() }
     ]
     for (const { phase, data } of mirrors) {
         if (data === undefined) continue
         if (phase === 'timeline') project.encounter.timeline.data = toPlain(data) as TimelineData
-        else if (phase === 'calculation') {
-            const state = toPlain(data) as CalcState
-            project.encounter.calculation.data = state
-            // 与 updateCalculation 同口径：拉表实例也同步到真源（复制 / 导出读的是 project.buffs）
-            if (state.buffSets) project.buffs = state.buffSets
+        else if (phase === 'buff') {
+            const state = toPlain(data) as BuffConfigState
+            project.encounter.buff.data = state
+            project.buffs = state.buffSets
+        } else if (phase === 'calculation') {
+            project.encounter.calculation.data = toPlain(data) as CalcTableState
         } else project.encounter.config.data = toPlain(data) as ConfigState
     }
 }
@@ -218,18 +235,20 @@ export async function cloneProject(id: string, newName: string, selectedPhases: 
         }
     }
 
+    // 拉表依赖增益数据：只勾拉表时也一并复制增益，避免绑定指向不存在的 Buff
+    const phasesToClone = selectedPhases.includes('calculation')
+        ? [...new Set([...selectedPhases, 'buff' as PhaseKey])]
+        : selectedPhases
     for (const phase of PHASE_ORDER) {
         if (phase === 'team') continue
-        if (selectedPhases.includes(phase)) {
+        if (phasesToClone.includes(phase)) {
             cloneEncounterPhase(newProject, source, phase)
         }
     }
     newProject.encounter.teamLocked = source.encounter.teamLocked
 
-    // 拉表页数据（Buff 实例 / 绑定 / 条目配置）随 calculation 阶段克隆
-    if (selectedPhases.includes('calculation')) {
-        newProject.buffs = toPlain(source.buffs)
-    }
+    // Buff 实例随增益阶段克隆；拉表阶段只带绑定与显示名
+    newProject.buffs = phasesToClone.includes('buff') ? toPlain(source.buffs) : []
 
     newProject.customSkillHits = JSON.parse(JSON.stringify(source.customSkillHits ?? {}))
     if ((selectedPhases as string[]).includes('result')) {
@@ -300,12 +319,20 @@ export async function updateTimeline(data: TimelineData) {
     await persist()
 }
 
+/** @desc 写入增益 + 拉表两份阶段快照（计算 store 同时持有这两部分状态） */
 export async function updateCalculation(data: CalcState) {
     const project = projects.find((p) => p.id === activeId)
     if (!project) return
-    project.encounter.calculation.data = data
-    project.phases.calculation.data = data
-    if (data.buffSets) project.buffs = data.buffSets
+    const buffData: BuffConfigState = {
+        buffSets: data.buffSets ?? [],
+        ...(data.buffTree ? { buffTree: data.buffTree } : {})
+    }
+    project.encounter.buff.data = buffData
+    project.encounter.calculation.data = {
+        damageEntryBuffSetIds: data.damageEntryBuffSetIds ?? {},
+        ...(data.damageEntryDisplayNames ? { damageEntryDisplayNames: data.damageEntryDisplayNames } : {})
+    }
+    project.buffs = buffData.buffSets
     applyDerivedViews(project)
     await persist()
 }
@@ -368,6 +395,7 @@ export async function unlockPhase(id: string, phase: PhaseKey) {
 function setPhaseLocked(project: Project, phase: PhaseKey, locked: boolean): void {
     if (phase === 'team') project.encounter.teamLocked = locked
     else if (phase === 'timeline') project.encounter.timeline.locked = locked
+    else if (phase === 'buff') project.encounter.buff.locked = locked
     else if (phase === 'calculation') project.encounter.calculation.locked = locked
     else project.encounter.config.locked = locked
     project.phases[phase].locked = locked
@@ -377,6 +405,7 @@ function setPhaseLocked(project: Project, phase: PhaseKey, locked: boolean): voi
 function readPhaseLocked(project: Project, phase: PhaseKey): boolean {
     if (phase === 'team') return project.encounter.teamLocked
     if (phase === 'timeline') return project.encounter.timeline.locked
+    if (phase === 'buff') return project.encounter.buff.locked
     if (phase === 'calculation') return project.encounter.calculation.locked
     return project.encounter.config.locked
 }
@@ -385,6 +414,7 @@ function readPhaseLocked(project: Project, phase: PhaseKey): boolean {
 function readPhaseData(project: Project, phase: PhaseKey): unknown {
     if (phase === 'team') return null
     if (phase === 'timeline') return project.encounter.timeline.data
+    if (phase === 'buff') return project.encounter.buff.data
     if (phase === 'calculation') return project.encounter.calculation.data
     return project.encounter.config.data
 }
@@ -436,8 +466,8 @@ export function buildExportFile(
         data.conditionProfile = conditionProfileFromTeam(project.team)
     }
     data.customSkillHits = project.customSkillHits ?? {}
-    // 拉表页 Buff 实例：随 calculation 阶段导出（一切皆 buff 的新结构）
-    if (selected.includes('calculation')) {
+    // 顶层 buffs 继续导出，供旧版工坊与旧版工具箱读取
+    if (selected.includes('buff') || selected.includes('calculation')) {
         data.buffs = project.buffs ?? []
     }
     const phases: Record<string, { locked: boolean; data: unknown }> = {}
