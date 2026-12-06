@@ -363,7 +363,7 @@
                         <div
                             tabindex={group.type === '谐度破坏' || isResponseHit ? -1 : 0}
                             class={[
-                                'relative flex flex-col gap-1.5 rounded-xl border bg-(--theme-card-bg) px-4 py-2.5 text-xs shadow-sm transition-colors',
+                                'relative flex min-h-20 flex-col gap-1.5 rounded-xl border bg-(--theme-card-bg) px-4 py-2.5 text-xs shadow-sm transition-colors',
                                 group.type === '谐度破坏' || isResponseHit
                                     ? 'border-(--theme-divider-border) opacity-40 cursor-not-allowed select-none text-(--theme-modal-text)/60'
                                     : getSkillPickerSelected().has(key)
@@ -409,7 +409,7 @@
                                 {/if}
                             </div>
                             <div class="text-xs text-(--theme-modal-text)/45">{hit.ratio}</div>
-                            <div class="mt-1 flex items-center justify-between gap-2">
+                            <div class="absolute inset-x-4 bottom-2 flex items-center justify-between gap-2">
                                 {#if group.type === '自定义'}
                                     <div class="flex items-center gap-1">
                                         <button
