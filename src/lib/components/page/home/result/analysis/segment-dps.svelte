@@ -264,7 +264,9 @@
                             style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); background: {activeRange ===
                             si
                                 ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
-                                : 'transparent'};"
+                                : si % 2 === 1
+                                  ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
+                                  : 'transparent'};"
                             onclick={() => (selectedRange = si)}
                             role="button"
                             tabindex="0"

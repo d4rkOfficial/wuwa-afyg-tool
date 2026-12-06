@@ -268,7 +268,10 @@
             </div>
 
             <div class={layout === 'list' ? 'min-w-0 pt-2' : 'mt-auto min-w-0 pt-3'}>
-                <div class="break-all text-sm font-black leading-snug" style="color: var(--theme-card-text);">
+                <div
+                    class="break-all text-sm font-black leading-snug"
+                    style="color: var(--theme-card-text); white-space: normal; overflow-wrap: anywhere; word-break: break-word;"
+                >
                     {item.name}
                 </div>
             </div>

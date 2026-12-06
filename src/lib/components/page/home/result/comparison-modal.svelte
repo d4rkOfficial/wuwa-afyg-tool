@@ -808,25 +808,27 @@
             {/if}
 
             <!-- ── 队伍出伤曲线（常驻渲染，同图叠加）── -->
-            <section class="bento-flat p-4">
-                <div class="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <Icon
-                        icon="mdi:chart-timeline-variant"
-                        class="size-4 shrink-0"
-                        style="color: var(--theme-accent-text);"
-                    />
-                    <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">队伍出伤曲线</h3>
-                    <Tabs
-                        items={CURVE_TABS}
-                        value={curveTab}
-                        onchange={pickCurveTab}
-                        backgroundImage="var(--theme-accent-bg)"
-                        textColor="var(--theme-accent-text-on-bg)"
-                        class={TABS_COMPACT_CLASS}
-                    />
-                </div>
-                <div class="h-56"><canvas bind:this={curveCanvas}></canvas></div>
-            </section>
+            {#if points.length > 0}
+                <section class="bento-flat p-4">
+                    <div class="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <Icon
+                            icon="mdi:chart-timeline-variant"
+                            class="size-4 shrink-0"
+                            style="color: var(--theme-accent-text);"
+                        />
+                        <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">队伍出伤曲线</h3>
+                        <Tabs
+                            items={CURVE_TABS}
+                            value={curveTab}
+                            onchange={pickCurveTab}
+                            backgroundImage="var(--theme-accent-bg)"
+                            textColor="var(--theme-accent-text-on-bg)"
+                            class={TABS_COMPACT_CLASS}
+                        />
+                    </div>
+                    <div class="h-56"><canvas bind:this={curveCanvas}></canvas></div>
+                </section>
+            {/if}
 
             {#if points.length > 0}
                 <!-- ── 配置 + DPS + 总伤 卡片组（并排；数值随下方选中的时段切换）── -->
@@ -1048,50 +1050,56 @@
                     </div>
                 </section>
             {:else}
-                <div class="flex flex-col items-center gap-2 py-12 text-center text-sm opacity-50">
-                    <Icon icon="mdi:plus-circle-outline" class="size-8" />
+                <div
+                    class="flex min-h-[55vh] flex-col items-center justify-center gap-3 text-center text-sm opacity-50"
+                >
+                    <Icon icon="mdi:plus-circle-outline" class="size-12" />
                     <span>暂无对比配置</span>
                 </div>
             {/if}
 
-            <!-- ── 伤害占比（常驻，条形图）：全队占比 + 每角色直伤类型占比 ── -->
-            <section class="bento-flat p-4">
-                <div class="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <Icon
-                        icon="mdi:compare-horizontal"
-                        class="size-4 shrink-0"
-                        style="color: var(--theme-accent-text);"
-                    />
-                    <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">全队伤害占比</h3>
-                    <Tabs
-                        items={SHARE_TABS}
-                        value={shareMode}
-                        onchange={pickShareMode}
-                        backgroundImage="var(--theme-accent-bg)"
-                        textColor="var(--theme-accent-text-on-bg)"
-                        class={TABS_COMPACT_CLASS}
-                    />
-                </div>
-                <div style="height: {Math.max(180, barConfigs.length * 44)}px;">
-                    <canvas bind:this={teamShareCanvas}></canvas>
-                </div>
-            </section>
+            {#if points.length > 0}
+                <!-- ── 伤害占比（常驻，条形图）：全队占比 + 每角色直伤类型占比 ── -->
+                <section class="bento-flat p-4">
+                    <div class="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <Icon
+                            icon="mdi:compare-horizontal"
+                            class="size-4 shrink-0"
+                            style="color: var(--theme-accent-text);"
+                        />
+                        <h3 class="text-lg font-black tracking-tight text-(--theme-modal-text)">全队伤害占比</h3>
+                        <Tabs
+                            items={SHARE_TABS}
+                            value={shareMode}
+                            onchange={pickShareMode}
+                            backgroundImage="var(--theme-accent-bg)"
+                            textColor="var(--theme-accent-text-on-bg)"
+                            class={TABS_COMPACT_CLASS}
+                        />
+                    </div>
+                    <div style="height: {Math.max(180, barConfigs.length * 44)}px;">
+                        <canvas bind:this={teamShareCanvas}></canvas>
+                    </div>
+                </section>
 
-            <section class="bento-flat p-4">
-                <div class="mb-2 text-lg font-black tracking-tight text-(--theme-modal-text)">角色直伤类型伤害占比</div>
-                <div class="space-y-4">
-                    {#each team as slot, si (si)}
-                        <div>
-                            <div class="mb-1 text-xs opacity-60">
-                                {slot.character ?? `槽${si + 1}`}
+                <section class="bento-flat p-4">
+                    <div class="mb-2 text-lg font-black tracking-tight text-(--theme-modal-text)">
+                        角色直伤类型伤害占比
+                    </div>
+                    <div class="space-y-4">
+                        {#each team as slot, si (si)}
+                            <div>
+                                <div class="mb-1 text-xs opacity-60">
+                                    {slot.character ?? `槽${si + 1}`}
+                                </div>
+                                <div style="height: {Math.max(140, barConfigs.length * 44)}px;">
+                                    <canvas bind:this={charTypeCanvases[String(si)]}></canvas>
+                                </div>
                             </div>
-                            <div style="height: {Math.max(140, barConfigs.length * 44)}px;">
-                                <canvas bind:this={charTypeCanvases[String(si)]}></canvas>
-                            </div>
-                        </div>
-                    {/each}
-                </div>
-            </section>
+                        {/each}
+                    </div>
+                </section>
+            {/if}
         {/if}
     </div>
 {/snippet}
@@ -1100,9 +1108,6 @@
     <div
         class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-(--theme-card-border) bg-(--theme-card-bg)"
     >
-        <div class="flex flex-wrap items-center gap-2 border-b border-(--theme-divider-border) p-3">
-            {@render header()}
-        </div>
         {@render body()}
     </div>
 {:else}
