@@ -612,6 +612,12 @@
     let lastMouseX = 0
     let lastMouseY = 0
 
+    /** @desc 框选层挂到 body：祖先有 transform / backdrop-filter 时 fixed 会相对祖先定位，造成选区偏移 */
+    const portal = (node: HTMLElement) => {
+        document.body.appendChild(node)
+        return { destroy: () => node.remove() }
+    }
+
     /** @desc 重置框选状态（拖入禁区/鼠标松开时调用，不应用选中） */
     function cancelSelection() {
         selStart = null
@@ -1013,6 +1019,7 @@
         {#if selRect}
             <!-- 框选范围指示（GPU 模式用 transform 定位走合成层） -->
             <div
+                use:portal
                 class="pointer-events-none fixed z-(--z-modal)"
                 style="{gpuAccel
                     ? `left:0;top:0;transform: translate(${selRect.left}px, ${selRect.top}px);`

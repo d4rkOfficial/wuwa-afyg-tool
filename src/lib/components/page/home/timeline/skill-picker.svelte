@@ -24,7 +24,7 @@
         switchSkillPickerTab,
         getLocked
     } from '$lib/project/timeline.store.svelte'
-    import { parseRatioHits, summarizeSelectedHits } from '$lib/timeline/skill-segments'
+    import { parseRatioHits } from '$lib/timeline/skill-segments'
     import { customHitRatio } from '$lib/timeline/custom-hit'
     import { DAMAGE_TYPES, DAMAGE_TYPE_SHORT, ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
     import type { CustomHit } from '$lib/calc/timeline.types'
@@ -93,7 +93,6 @@
     let pickedOption = $derived(ratioOptions.find((o) => o.key === pickedKey) ?? null)
     let segmentHits = $derived(pickedOption ? parseRatioHits(pickedOption.ratio) : [])
     let selectedSegmentHits = $derived(segmentHits.filter((_, i) => segmentSelected.has(i)))
-    let segmentSummary = $derived(selectedSegmentHits.length > 0 ? summarizeSelectedHits(selectedSegmentHits) : null)
     let existingCustomHits = $derived(getCustomSkillHits()[getSkillPickerCharacter()] ?? [])
 
     /** @desc 选中一条现有倍率：切换来源并清空已选段 */
@@ -109,25 +108,22 @@
         segmentSelected = next
     }
 
-    /** @desc 取用所选段：写入名称/倍率/段数（同倍率选择 → 倍率×段数；混合选择 → 合计倍率×1，保证总倍率精确） */
+    /** @desc 取用所选段：逐段写入倍率成分，不合并、不折算段数 */
     function applySegments() {
-        const summary = segmentSummary
         const option = pickedOption
-        if (!summary || !option) {
+        if (!option || selectedSegmentHits.length === 0) {
             addToast('请先选择倍率并勾选要取用的段', 'info')
             return
         }
         customName = option.name
         if (option.element) customElement = option.element
-        customParts = [
-            {
-                kind: summary.kind === '%' ? 'pct' : 'flat',
-                value: String(summary.ratio),
-                unit: summary.unit || '攻击%'
-            }
-        ]
+        customParts = selectedSegmentHits.map((segment) => ({
+            kind: segment.kind === '%' ? 'pct' : 'flat',
+            value: String(segment.value),
+            unit: segment.unit || '攻击%'
+        }))
         addToast(
-            `已取用 ${selectedSegmentHits.length} 段：倍率 ${summary.ratio}${summary.kind === '%' ? '%' : ''} × ${summary.hits} 段`,
+            `已取用 ${selectedSegmentHits.length} 段，逐段写入 ${selectedSegmentHits.length} 个倍率成分`,
             'success'
         )
     }
@@ -367,7 +363,7 @@
                         <div
                             tabindex={group.type === '谐度破坏' || isResponseHit ? -1 : 0}
                             class={[
-                                'flex flex-col gap-2 rounded-xl border bg-(--theme-card-bg) px-2.5 py-2 text-xs shadow-sm transition-colors',
+                                'relative flex flex-col gap-1.5 rounded-xl border bg-(--theme-card-bg) px-4 py-2.5 text-xs shadow-sm transition-colors',
                                 group.type === '谐度破坏' || isResponseHit
                                     ? 'border-(--theme-divider-border) opacity-40 cursor-not-allowed select-none text-(--theme-modal-text)/60'
                                     : getSkillPickerSelected().has(key)
@@ -390,46 +386,63 @@
                                 toggleSkillSelection(key)
                             }}
                         >
-                            <div class="flex min-w-0 items-start gap-2">
-                                <div
-                                    class="size-5 shrink-0 rounded-full flex items-center justify-center {order > 0 &&
-                                    group.type !== '谐度破坏' &&
-                                    !isResponseHit
-                                        ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                                        : 'border'}"
-                                    style="border-color: {order > 0 && group.type !== '谐度破坏' && !isResponseHit
-                                        ? 'transparent'
-                                        : 'var(--theme-divider-border)'};"
-                                >
-                                    {#if order > 0 && group.type !== '谐度破坏' && !isResponseHit}<span
-                                            class="text-xs font-bold">{order}</span
-                                        >{/if}
-                                </div>
+                            <div class="flex min-w-0 flex-wrap items-center gap-1.5 pr-8">
                                 <span
-                                    class="min-w-0 flex-1 truncate text-sm font-semibold text-(--theme-modal-text)"
+                                    class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)"
                                     title={displayName}
                                 >
                                     {displayName}
                                 </span>
-                                <span class="flex shrink-0 flex-col items-end gap-1">
-                                    <span
-                                        class="rounded-full px-1.5 py-0.5 text-xs"
-                                        style="background: color-mix(in srgb, var(--theme-accent-bg) 10%, transparent); color: var(--theme-modal-text)/60;"
-                                    >
-                                        {damageLabel || '未标注类型'}
-                                    </span>
-                                    {#if hit.element}
-                                        <span
-                                            class="rounded-full px-1.5 py-0.5 text-xs"
-                                            style="background: color-mix(in srgb, var(--theme-element-{hit.element}) 14%, transparent); color: var(--theme-element-{hit.element});"
-                                        >
-                                            {hit.element}
-                                        </span>
-                                    {/if}
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-xs"
+                                    style="background: color-mix(in srgb, var(--theme-accent-bg) 10%, transparent); color: var(--theme-modal-text)/60;"
+                                >
+                                    {damageLabel || '未标注类型'}
                                 </span>
+                                {#if hit.element}
+                                    <span
+                                        class="rounded-full px-2 py-0.5 text-xs"
+                                        style="background: color-mix(in srgb, var(--theme-element-{hit.element}) 14%, transparent); color: var(--theme-element-{hit.element});"
+                                    >
+                                        {hit.element}
+                                    </span>
+                                {/if}
                             </div>
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs text-(--theme-modal-text)/45">{hit.ratio}</span>
+                            <div class="text-xs text-(--theme-modal-text)/45">{hit.ratio}</div>
+                            <div class="mt-1 flex items-center justify-between gap-2">
+                                {#if group.type === '自定义'}
+                                    <div class="flex items-center gap-1">
+                                        <button
+                                            onclick={(e) => {
+                                                e.stopPropagation()
+                                                if (customHit) openEditCustom(customHit)
+                                            }}
+                                            class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                                            title="编辑这条自定义直伤"
+                                            ><Icon icon="mdi:pencil" class="size-3.5" /></button
+                                        >
+                                        <button
+                                            onclick={(e) => {
+                                                e.stopPropagation()
+                                                const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
+                                                if (id) addToast('已复制该自定义直伤', 'success')
+                                            }}
+                                            class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                                            title="复制这条倍率（同名不同 Buff 的倍率可直接复用）"
+                                            ><Icon icon="mdi:content-copy" class="size-3.5" /></button
+                                        >
+                                        <button
+                                            onclick={(e) => {
+                                                e.stopPropagation()
+                                                removeCustomHit(getSkillPickerCharacter(), hit.name)
+                                            }}
+                                            class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
+                                            ><Icon icon="mdi:close" class="size-3.5" /></button
+                                        >
+                                    </div>
+                                {:else}
+                                    <span></span>
+                                {/if}
                                 {#if getSkillPickerSelected().has(key) && group.type !== '谐度破坏' && !isResponseHit}
                                     <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()}>
                                         <span class="text-xs text-(--theme-modal-text)/50">×</span>
@@ -450,36 +463,16 @@
                                     </span>
                                 {/if}
                             </div>
-                            {#if group.type === '自定义'}
-                                <div class="flex items-center justify-end gap-1">
-                                    <button
-                                        onclick={(e) => {
-                                            e.stopPropagation()
-                                            if (customHit) openEditCustom(customHit)
-                                        }}
-                                        class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                                        title="编辑这条自定义直伤"><Icon icon="mdi:pencil" class="size-3.5" /></button
-                                    >
-                                    <button
-                                        onclick={(e) => {
-                                            e.stopPropagation()
-                                            const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
-                                            if (id) addToast('已复制该自定义直伤', 'success')
-                                        }}
-                                        class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                                        title="复制这条倍率（同名不同 Buff 的倍率可直接复用）"
-                                        ><Icon icon="mdi:content-copy" class="size-3.5" /></button
-                                    >
-                                    <button
-                                        onclick={(e) => {
-                                            e.stopPropagation()
-                                            removeCustomHit(getSkillPickerCharacter(), hit.name)
-                                        }}
-                                        class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
-                                        ><Icon icon="mdi:close" class="size-3.5" /></button
-                                    >
-                                </div>
-                            {/if}
+                            <div
+                                class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border text-xs font-bold {order >
+                                    0 &&
+                                group.type !== '谐度破坏' &&
+                                !isResponseHit
+                                    ? 'border-transparent bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                    : 'border-(--theme-divider-border) text-(--theme-modal-text)/35'}"
+                            >
+                                {#if order > 0 && group.type !== '谐度破坏' && !isResponseHit}{order}{/if}
+                            </div>
                         </div>
                     {/each}
                 </div>
@@ -541,132 +534,121 @@
         <span class="text-xl font-semibold">{editingHitId ? '编辑自定义直伤' : '自定义直伤'}</span>
     {/snippet}
 
-    <!-- 左半：上区域选现有倍率（含自定义），下区域选伤害段；右半：编辑当前直伤 -->
+    <!-- 左半：现有倍率 / 伤害段，各自独立卡片 -->
     <div class="flex gap-4">
-        <div
-            class="flex h-[30rem] w-[25rem] shrink-0 flex-col gap-2 border-r pr-4"
-            style="border-color: var(--theme-divider-border);"
-        >
-            <!-- 上区域：现有倍率（角色技能 + 该角色已有自定义直伤），单选 -->
-            <div class="flex shrink-0 items-center justify-between">
-                <span class="flex items-center gap-1.5 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
-                    <Icon
-                        icon="mdi:format-list-bulleted"
-                        class="size-4 shrink-0"
-                        style="color: var(--theme-accent-text);"
-                    />
-                    从现有倍率选取
-                </span>
-                <span class="text-xs text-(--theme-modal-text)/35">{ratioOptions.length} 条</span>
-            </div>
-            <div class="theme-scrollbar -mr-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
-                {#each ratioOptions as option (option.key)}
-                    <button
-                        onclick={() => pickRatio(option.key)}
-                        class={[
-                            'flex w-full items-center gap-2 rounded-sm border px-2 py-1.5 text-left text-xs transition-colors',
-                            pickedKey === option.key
-                                ? 'border-(--theme-accent-bg) text-(--theme-modal-text)'
-                                : 'border-(--theme-divider-border) text-(--theme-modal-text)/70 hover:bg-(--theme-modal-text)/5'
-                        ].join(' ')}
-                        style={pickedKey === option.key
-                            ? 'background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent);'
-                            : ''}
-                        title={`${option.name}：${option.ratio || '无倍率数据'}`}
-                    >
-                        <span
-                            class="size-2 shrink-0 rounded-full"
-                            style="background: var(--theme-element-{option.element});"
-                        ></span>
-                        <span class="min-w-0 flex-1 truncate">{option.name}</span>
-                        {#if option.custom}
-                            <span
-                                class="shrink-0 rounded-sm px-1 text-xs text-(--theme-modal-text)/45"
-                                style="background: var(--theme-input-bg);">自定义</span
-                            >
-                        {/if}
-                        <span class="shrink-0 tabular-nums text-(--theme-modal-text)/45">{option.ratio || '—'}</span>
-                    </button>
-                {/each}
-                {#if ratioOptions.length === 0}
-                    <div
-                        class="rounded-sm border border-dashed px-2 py-3 text-center text-xs text-(--theme-modal-text)/40"
-                        style="border-color: var(--theme-divider-border);"
-                    >
-                        暂无可选取的倍率数据：请先在排轴页绑定该角色的技能倍率
-                    </div>
-                {/if}
-            </div>
-
-            <!-- 下区域：伤害段（直接点选，无全选/清空） -->
+        <div class="flex h-[30rem] w-[25rem] shrink-0 flex-col gap-3">
             <div
-                class="flex shrink-0 items-center justify-between border-t pt-3"
-                style="border-color: var(--theme-divider-border);"
+                class="flex min-h-0 flex-[1.15] flex-col rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3"
             >
-                <span class="flex items-center gap-1.5 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
-                    <Icon
-                        icon="mdi:format-list-numbered"
-                        class="size-4 shrink-0"
-                        style="color: var(--theme-accent-text);"
-                    />
-                    伤害段
-                </span>
-                <span class="text-xs text-(--theme-modal-text)/35">
-                    {#if pickedOption}{pickedOption.name} · 共 {segmentHits.length} 段{:else}请先选倍率{/if}
-                </span>
-            </div>
-            <div class="theme-scrollbar -mr-1 min-h-0 flex-1 overflow-y-auto pr-1">
-                {#if pickedOption && segmentHits.length > 0}
-                    <div class="flex flex-wrap gap-1">
-                        {#each segmentHits as segment, i (i)}
-                            <button
-                                onclick={() => toggleSegment(i)}
-                                class={[
-                                    'rounded-sm border px-1.5 py-0.5 text-xs tabular-nums transition-colors',
-                                    segmentSelected.has(i)
-                                        ? 'border-(--theme-accent-bg) text-(--theme-accent-text)'
-                                        : 'border-(--theme-divider-border) text-(--theme-modal-text)/50 hover:text-(--theme-modal-text)'
-                                ].join(' ')}
-                                title={`第 ${i + 1} 段：${segment.value}${segment.kind === '%' ? '%' : ''}`}
+                <div class="mb-2 flex shrink-0 items-center justify-between gap-2">
+                    <span class="flex items-center gap-1.5 text-sm font-semibold text-(--theme-modal-text)">
+                        <Icon
+                            icon="mdi:format-list-bulleted"
+                            class="size-4 shrink-0"
+                            style="color: var(--theme-accent-text);"
+                        />
+                        从现有倍率选取
+                    </span>
+                    <span class="text-sm text-(--theme-modal-text)/45">{ratioOptions.length} 条</span>
+                </div>
+                <div class="theme-scrollbar -mr-1 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+                    {#each ratioOptions as option (option.key)}
+                        <button
+                            onclick={() => pickRatio(option.key)}
+                            class={[
+                                'flex w-full items-center gap-2 rounded-xl border bg-(--theme-card-bg) px-2.5 py-2 text-left text-sm transition-colors',
+                                pickedKey === option.key
+                                    ? 'border-(--theme-accent-bg) text-(--theme-modal-text)'
+                                    : 'border-(--theme-divider-border) text-(--theme-modal-text)/70 hover:bg-(--theme-modal-text)/5'
+                            ].join(' ')}
+                            style={pickedKey === option.key
+                                ? 'background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent);'
+                                : ''}
+                            title={`${option.name}：${option.ratio || '无倍率数据'}`}
+                        >
+                            <span
+                                class="size-2.5 shrink-0 rounded-full"
+                                style="background: var(--theme-element-{option.element});"
+                            ></span>
+                            <span class="min-w-0 flex-1 truncate">{option.name}</span>
+                            {#if option.custom}
+                                <span
+                                    class="shrink-0 rounded-full bg-(--theme-input-bg) px-2 py-0.5 text-sm text-(--theme-modal-text)/45"
+                                    >自定义</span
+                                >
+                            {/if}
+                            <span class="shrink-0 tabular-nums text-(--theme-modal-text)/45">{option.ratio || '—'}</span
                             >
-                                {segment.value}{segment.kind === '%' ? '%' : ''}
-                                <span class="ml-0.5 opacity-50">#{i + 1}</span>
-                            </button>
-                        {/each}
-                    </div>
-                {:else if pickedOption}
-                    <div class="py-2 text-xs text-(--theme-modal-text)/40">该倍率没有可拆分的分段</div>
-                {:else}
-                    <div class="py-2 text-xs text-(--theme-modal-text)/40">
-                        在上方选一条倍率后，这里会列出它的每一段
-                    </div>
-                {/if}
+                        </button>
+                    {/each}
+                    {#if ratioOptions.length === 0}
+                        <div
+                            class="rounded-xl border border-dashed px-3 py-4 text-center text-sm text-(--theme-modal-text)/40"
+                            style="border-color: var(--theme-divider-border);"
+                        >
+                            暂无可选取的倍率数据
+                        </div>
+                    {/if}
+                </div>
             </div>
 
-            <!-- 取用：常态显示，未选中不可点 -->
-            <div class="shrink-0 space-y-1.5 border-t pt-3" style="border-color: var(--theme-divider-border);">
-                {#if segmentSummary}
-                    <div class="text-xs text-(--theme-modal-text)/70">
-                        合计 {segmentSummary.total}{segmentSummary.kind === '%' ? '%' : ''} → 写入
-                        <b>{segmentSummary.ratio}{segmentSummary.kind === '%' ? '%' : ''}</b>
-                        × <b>{segmentSummary.hits}</b> 段
-                        {#if !segmentSummary.uniform}
-                            <span class="opacity-50"
-                                >（所选段倍率不一致：按「合计倍率 × 1 段」写入，保证总倍率精确）</span
-                            >
+            <div
+                class="flex min-h-0 flex-1 flex-col rounded-2xl border border-(--theme-divider-border) bg-(--theme-card-bg)/55 p-3"
+            >
+                <div class="mb-2 flex shrink-0 items-center justify-between gap-2">
+                    <span class="flex items-center gap-1.5 text-sm font-semibold text-(--theme-modal-text)">
+                        <Icon
+                            icon="mdi:format-list-numbered"
+                            class="size-4 shrink-0"
+                            style="color: var(--theme-accent-text);"
+                        />
+                        伤害段
+                    </span>
+                    <span class="text-sm text-(--theme-modal-text)/45">
+                        {#if pickedOption}{pickedOption.name} · {segmentHits.length} 段{:else}请先选倍率{/if}
+                    </span>
+                </div>
+                <div class="theme-scrollbar -mr-1 min-h-0 flex-1 overflow-y-auto pr-1">
+                    {#if pickedOption && segmentHits.length > 0}
+                        <div class="flex flex-wrap gap-1.5">
+                            {#each segmentHits as segment, i (i)}
+                                <button
+                                    onclick={() => toggleSegment(i)}
+                                    class={[
+                                        'rounded-full border px-2.5 py-1 text-sm tabular-nums transition-colors',
+                                        segmentSelected.has(i)
+                                            ? 'border-(--theme-accent-bg) bg-(--theme-accent-bg)/12 text-(--theme-accent-text)'
+                                            : 'border-(--theme-divider-border) bg-(--theme-input-bg) text-(--theme-modal-text)/55 hover:text-(--theme-modal-text)'
+                                    ].join(' ')}
+                                    title={`第 ${i + 1} 段：${segment.value}${segment.kind === '%' ? '%' : ''}`}
+                                >
+                                    {segment.value}{segment.kind === '%' ? '%' : ''}
+                                    <span class="ml-0.5 opacity-50">#{i + 1}</span>
+                                </button>
+                            {/each}
+                        </div>
+                    {:else if pickedOption}
+                        <div class="py-2 text-sm text-(--theme-modal-text)/40">该倍率没有可拆分的分段</div>
+                    {:else}
+                        <div class="py-2 text-sm text-(--theme-modal-text)/40">先在上方选一条倍率</div>
+                    {/if}
+                </div>
+                <div class="mt-2 shrink-0 space-y-2">
+                    <div class="text-sm text-(--theme-modal-text)/60">
+                        {#if selectedSegmentHits.length > 0}
+                            将逐段写入 {selectedSegmentHits.length} 个倍率成分
+                        {:else}
+                            未选中任何段
                         {/if}
                     </div>
-                {:else}
-                    <div class="text-xs text-(--theme-modal-text)/35">未选中任何段</div>
-                {/if}
-                <button
-                    onclick={applySegments}
-                    disabled={selectedSegmentHits.length === 0}
-                    class="w-full rounded-sm border px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                    style="border-color: var(--theme-accent-bg); color: var(--theme-accent-text);"
-                >
-                    取用所选段{#if selectedSegmentHits.length > 0}（{selectedSegmentHits.length}）{/if}
-                </button>
+                    <button
+                        onclick={applySegments}
+                        disabled={selectedSegmentHits.length === 0}
+                        class="w-full rounded-full border border-(--theme-accent-bg) bg-(--theme-accent-bg)/10 px-3 py-2 text-sm text-(--theme-accent-text) transition-colors hover:bg-(--theme-accent-bg)/18 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                        取用所选段{#if selectedSegmentHits.length > 0}（{selectedSegmentHits.length}）{/if}
+                    </button>
+                </div>
             </div>
         </div>
 
