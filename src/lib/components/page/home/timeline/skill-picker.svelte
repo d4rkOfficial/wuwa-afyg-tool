@@ -332,19 +332,14 @@
                         </button>
                     {/if}
                 </div>
-                <div class="grid grid-cols-1 items-start gap-1.5 xl:grid-cols-2">
+                <div class="grid grid-cols-1 items-start gap-1.5 md:grid-cols-2 lg:grid-cols-3">
                     {#each group.hits as hit, hii (hii)}
                         {@const key = getSkillPickerCharacter() + '|' + group.type + '|' + hit.name}
                         {@const order = getSkillPickerSelected().has(key) ? getSkillPickerOrder().indexOf(key) + 1 : 0}
                         {@const slot = getTeam().find((s) => s.character === getSkillPickerCharacter())}
                         {@const echoName = slot?.echoes?.[0]?.name}
                         {@const isResponseHit = hit.name.includes('响应')}
-                        {@const damageLabel =
-                            group.type === '自定义'
-                                ? hit.damageTypes?.length
-                                    ? hit.damageTypes.join(' / ')
-                                    : '自定义'
-                                : group.type}
+                        {@const damageLabel = hit.damageTypes?.length ? hit.damageTypes.join(' / ') : group.type}
                         {@const displayName =
                             group.type === '声骸技能' && echoName
                                 ? echoName + '·' + hit.name
@@ -409,40 +404,7 @@
                                 {/if}
                             </div>
                             <div class="text-xs text-(--theme-modal-text)/45">{hit.ratio}</div>
-                            <div class="absolute inset-x-4 bottom-2 flex items-center justify-between gap-2">
-                                {#if group.type === '自定义'}
-                                    <div class="flex items-center gap-1">
-                                        <button
-                                            onclick={(e) => {
-                                                e.stopPropagation()
-                                                if (customHit) openEditCustom(customHit)
-                                            }}
-                                            class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                                            title="编辑这条自定义直伤"
-                                            ><Icon icon="mdi:pencil" class="size-3.5" /></button
-                                        >
-                                        <button
-                                            onclick={(e) => {
-                                                e.stopPropagation()
-                                                const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
-                                                if (id) addToast('已复制该自定义直伤', 'success')
-                                            }}
-                                            class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
-                                            title="复制这条倍率（同名不同 Buff 的倍率可直接复用）"
-                                            ><Icon icon="mdi:content-copy" class="size-3.5" /></button
-                                        >
-                                        <button
-                                            onclick={(e) => {
-                                                e.stopPropagation()
-                                                removeCustomHit(getSkillPickerCharacter(), hit.name)
-                                            }}
-                                            class="rounded-sm p-0.5 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
-                                            ><Icon icon="mdi:close" class="size-3.5" /></button
-                                        >
-                                    </div>
-                                {:else}
-                                    <span></span>
-                                {/if}
+                            <div class="mt-1 flex flex-wrap items-center justify-end gap-2">
                                 {#if getSkillPickerSelected().has(key) && group.type !== '谐度破坏' && !isResponseHit}
                                     <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()}>
                                         <span class="text-xs text-(--theme-modal-text)/50">×</span>
@@ -457,10 +419,44 @@
                                                     [key]: Math.max(0, isNaN(v) ? 1 : v)
                                                 })
                                             }}
-                                            class="w-10 h-7 bg-(--theme-modal-bg)/60 text-xs text-(--theme-modal-text) text-center rounded-lg outline-none border tabular-nums"
+                                            class="h-7 w-10 rounded-lg border bg-(--theme-modal-bg)/60 text-center text-xs tabular-nums text-(--theme-modal-text) outline-none"
                                             style="border-color: var(--theme-divider-border);"
                                         />
                                     </span>
+                                {/if}
+                                {#if group.type === '自定义'}
+                                    <div
+                                        class="flex items-center gap-0.5 rounded-lg border border-(--theme-divider-border) bg-(--theme-input-bg) p-0.5"
+                                    >
+                                        <button
+                                            onclick={(e) => {
+                                                e.stopPropagation()
+                                                if (customHit) openEditCustom(customHit)
+                                            }}
+                                            class="flex size-6 items-center justify-center rounded-md text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-card-bg) hover:text-(--theme-accent-text)"
+                                            title="编辑这条自定义直伤"
+                                            ><Icon icon="mdi:pencil" class="size-3.5" /></button
+                                        >
+                                        <button
+                                            onclick={(e) => {
+                                                e.stopPropagation()
+                                                const id = duplicateCustomHit(getSkillPickerCharacter(), hit.name)
+                                                if (id) addToast('已复制该自定义直伤', 'success')
+                                            }}
+                                            class="flex size-6 items-center justify-center rounded-md text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-card-bg) hover:text-(--theme-accent-text)"
+                                            title="复制这条倍率"
+                                            ><Icon icon="mdi:content-copy" class="size-3.5" /></button
+                                        >
+                                        <button
+                                            onclick={(e) => {
+                                                e.stopPropagation()
+                                                removeCustomHit(getSkillPickerCharacter(), hit.name)
+                                            }}
+                                            class="flex size-6 items-center justify-center rounded-md text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-danger-bg) hover:text-(--theme-danger-text)"
+                                            title="删除这条自定义直伤"
+                                            ><Icon icon="mdi:close" class="size-3.5" /></button
+                                        >
+                                    </div>
                                 {/if}
                             </div>
                             <div
