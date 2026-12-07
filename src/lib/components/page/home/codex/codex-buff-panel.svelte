@@ -102,9 +102,11 @@
                         />
                         <span class="one-line min-w-0 flex-1 text-sm font-black tracking-tight">{group.title}</span>
                         <span
-                            class="shrink-0 rounded-lg bg-(--theme-input-bg) px-2 py-0.5 text-xs tabular-nums text-(--theme-modal-text)/45"
-                            >{group.rows.length}</span
+                            class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-(--theme-input-bg) px-2 py-0.5 text-xs tabular-nums text-(--theme-modal-text)/45"
                         >
+                            <Icon icon="mdi:format-list-bulleted" class="size-3 shrink-0" />
+                            {group.rows.length}
+                        </span>
                     </button>
                     {#if !collapsed[group.key]}
                         <div class="flex flex-col gap-1.5 px-2 pb-2">
@@ -118,9 +120,11 @@
                                             {#if type === 'echo-set'}
                                                 <div class="mt-1 flex flex-wrap items-center gap-1">
                                                     <span
-                                                        class="rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs text-(--theme-accent-text)"
-                                                        >{row.piece}</span
+                                                        class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs text-(--theme-accent-text)"
                                                     >
+                                                        <Icon icon="mdi:layers-outline" class="size-3 shrink-0" />
+                                                        {row.piece}
+                                                    </span>
                                                     {#if row.folder !== '未分组'}
                                                         <span class="one-line text-xs text-(--theme-modal-text)/40"
                                                             >{row.folder}</span
@@ -131,15 +135,20 @@
                                         </div>
                                         <div class="flex shrink-0 flex-wrap justify-end gap-1">
                                             <span
-                                                class="rounded-lg border px-1.5 py-0.5 text-xs {scopeClass(
+                                                class="inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-xs {scopeClass(
                                                     row.buff.scope
-                                                )}">{scopeText(row.buff.scope)}</span
+                                                )}"
                                             >
+                                                <Icon icon="mdi:account-group-outline" class="size-3 shrink-0" />
+                                                {scopeText(row.buff.scope)}
+                                            </span>
                                             {#if row.buff.exclusive}
                                                 <span
-                                                    class="rounded-lg border border-(--theme-warning-border) bg-(--theme-warning-bg) px-1.5 py-0.5 text-xs text-(--theme-warning-text)"
-                                                    >互斥</span
+                                                    class="inline-flex items-center gap-1 rounded-lg border border-(--theme-warning-border) bg-(--theme-warning-bg) px-1.5 py-0.5 text-xs text-(--theme-warning-text)"
                                                 >
+                                                    <Icon icon="mdi:compare-horizontal" class="size-3 shrink-0" />
+                                                    互斥
+                                                </span>
                                             {/if}
                                         </div>
                                     </div>
@@ -175,9 +184,14 @@
                                                         <div class="mt-1 flex flex-wrap gap-1">
                                                             {#each zoneConditionText(zone) as text (text)}
                                                                 <span
-                                                                    class="one-line rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/50"
-                                                                    >{text}</span
+                                                                    class="inline-flex max-w-full items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/50"
                                                                 >
+                                                                    <Icon
+                                                                        icon="mdi:filter-outline"
+                                                                        class="size-3 shrink-0"
+                                                                    />
+                                                                    <span class="one-line">{text}</span>
+                                                                </span>
                                                             {/each}
                                                         </div>
                                                     {/if}
@@ -194,9 +208,11 @@
                                         <div class="mt-2 flex flex-wrap gap-1">
                                             {#each row.buff.rules as rule, ruleIndex (ruleIndex)}
                                                 <span
-                                                    class="one-line rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs leading-4 text-(--theme-modal-text)/55"
-                                                    >{ruleText(rule)}</span
+                                                    class="inline-flex max-w-full items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs leading-4 text-(--theme-modal-text)/55"
                                                 >
+                                                    <Icon icon="mdi:filter-cog-outline" class="size-3 shrink-0" />
+                                                    <span class="one-line">{ruleText(rule)}</span>
+                                                </span>
                                             {/each}
                                         </div>
                                     {/if}

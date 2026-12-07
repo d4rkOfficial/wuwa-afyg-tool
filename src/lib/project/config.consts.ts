@@ -21,12 +21,13 @@ function emptyChar(): CharEchoConfig {
 /** @desc 敌人防御随等级的同源公式（工具箱敌人面板与 fast-calc 共用） */
 export const enemyDefenseForLevel = (level: number): number => 792 + 8 * level
 
+/** @desc 新工程默认敌人：BOSS / 100 级 / 全抗 20% / 免伤 0（防御按等级公式 = 1592） */
 export const defaultEnemy = (): EnemyConfig => ({
-    type: '精英怪',
-    level: 90,
-    defense: enemyDefenseForLevel(90),
+    type: 'BOSS',
+    level: 100,
+    defense: enemyDefenseForLevel(100),
     defenseLocked: false,
-    resistances: Object.fromEntries(RESISTANCE_KEYS.map((k) => [k, 0])),
+    resistances: Object.fromEntries(RESISTANCE_KEYS.map((k) => [k, 20])),
     dmgReduction: 0
 })
 

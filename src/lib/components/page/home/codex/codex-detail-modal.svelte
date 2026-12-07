@@ -7,14 +7,23 @@
     import RichText from '$lib/components/ui/rich-text.svelte'
     import type { ComponentsProps } from '$lib/types'
     import type { CharacterInfo, EchoInfo, EchoSetInfo, WeaponInfo } from '$lib/api/types'
-    import { getCharacterInfo, getEchoInfo, getEchoSetInfo, getWeaponInfo, getWeaponList } from '$lib/api/data-cache'
+    import {
+        getCharacterInfo,
+        getEchoInfo,
+        getEchoSetInfo,
+        getElementIcons,
+        getTagIcons,
+        getWeaponInfo,
+        getWeaponList,
+        getWeaponTypeIcons
+    } from '$lib/api/data-cache'
     import { getBuffEntities } from '$lib/data/buff-library.svelte'
-    import { DAMAGE_TYPE_SHORT, ELEMENT_COLORS } from '$lib/consts/game-terms'
+    import { ELEMENT_COLORS } from '$lib/consts/game-terms'
     import { getAccent, getActiveId as getThemeMode, tagColorOf } from '$lib/theme'
     import { hexToOklch } from '$lib/theme/tag-ink'
     import { fallbackIcon } from '$lib/utils/icons'
     import CodexBuffPanel from './codex-buff-panel.svelte'
-    import { collectBuffRows, type CodexType } from './codex.utils'
+    import { collectBuffRows, damageTypeIcon, damageTypeText, type CodexType } from './codex.utils'
 
     interface Props extends ComponentsProps {
         type: CodexType
@@ -38,7 +47,10 @@
     let loading = $state(true)
     let error = $state('')
     let weaponFallback = $state(false)
-    let openSkill = $state(0)
+    /** @desc 元素 / 武器类型 / 角色标签图标（静态资源 + 工坊 batch-images） */
+    let elementIcons = $state<Record<string, string>>({})
+    let weaponTypeIcons = $state<Record<string, string>>({})
+    let tagIcons = $state<Record<string, string>>({})
 
     const load = async () => {
         loading = true
@@ -78,6 +90,21 @@
         void load()
     })
 
+    const loadIcons = async () => {
+        const [elements, weaponTypes, tags] = await Promise.allSettled([
+            getElementIcons(),
+            getWeaponTypeIcons(),
+            getTagIcons()
+        ])
+        if (elements.status === 'fulfilled') elementIcons = elements.value
+        if (weaponTypes.status === 'fulfilled') weaponTypeIcons = weaponTypes.value
+        if (tags.status === 'fulfilled') tagIcons = tags.value
+    }
+
+    $effect(() => {
+        void loadIcons()
+    })
+
     const rows = $derived(collectBuffRows(getBuffEntities(), type, name))
 
     const elementColor = (element: string | undefined): string =>
@@ -92,9 +119,6 @@
 
     const numberText = (value: number): string =>
         Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '')
-
-    const damageTypeText = (types: string[] | undefined): string =>
-        (types ?? []).map((t) => DAMAGE_TYPE_SHORT[t] ?? t).join(' / ')
 </script>
 
 <Modal open layer="nested" noScroll class="w-[min(112rem,97vw)] {className}" style={styleProp} {onclose}>
@@ -144,31 +168,61 @@
                                 {name}
                             </h2>
                             <span
-                                class="rounded-full border px-2 py-0.5 text-xs font-bold text-(--theme-warning-text)"
+                                class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold text-(--theme-warning-text)"
                                 style="border-color: color-mix(in srgb, currentColor 30%, transparent);"
-                                >{char.rarity}★</span
                             >
+                                <Icon icon="mdi:star" class="size-3 shrink-0" />
+                                {char.rarity}
+                            </span>
                             <span
-                                class="rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
                                 style="color: {elementColor(
                                     char.element
                                 )}; border-color: color-mix(in srgb, {elementColor(char.element)} 35%, transparent);"
-                                >{char.element}</span
                             >
+                                {#if elementIcons[char.element]}
+                                    <img
+                                        src={elementIcons[char.element]}
+                                        alt=""
+                                        class="size-3.5 shrink-0 object-contain"
+                                    />
+                                {/if}
+                                {char.element}
+                            </span>
                             <span
-                                class="rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
-                                >{char.weaponType}</span
+                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
                             >
+                                {#if weaponTypeIcons[char.weaponType]}
+                                    <img
+                                        src={weaponTypeIcons[char.weaponType]}
+                                        alt=""
+                                        class="size-3.5 shrink-0 object-contain"
+                                        style="filter: var(--theme-w-icon-filter)"
+                                    />
+                                {/if}
+                                {char.weaponType}
+                            </span>
                         </div>
                         {#if char.tags.length > 0}
                             <div class="mt-3 flex flex-wrap gap-1.5">
                                 {#each char.tags as tag, tagIndex (tag.id + ':' + tagIndex)}
                                     {@const tagColor = tagColorOfRaw(tag.color)}
                                     <span
-                                        class="rounded-full border px-2.5 py-1 text-xs font-medium"
+                                        class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium"
                                         style="border-color: {tagColor}; color: {tagColor}; background: color-mix(in srgb, {tagColor} 10%, transparent);"
-                                        >{tag.name}</span
                                     >
+                                        {#if tagIcons[tag.icon]}
+                                            <span
+                                                class="inline-block size-3 shrink-0"
+                                                style="-webkit-mask: url('{tagIcons[
+                                                    tag.icon
+                                                ]}') center / contain no-repeat; mask: url('{tagIcons[
+                                                    tag.icon
+                                                ]}') center / contain no-repeat; background-color: currentColor;"
+                                            ></span>
+                                        {/if}
+                                        {tag.name}
+                                    </span>
                                 {/each}
                             </div>
                         {/if}
@@ -192,98 +246,87 @@
 
                 <section class="bento mt-3 p-4">
                     <div class="space-y-2">
-                        {#each char.skills as skill, index (skill.name + index)}
-                            {@const on = openSkill === index}
+                        {#each char.skills as skill (skill.name + skill.type)}
                             <article
-                                class="bento-flat overflow-hidden rounded-xl transition-colors"
+                                class="bento-flat overflow-hidden rounded-xl"
                                 style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
                             >
-                                <button
-                                    type="button"
-                                    onclick={() => (openSkill = on ? -1 : index)}
-                                    class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-(--theme-modal-text)/4"
-                                >
-                                    <span
-                                        class="flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-black"
-                                        style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
-                                        >{String(index + 1).padStart(2, '0')}</span
-                                    >
-                                    <span class="min-w-0 flex-1">
-                                        <span class="one-line block text-sm font-bold">{skill.name || skill.type}</span>
-                                        <span class="one-line block text-xs text-(--theme-modal-text)/40"
-                                            >{skill.type}</span
-                                        >
+                                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-4 py-3">
+                                    <span class="text-lg font-black tracking-tight text-(--theme-modal-text)">
+                                        {skill.name || skill.type}
                                     </span>
-                                    <Icon
-                                        icon={on ? 'mdi:chevron-up' : 'mdi:chevron-down'}
-                                        class="size-4 shrink-0 text-(--theme-modal-text)/35"
-                                    />
-                                </button>
-                                {#if on}
-                                    <div class="px-4 pb-3 pt-1">
-                                        {#if skill.desc}
-                                            <RichText text={skill.desc} class="mb-3" />
-                                        {/if}
-                                        <div
-                                            class="bento-flat overflow-hidden rounded-lg"
-                                            style="border-color: var(--theme-divider-border);"
-                                        >
-                                            <table class="w-full text-left text-xs">
-                                                <thead
-                                                    class="bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/35"
-                                                >
-                                                    <tr>
-                                                        <th class="px-2.5 py-2 font-bold">倍率</th>
-                                                        <th class="px-2.5 py-2 font-bold">数值</th>
-                                                        <th class="px-2.5 py-2 font-bold">属性</th>
-                                                        <th class="px-2.5 py-2 font-bold">伤害类型</th>
-                                                        <th class="px-2.5 py-2 font-bold">能量 / 偏谐</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {#each skill.values as row, rowIndex (row[0] + rowIndex)}
-                                                        <tr
-                                                            class="border-t"
-                                                            style="border-color: var(--theme-divider-border);"
+                                    <span class="text-sm text-(--theme-modal-text)/40">{skill.type}</span>
+                                </div>
+                                <div class="px-4 pb-3 pt-1">
+                                    {#if skill.desc}
+                                        <RichText text={skill.desc} class="mb-3" />
+                                    {/if}
+                                    <div
+                                        class="bento-flat overflow-hidden rounded-lg"
+                                        style="border-color: var(--theme-divider-border);"
+                                    >
+                                        <table class="w-full text-left text-xs">
+                                            <thead class="bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/35">
+                                                <tr>
+                                                    <th class="px-2.5 py-2 font-bold">倍率</th>
+                                                    <th class="px-2.5 py-2 font-bold">数值</th>
+                                                    <th class="px-2.5 py-2 font-bold">属性</th>
+                                                    <th class="px-2.5 py-2 font-bold">伤害类型</th>
+                                                    <th class="px-2.5 py-2 font-bold">能量 / 偏谐</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {#each skill.values as row, rowIndex (row[0] + rowIndex)}
+                                                    <tr
+                                                        class="border-t"
+                                                        style="border-color: var(--theme-divider-border);"
+                                                    >
+                                                        <td class="px-2.5 py-2 text-(--theme-modal-text)/70"
+                                                            >{row[0]}</td
                                                         >
-                                                            <td class="px-2.5 py-2 text-(--theme-modal-text)/70"
-                                                                >{row[0]}</td
-                                                            >
-                                                            <td
-                                                                class="px-2.5 py-2 font-bold tabular-nums text-(--theme-modal-text)"
-                                                                >{row[1]}</td
-                                                            >
-                                                            <td
-                                                                class="px-2.5 py-2"
-                                                                style="color: {elementColor(row[2])};"
-                                                                >{row[2] || '—'}</td
-                                                            >
-                                                            <td class="px-2.5 py-2">
-                                                                {#if damageTypeText(skill.damageTypes?.[rowIndex])}
-                                                                    <span
-                                                                        class="rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
-                                                                        >{damageTypeText(
+                                                        <td
+                                                            class="px-2.5 py-2 font-bold tabular-nums text-(--theme-modal-text)"
+                                                            >{row[1]}</td
+                                                        >
+                                                        <td class="px-2.5 py-2" style="color: {elementColor(row[2])};"
+                                                            >{row[2] || '—'}</td
+                                                        >
+                                                        <td class="px-2.5 py-2">
+                                                            {#if damageTypeText(skill.damageTypes?.[rowIndex])}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
+                                                                >
+                                                                    <Icon
+                                                                        icon={damageTypeIcon(
                                                                             skill.damageTypes?.[rowIndex]
-                                                                        )}</span
-                                                                    >
-                                                                {:else}
-                                                                    <span class="text-(--theme-modal-text)/25"
-                                                                        >非伤害</span
-                                                                    >
-                                                                {/if}
-                                                            </td>
-                                                            <td
-                                                                class="px-2.5 py-2 text-xs tabular-nums text-(--theme-modal-text)/40"
-                                                            >
-                                                                {row[3] || '—'} / {row[4] || '—'}
-                                                            </td>
-                                                        </tr>
-                                                    {/each}
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                                                        )}
+                                                                        class="size-3 shrink-0"
+                                                                    />
+                                                                    {damageTypeText(skill.damageTypes?.[rowIndex])}
+                                                                </span>
+                                                            {:else}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 text-(--theme-modal-text)/25"
+                                                                >
+                                                                    <Icon
+                                                                        icon="mdi:minus-circle-outline"
+                                                                        class="size-3 shrink-0"
+                                                                    />
+                                                                    非伤害
+                                                                </span>
+                                                            {/if}
+                                                        </td>
+                                                        <td
+                                                            class="px-2.5 py-2 text-xs tabular-nums text-(--theme-modal-text)/40"
+                                                        >
+                                                            {row[3] || '—'} / {row[4] || '—'}
+                                                        </td>
+                                                    </tr>
+                                                {/each}
+                                            </tbody>
+                                        </table>
                                     </div>
-                                {/if}
+                                </div>
                             </article>
                         {/each}
                     </div>
@@ -291,7 +334,7 @@
 
                 {#if inherentSkills.length > 0}
                     <section class="bento mt-3 p-4">
-                        <div class="grid gap-2 sm:grid-cols-2">
+                        <div class="grid gap-2">
                             {#each inherentSkills as node, index (node.name + index)}
                                 <article
                                     class="bento-flat rounded-xl px-4 py-3"
@@ -309,7 +352,7 @@
 
                 {#if char.statNodes.length > 0}
                     <section class="bento mt-3 p-4">
-                        <div class="grid gap-2 sm:grid-cols-2">
+                        <div class="grid grid-cols-2 gap-2">
                             {#each char.statNodes as node, index (node.name + index)}
                                 <article
                                     class="bento-flat rounded-xl px-4 py-3"
@@ -327,16 +370,19 @@
 
                 {#if char.chains.length > 0}
                     <section class="bento mt-3 p-4">
-                        <div class="grid gap-2 sm:grid-cols-2">
+                        <div class="grid gap-2">
                             {#each char.chains as chain, index (chain.name + index)}
                                 <article
                                     class="bento-flat rounded-xl px-4 py-3"
                                     style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
                                 >
                                     <div class="flex items-center gap-2">
-                                        <span class="text-xs font-black text-(--theme-accent-text)/60"
-                                            >S{index + 1}</span
+                                        <span
+                                            class="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-black text-(--theme-accent-text)/60"
                                         >
+                                            <Icon icon="mdi:link-variant" class="size-3 shrink-0" />
+                                            S{index + 1}
+                                        </span>
                                         <span class="text-xs font-bold">{chain.name}</span>
                                     </div>
                                     {#if chain.desc}
@@ -360,13 +406,24 @@
                         <h2 class="text-3xl font-black tracking-tight">{name}</h2>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full border border-(--theme-warning-border) px-2.5 py-0.5 text-xs font-bold text-(--theme-warning-text)"
-                                >{weapon.rarity}★</span
+                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-warning-border) px-2.5 py-0.5 text-xs font-bold text-(--theme-warning-text)"
                             >
+                                <Icon icon="mdi:star" class="size-3 shrink-0" />
+                                {weapon.rarity}
+                            </span>
                             <span
-                                class="rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
-                                >{weapon.type}</span
+                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
                             >
+                                {#if weaponTypeIcons[weapon.type]}
+                                    <img
+                                        src={weaponTypeIcons[weapon.type]}
+                                        alt=""
+                                        class="size-3.5 shrink-0 object-contain"
+                                        style="filter: var(--theme-w-icon-filter)"
+                                    />
+                                {/if}
+                                {weapon.type}
+                            </span>
                         </div>
                     </div>
                     <div class="ml-auto shrink-0 text-right">
@@ -419,14 +476,18 @@
                         <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full border border-(--theme-accent-bg)/30 px-2.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
-                                >{echo.cost} cost</span
+                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-accent-bg)/30 px-2.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
                             >
+                                <Icon icon="mdi:circle-double" class="size-3 shrink-0" />
+                                {echo.cost} cost
+                            </span>
                             {#each echo.groups as group, groupIndex (group + ':' + groupIndex)}
                                 <span
-                                    class="rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
-                                    >{group}</span
+                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
                                 >
+                                    <Icon icon="mdi:tag-outline" class="size-3 shrink-0" />
+                                    {group}
+                                </span>
                             {/each}
                         </div>
                     </div>
@@ -463,11 +524,26 @@
                                                 <td class="px-2.5 py-2">
                                                     {#if damageTypeText(echo.skill.damageTypes?.[rowIndex])}
                                                         <span
-                                                            class="rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
-                                                            >{damageTypeText(echo.skill.damageTypes?.[rowIndex])}</span
+                                                            class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
                                                         >
+                                                            <Icon
+                                                                icon={damageTypeIcon(
+                                                                    echo.skill.damageTypes?.[rowIndex]
+                                                                )}
+                                                                class="size-3 shrink-0"
+                                                            />
+                                                            {damageTypeText(echo.skill.damageTypes?.[rowIndex])}
+                                                        </span>
                                                     {:else}
-                                                        <span class="text-(--theme-modal-text)/25">非伤害</span>
+                                                        <span
+                                                            class="inline-flex items-center gap-1 text-(--theme-modal-text)/25"
+                                                        >
+                                                            <Icon
+                                                                icon="mdi:minus-circle-outline"
+                                                                class="size-3 shrink-0"
+                                                            />
+                                                            非伤害
+                                                        </span>
                                                     {/if}
                                                 </td>
                                             </tr>
@@ -491,9 +567,11 @@
                         <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs font-bold tabular-nums text-(--theme-modal-text)/55"
-                                >{Object.keys(set.bonuses).length}</span
+                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs font-bold tabular-nums text-(--theme-modal-text)/55"
                             >
+                                <Icon icon="mdi:layers-triple-outline" class="size-3 shrink-0" />
+                                {Object.keys(set.bonuses).length}
+                            </span>
                         </div>
                     </div>
                 </header>
@@ -506,9 +584,11 @@
                             >
                                 <div class="flex items-center gap-2">
                                     <span
-                                        class="rounded-md bg-(--theme-accent-bg)/12 px-2 py-0.5 text-xs font-black text-(--theme-accent-text)"
-                                        >{pieces} 件</span
+                                        class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/12 px-2 py-0.5 text-xs font-black text-(--theme-accent-text)"
                                     >
+                                        <Icon icon="mdi:layers-outline" class="size-3 shrink-0" />
+                                        {pieces} 件
+                                    </span>
                                 </div>
                                 <RichText text={desc} class="mt-2" />
                             </article>

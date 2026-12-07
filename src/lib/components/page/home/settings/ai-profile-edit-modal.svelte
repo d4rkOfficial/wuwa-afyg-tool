@@ -17,7 +17,6 @@
         type AiProfile
     } from '$lib/ai/config.svelte'
     import { THINKING_LABELS, THINKING_LEVELS, isThinkingLevel } from '$lib/ai/thinking'
-    import { AI_PROVIDER_PRESETS, type AiProviderPreset } from '$lib/ai/ai-providers'
     import { addToast } from '$lib/data/toast.svelte'
     import { mergeComponentsStyle } from '$lib/utils/component-style'
     import { ROW_TABS, TAB_ACCENT, ACTION_BTN, ACTION_BTN_ACCENT } from './utils'
@@ -55,8 +54,6 @@
     }
 
     let draft = $state<AiProfile | null>(null)
-    let providerPickerOpen = $state(false)
-    let providerPickerAnchor = $state<HTMLElement | undefined>()
     /**
      * @desc 上下文窗口的**输入框文本**（不是 `draft.contextWindow` 那个数字）。
      * 为什么分开：`coerceContextWindow()` 对越界/非法值会回落默认，若在每次 `oninput` 就归一，
@@ -87,44 +84,11 @@
     const requestMode = $derived(draft?.directRequest ? 'direct' : 'auto')
     const pickRequestMode = (value: string) => setDraft({ directRequest: value === 'direct' })
 
-    // 点击图标按钮以外的区域时收起提供商弹层
-    $effect(() => {
-        if (!providerPickerOpen) return
-        const onDown = (e: PointerEvent) => {
-            if (providerPickerAnchor && !providerPickerAnchor.contains(e.target as Node)) providerPickerOpen = false
-        }
-        window.addEventListener('pointerdown', onDown, true)
-        return () => window.removeEventListener('pointerdown', onDown, true)
-    })
-
     const canSave = $derived(Boolean(draft && draft.label.trim() && draft.baseUrl.trim() && draft.model.trim()))
-
-    /** @desc 当前填写的服务地址命中的提供商预设（按 origin 匹配），用于快捷端点高亮与 API Key 指引 */
-    const matchedPreset = $derived.by(() => {
-        if (!draft?.baseUrl) return undefined
-        try {
-            const origin = new URL(draft.baseUrl).origin
-            return AI_PROVIDER_PRESETS.find((p) => {
-                try {
-                    return new URL(p.baseUrl).origin === origin
-                } catch {
-                    return false
-                }
-            })
-        } catch {
-            return undefined
-        }
-    })
 
     function setDraft(patch: Partial<AiProfile>) {
         if (!draft) return
         draft = { ...draft, ...patch }
-    }
-
-    /** @desc 快捷选择主流提供商：自动填入服务地址与模型示例 */
-    function applyPreset(preset: AiProviderPreset) {
-        setDraft({ baseUrl: preset.baseUrl, model: preset.modelHint })
-        providerPickerOpen = false
     }
 
     async function handleSave() {
@@ -197,53 +161,14 @@
                 </div>
                 <div class="bento-flat p-3">
                     <FieldLabel label="AI 服务地址" class="mb-1" />
-                    <div class="relative flex items-stretch gap-1.5" bind:this={providerPickerAnchor}>
-                        <input
-                            type="url"
-                            value={draft.baseUrl}
-                            oninput={(e) => setDraft({ baseUrl: (e.currentTarget as HTMLInputElement).value })}
-                            placeholder="https://api.example.com/v1"
-                            class="min-w-0 flex-1 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
-                            style="color: var(--theme-modal-text);"
-                        />
-                        <button
-                            type="button"
-                            title="选择主流提供商预设"
-                            onclick={() => (providerPickerOpen = !providerPickerOpen)}
-                            class={[
-                                'glass flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm) transition-colors',
-                                providerPickerOpen
-                                    ? 'text-(--theme-accent-text)'
-                                    : 'text-(--theme-modal-text)/40 hover:text-(--theme-modal-text)/70'
-                            ].join(' ')}
-                        >
-                            <Icon icon="mdi:view-grid-outline" class="size-4" />
-                        </button>
-                        {#if providerPickerOpen}
-                            <div
-                                class="glass animate-pop-in theme-scrollbar absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-(--radius-md) py-1"
-                            >
-                                {#each AI_PROVIDER_PRESETS as preset (preset.id)}
-                                    <button
-                                        type="button"
-                                        onclick={() => applyPreset(preset)}
-                                        title={preset.baseUrl}
-                                        class={[
-                                            'flex w-full items-center gap-2 px-3 py-2 text-left transition-colors',
-                                            matchedPreset?.id === preset.id
-                                                ? 'bg-(--theme-accent-bg)/10 text-(--theme-accent-text)'
-                                                : 'text-(--theme-modal-text)/70 hover:bg-(--theme-modal-text)/5'
-                                        ].join(' ')}
-                                    >
-                                        <span class="one-line min-w-0 flex-1 text-sm">{preset.label}</span>
-                                        <span class="one-line max-w-[55%] text-sm text-(--theme-modal-text)/35">
-                                            {preset.baseUrl}
-                                        </span>
-                                    </button>
-                                {/each}
-                            </div>
-                        {/if}
-                    </div>
+                    <input
+                        type="url"
+                        value={draft.baseUrl}
+                        oninput={(e) => setDraft({ baseUrl: (e.currentTarget as HTMLInputElement).value })}
+                        placeholder="https://api.example.com/v1"
+                        class="h-10 w-full rounded-xl border border-(--theme-divider-border) bg-(--theme-input-bg) px-3 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
+                        style="color: var(--theme-modal-text);"
+                    />
                 </div>
                 <div class="bento-flat p-3">
                     <label class="block">
@@ -252,7 +177,7 @@
                             type="text"
                             value={draft.model}
                             oninput={(e) => setDraft({ model: (e.currentTarget as HTMLInputElement).value })}
-                            placeholder={matchedPreset?.modelHint ?? '模型名'}
+                            placeholder="模型名"
                             class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
                             style="color: var(--theme-modal-text);"
                         />
@@ -270,18 +195,6 @@
                                 class="min-w-0 flex-1 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
                                 style="color: var(--theme-modal-text);"
                             />
-                            {#if matchedPreset?.apiKeyHref}
-                                <a
-                                    href={matchedPreset.apiKeyHref}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    class="glass flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm) text-(--theme-accent-text)"
-                                    title={matchedPreset.apiKeyLabel}
-                                    aria-label={matchedPreset.apiKeyLabel}
-                                >
-                                    <Icon icon="mdi:open-in-new" class="size-4" />
-                                </a>
-                            {/if}
                         </div>
                     </label>
                 </div>

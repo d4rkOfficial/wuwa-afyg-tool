@@ -98,7 +98,8 @@ export const coerceMaxToolRounds = (value: unknown): number => {
 }
 
 /** @desc 归一化「浏览器直连」开关：只认真正的 `true`，其余（缺失 / 非布尔值）一律 `false`（自动策略） */
-export const coerceDirectRequest = (value: unknown): boolean => value === true
+export const coerceDirectRequest = (value: unknown): boolean =>
+    value === undefined || value === null ? true : value === true
 
 export interface AiConfig {
     activeProfileId: string
@@ -118,7 +119,7 @@ const DEFAULT_PROFILES: AiProfile[] = [
         contextWindow: DEFAULT_CONTEXT_WINDOW,
         maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
         maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
-        directRequest: false
+        directRequest: true
     }
 ]
 
@@ -140,7 +141,7 @@ export const createBlankAiProfile = (): AiProfile => ({
     contextWindow: DEFAULT_CONTEXT_WINDOW,
     maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
     maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
-    directRequest: false
+    directRequest: true
 })
 
 const AI_CONFIG_KEY = 'ai-config'

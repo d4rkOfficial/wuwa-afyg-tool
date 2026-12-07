@@ -12,6 +12,8 @@
      *    该头像降灰划掉，点一下即移除。
      *  - 效应是「层数 + 段数」的连续量，与处决/响应同为一行一种：**层数标在滑杆拇指的胶囊上**
      *    （与词条页声骸卡片的副词条滑杆同款），段数只在有层数时出现。
+     *  - 两个分区（处决 / 响应、效应结算）各为一张独立 bento 卡片，卡片之间只留统一间距。
+     *  - 所有行共用同一最小高度：滑杆行不会因内容比头像行少而变矮。
      *  - 行不画边框，只靠 `data-sf` 底色浓淡区分启用/未启用。
      */
     import Modal from '$lib/components/layout/modal.svelte'
@@ -88,6 +90,13 @@
     /** @desc 未启用时滑杆取中性色（有层数才上元素色），避免 6 行都没数据时一列彩色胶囊抢视线 */
     const NEUTRAL_TRACK = 'color-mix(in srgb, var(--theme-modal-text) 45%, transparent)'
 
+    /**
+     * @desc 行外壳：处决 / 响应与效应结算共用同一套尺寸类。
+     * 行高统一由 `min-h-11` 兜底 —— 头像按钮自带 34px 最小高度，效应行只有一条滑杆时
+     * 若各写各的尺寸，两类行会高低不齐。
+     */
+    const ROW_CLASS = 'flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1'
+
     /** @desc 效应行是否可见：始终可见（它本来就是「有没有层数」的入口），仅按层数区分强调 */
     const effectValueOf = (name: string) => getNonDirectPickerEffects()[name] ?? { layers: 0, hits: 1 }
 
@@ -110,11 +119,11 @@
         <Icon icon="mdi:tune-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         <span>配置非直伤</span>
     {/snippet}
-    <div class="space-y-4">
-        <!-- @desc 处决 / 响应：一行一项，行内直接点触发者的头像即同时完成「选哪一项 + 指定谁触发」 -->
-        <section>
+    <div class="flex flex-col gap-3">
+        <!-- @desc 处决 / 响应：独立 bento 卡片；一行一项，行内直接点触发者的头像即同时完成「选哪一项 + 指定谁触发」 -->
+        <section class="bento p-3" style="--i: 0">
             <SectionTitle>处决 / 响应</SectionTitle>
-            <div class="space-y-1">
+            <div class="flex flex-col gap-1">
                 {#each triggerConfigs as cfg (cfg.name)}
                     {@const isTuneBreak = cfg.category === '处决'}
                     {@const chosen = chosenOf(cfg.name, cfg.category)}
@@ -125,7 +134,7 @@
                     <!-- @desc 队里没人能响应、且数据里没有已存配置 → 整行不显示（选了也打不出伤害） -->
                     {#if candidates.length > 0 || stale.length > 0}
                         <div
-                            class="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1"
+                            class={ROW_CLASS}
                             data-sf="widget"
                             data-sf-flat
                             style={enabled
@@ -184,17 +193,17 @@
             </div>
         </section>
 
-        <!-- @desc 效应结算：与上面同形的一行一项（名称 · 滑杆 · 段数），层数标在滑杆拇指上；段数只在有层数时出现 -->
-        <section class="border-t pt-3" style="border-color: var(--theme-divider-border);">
+        <!-- @desc 效应结算：独立 bento 卡片；与上面同形的一行一项（名称 · 滑杆 · 段数），层数标在滑杆拇指上；段数只在有层数时出现 -->
+        <section class="bento p-3" style="--i: 1">
             <SectionTitle>效应结算</SectionTitle>
-            <div class="space-y-1">
+            <div class="flex flex-col gap-1">
                 {#each effectConfigs as cfg (cfg.name)}
                     {@const value = effectValueOf(cfg.name)}
                     {@const element = NON_DIRECT_ELEMENT[cfg.name]}
                     {@const accent = element ? `var(--theme-element-${element})` : 'var(--theme-accent-bg)'}
                     {@const active = value.layers > 0}
                     <div
-                        class="flex items-center gap-x-3 px-2 py-1"
+                        class={ROW_CLASS}
                         data-sf="widget"
                         data-sf-flat
                         style={active
@@ -250,7 +259,7 @@
                     {#if cfg.name === '电磁效应' && active}
                         {@const burstLayers = getNonDirectPickerBurstLayers()['burst'] ?? 0}
                         <div
-                            class="ml-6 flex items-center gap-x-3 px-2 py-1"
+                            class="ml-6 {ROW_CLASS}"
                             style="--sf-base: var(--theme-input-bg);"
                             data-sf="widget"
                             data-sf-flat

@@ -178,7 +178,18 @@
         if (getEditingBlockId()) blockEditInput?.focus()
     })
 
+    // 卸载时清掉长按定时器，并提交/结束未完成的触摸拖拽
+    $effect(() => () => {
+        clearTouchPress()
+        if (!touchDragging) return
+        touchDragging = false
+        stopDrag()
+        stopBlockDrag()
+    })
+
     const onWindowMouseDown = (e: MouseEvent) => {
+        // 触摸长按后浏览器补发的合成 mousedown：忽略，避免立刻关掉长按打开的菜单/重复启动拖拽
+        if (suppressTouchCompat()) return
         const target = e.target as HTMLElement
         if (getContextMenu() && !target.closest('[data-context-menu]')) setContextMenu(null)
         if (getMultiBlockMenu() && !target.closest('[data-context-menu]')) setMultiBlockMenu(null)
@@ -232,9 +243,9 @@
     })
 
     const onWindowMouseMove = (e: MouseEvent) => {
-        if (!timelineEl) return
+        if (suppressTouchCompat() || !timelineEl) return
         const rect = tlMetrics
-        const rawX = e.clientX - rect.left + rect.scrollLeft - 80
+        const rawX = contentXOf(e.clientX)
         if (e.clientX >= rect.left && e.clientX <= rect.left + rect.width) {
             setPointerX(rawX)
         }
@@ -246,6 +257,7 @@
     }
 
     const onWindowMouseUp = () => {
+        if (suppressTouchCompat()) return
         endSelectionRect()
         stopDrag()
         stopBlockDrag()
@@ -296,6 +308,8 @@
     }
 
     function onTrackContextMenu(e: MouseEvent, i: number) {
+        // 触摸长按落在空白轨道：不弹「添加操作块/创建参考线」菜单，也不让浏览器弹原生菜单
+        if (isTouchContextMenu(e)) return
         if (getQuickMode() || i >= getTRACKS().length - 1 || !timelineEl || getLocked()) return
         const rect = timelineEl.getBoundingClientRect()
         const scrollL = timelineEl.scrollLeft
@@ -306,8 +320,79 @@
 
     const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
+    /** @desc 触摸触发的 contextmenu（长按）不走桌面右键菜单，改由指针长按处理；鼠标/键盘右键保持原样 */
+    const isTouchContextMenu = (e: MouseEvent) => {
+        if (isCoarsePointer()) return true
+        return (e as PointerEvent).pointerType === 'touch'
+    }
+
+    /** @desc 视口坐标 → 时间轴内容坐标（mousemove 与触摸拖拽共用） */
+    const contentXOf = (clientX: number) => clientX - tlMetrics.left + tlMetrics.scrollLeft - 80
+
+    // ── 触摸长按 ──
+    const TOUCH_LONG_PRESS_MS = 500
+    const TOUCH_MOVE_TOLERANCE_PX = 10
+    // 长按后浏览器补发的合成 mousedown/mouseup/click 抑制窗口
+    const TOUCH_COMPAT_SUPPRESS_MS = 400
+
+    interface TouchPress {
+        pointerId: number
+        kind: 'blank' | 'block' | 'ref'
+        id: string | null
+        startClientX: number
+        startClientY: number
+        source: PointerEvent
+        timer: ReturnType<typeof setTimeout> | null
+        longPressed: boolean
+        dragging: boolean
+    }
+
+    let touchPress: TouchPress | null = null
+    let touchCompatSuppressUntil = 0
+    // 触摸拖拽中：阻止 touchmove 默认滚动，否则浏览器接管手势并 pointercancel 中断拖拽
+    let touchDragging = false
+
+    const suppressTouchCompat = () => Date.now() < touchCompatSuppressUntil
+
+    const clearTouchPress = () => {
+        if (touchPress?.timer) clearTimeout(touchPress.timer)
+        touchPress = null
+    }
+
+    /** @desc 关闭其它浮层：桌面右键前有 window mousedown 兜底，触摸长按没有 */
+    const closeTimelineMenus = () => {
+        setContextMenu(null)
+        setTrackMenu(null)
+        setBlockMenu(null)
+        setMultiBlockMenu(null)
+    }
+
+    const openBlockMenuAt = (clientX: number, clientY: number, blockId: string) => {
+        closeTimelineMenus()
+        const selected = getSelectedBlockIds()
+        if (Object.keys(selected).length > 1 && selected[blockId]) {
+            setMultiBlockMenu({ x: clientX, y: clientY })
+        } else {
+            toggleBlockSelection(blockId, false)
+            setBlockMenu({ x: clientX, y: clientY, blockId })
+        }
+    }
+
+    const openRefMenuAt = (clientX: number, clientY: number, refId: string) => {
+        closeTimelineMenus()
+        const selectedRefs = getSelectedRefLineIds()
+        const selectedBlocks = getSelectedBlockIds()
+        const totalSelected = Object.keys(selectedRefs).length + Object.keys(selectedBlocks).length
+        if (totalSelected > 1 && selectedRefs[refId]) {
+            setMultiBlockMenu({ x: clientX, y: clientY })
+        } else {
+            toggleRefLineSelection(refId, false)
+            setContextMenu({ x: clientX, y: clientY, id: refId })
+        }
+    }
+
     function onBlockContextMenu(e: MouseEvent, blockId: string) {
-        if (isCoarsePointer()) {
+        if (isTouchContextMenu(e)) {
             e.preventDefault()
             return
         }
@@ -316,32 +401,129 @@
         if (target.closest('input, textarea, [contenteditable]')) return
         e.preventDefault()
         e.stopPropagation()
-        const selected = getSelectedBlockIds()
-        if (Object.keys(selected).length > 1 && selected[blockId]) {
-            setMultiBlockMenu({ x: e.clientX, y: e.clientY })
-        } else {
-            toggleBlockSelection(blockId, false)
-            setBlockMenu({ x: e.clientX, y: e.clientY, blockId })
-        }
+        openBlockMenuAt(e.clientX, e.clientY, blockId)
     }
 
     function onRefContextMenu(e: MouseEvent, refId: string) {
-        if (isCoarsePointer()) {
+        if (isTouchContextMenu(e)) {
             e.preventDefault()
             return
         }
         if (getQuickMode() || getLocked()) return
         e.preventDefault()
         e.stopPropagation()
-        const selectedRefs = getSelectedRefLineIds()
-        const selectedBlocks = getSelectedBlockIds()
-        const totalSelected = Object.keys(selectedRefs).length + Object.keys(selectedBlocks).length
-        if (totalSelected > 1 && selectedRefs[refId]) {
-            setMultiBlockMenu({ x: e.clientX, y: e.clientY })
+        openRefMenuAt(e.clientX, e.clientY, refId)
+    }
+
+    /** @desc 长按命中块/线时启动拖拽：复用 store 的 startBlockDrag/startDrag（指针事件就是 MouseEvent 子类） */
+    const startTouchDrag = (press: TouchPress) => {
+        if (!press.id) return
+        if (press.kind === 'block') {
+            startBlockDrag(press.source, press.id, contentXOf(press.startClientX))
+            press.dragging = getDragBlockId() === press.id
         } else {
-            toggleRefLineSelection(refId, false)
-            setContextMenu({ x: e.clientX, y: e.clientY, id: refId })
+            startDrag(press.source, press.id)
+            press.dragging = getDraggingId() === press.id
         }
+        touchDragging = press.dragging
+    }
+
+    const endTouchDrag = (press: TouchPress) => {
+        if (!press.dragging) return
+        press.dragging = false
+        touchDragging = false
+        stopDrag()
+        stopBlockDrag()
+    }
+
+    const onTouchLongPress = (press: TouchPress) => {
+        if (touchPress !== press) return
+        press.timer = null
+        press.longPressed = true
+        // 空白长按：不弹创建菜单
+        if (press.kind === 'blank' || !press.id) return
+        if (getQuickMode()) {
+            startTouchDrag(press)
+            return
+        }
+        if (getLocked()) return
+        if (press.kind === 'block') openBlockMenuAt(press.startClientX, press.startClientY, press.id)
+        else openRefMenuAt(press.startClientX, press.startClientY, press.id)
+    }
+
+    const onWindowPointerDown = (e: PointerEvent) => {
+        if (e.pointerType !== 'touch' || !e.isPrimary || e.button !== 0) return
+        if (!timelineEl) return
+        const target = e.target as HTMLElement | null
+        if (!target || !timelineEl.contains(target)) return
+        if (target.closest('input, textarea, [contenteditable]')) return
+        refreshTimelineMetrics()
+        if (touchPress) endTouchDrag(touchPress)
+        clearTouchPress()
+        const refEl = target.closest<HTMLElement>('[data-ref-line]')
+        const blockEl = target.closest<HTMLElement>('[data-block]')
+        const kind: TouchPress['kind'] = refEl ? 'ref' : blockEl ? 'block' : 'blank'
+        const id = refEl?.dataset.refLine ?? blockEl?.dataset.block ?? null
+        const press: TouchPress = {
+            pointerId: e.pointerId,
+            kind,
+            id,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            source: e,
+            timer: null,
+            longPressed: false,
+            dragging: false
+        }
+        press.timer = setTimeout(() => onTouchLongPress(press), TOUCH_LONG_PRESS_MS)
+        touchPress = press
+    }
+
+    const onWindowPointerMove = (e: PointerEvent) => {
+        const press = touchPress
+        if (!press || e.pointerId !== press.pointerId) return
+        if (!press.longPressed) {
+            const moved = Math.abs(e.clientX - press.startClientX) + Math.abs(e.clientY - press.startClientY)
+            if (moved > TOUCH_MOVE_TOLERANCE_PX) clearTouchPress()
+            return
+        }
+        if (!press.dragging) return
+        const rawX = contentXOf(e.clientX)
+        onDrag(rawX)
+        onBlockDrag(rawX)
+    }
+
+    const endTouchPress = (e: PointerEvent) => {
+        const press = touchPress
+        if (!press || e.pointerId !== press.pointerId) return
+        clearTouchPress()
+        if (!press.longPressed) return
+        // 松手后浏览器会补发合成 mousedown/mouseup/click：短暂忽略，避免菜单被立刻关掉或二次启动拖拽
+        touchCompatSuppressUntil = Date.now() + TOUCH_COMPAT_SUPPRESS_MS
+        endTouchDrag(press)
+    }
+
+    const onTimelineTouchMove = (e: TouchEvent) => {
+        if (!touchDragging || !e.cancelable) return
+        e.preventDefault()
+    }
+
+    // 触摸长按拖拽期间必须同步阻止 touchmove 滚动：Svelte 事件属性把 touchmove 标成 passive，
+    // 只能手动挂 non-passive 监听，否则浏览器接管手势并 pointercancel 中断拖拽
+    $effect(() => {
+        const el = timelineEl
+        if (!el) return
+        el.addEventListener('touchmove', onTimelineTouchMove, { passive: false })
+        return () => el.removeEventListener('touchmove', onTimelineTouchMove)
+    })
+
+    // 长按产生的合成 click 可能落在刚弹出的菜单上（菜单根节点 onclick = 关闭），捕获阶段拦掉
+    const onWindowClickCapture = (e: MouseEvent) => {
+        if (!suppressTouchCompat()) return
+        e.preventDefault()
+        e.stopPropagation()
+        // 合成序列以 click 收尾：立刻解除，后续轻点照常生效
+        touchCompatSuppressUntil = 0
     }
 
     function scrollQuickBlockIntoView(id: string) {
@@ -363,6 +545,11 @@
     onmousemove={onWindowMouseMove}
     onmouseup={onWindowMouseUp}
     onmouseleave={onWindowMouseLeave}
+    onpointerdown={onWindowPointerDown}
+    onpointermove={onWindowPointerMove}
+    onpointerup={endTouchPress}
+    onpointercancel={endTouchPress}
+    onclickcapture={onWindowClickCapture}
     oncontextmenu={(e) => {
         const target = e.target as HTMLElement
         if (target.closest('input, textarea, [contenteditable]')) return
@@ -675,6 +862,7 @@
                                             )}
                                             data-block={block.id}
                                             onmousedown={(e) => {
+                                                if (suppressTouchCompat()) return
                                                 if (e.ctrlKey) {
                                                     e.stopPropagation()
                                                     toggleBlockSelection(block.id, true)
@@ -803,7 +991,9 @@
                                 />
                             {:else}
                                 <span
-                                    class="one-line max-w-40 cursor-pointer tabular-nums {timingRefLineIds.has(rl.id)
+                                    class="one-line max-w-40 cursor-pointer tabular-nums pointer-coarse:select-none {timingRefLineIds.has(
+                                        rl.id
+                                    )
                                         ? 'text-xs font-bold'
                                         : 'text-xs'}"
                                     style="color: {getDraggingId() === rl.id || getSelectedRefLineIds()[rl.id]
@@ -813,6 +1003,7 @@
                                         : 1});"
                                     data-ref-line={rl.id}
                                     onmousedown={(e) => {
+                                        if (suppressTouchCompat()) return
                                         if (e.ctrlKey) {
                                             e.preventDefault()
                                             e.stopPropagation()
@@ -854,6 +1045,7 @@
                                 : `left: ${vx(rl.id, rl.pos) - 10}px;`} width: 20px;"
                             data-ref-line={rl.id}
                             onmousedown={(e) => {
+                                if (suppressTouchCompat()) return
                                 if (e.ctrlKey) {
                                     e.preventDefault()
                                     e.stopPropagation()

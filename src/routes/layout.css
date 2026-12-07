@@ -477,12 +477,20 @@
         z-index: var(--z-sticky);
         box-shadow: 0 26px 70px -30px color-mix(in srgb, var(--theme-accent-bg) 55%, transparent);
         opacity: 0.94;
+        /* 指针拖拽靠 elementFromPoint 找落点：被拖元素让开命中，落点才能落到下面的文件夹 / 列 / 页签 */
+        pointer-events: none;
     }
 
     .drop-target {
         border-color: var(--theme-accent-bg);
         background: color-mix(in srgb, var(--theme-accent-bg) 12%, var(--theme-card-bg));
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent-bg) 40%, transparent);
+    }
+
+    /* 指针拖拽期间整页抓取光标：卡片自带的 cursor-pointer 在 utilities 层，需在此压过 */
+    .is-pointer-dragging,
+    .is-pointer-dragging * {
+        cursor: grabbing !important;
     }
 
     /* 页面开门 / 关门 */

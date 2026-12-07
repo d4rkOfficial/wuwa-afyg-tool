@@ -573,7 +573,7 @@
                             </div>
                         </section>
                     {/if}
-                    <!-- @desc 技能区：普通技能（含倍率数值/偏谐值/共鸣能量明细）+ 固有技能 -->
+                    <!-- @desc 技能区：普通技能（含倍率与属性明细）+ 固有技能 -->
                     <section class="bento p-4" style="--i: 6" data-jump="skill">
                         <div class="flex flex-col gap-2">
                             {#each charData.skills as skill, i (skill.name)}
@@ -601,7 +601,7 @@
                                     </div>
                                     {#if skill.values.length > 0}
                                         <div class="flex flex-col gap-1 px-3 pb-3">
-                                            {#each skill.values as [vname, vvalue, velement, venergy, vtune] (vname)}
+                                            {#each skill.values as [vname, vvalue, velement] (vname)}
                                                 <div
                                                     class="rounded-lg bg-(--theme-input-bg) px-2 py-1.5 text-sm text-(--theme-modal-text)/70"
                                                 >
@@ -623,22 +623,6 @@
                                                             {/if}
                                                         </span>
                                                     </div>
-                                                    {#if vtune != null || venergy != null}
-                                                        <div class="mt-1 flex items-center justify-end gap-1.5">
-                                                            {#if vtune != null}
-                                                                <span
-                                                                    class="rounded-md border border-(--theme-accent-bg) px-1.5 py-0.5 text-xs tabular-nums whitespace-nowrap text-(--theme-accent-text) opacity-75"
-                                                                    >{vtune} 偏谐值</span
-                                                                >
-                                                            {/if}
-                                                            {#if venergy != null}
-                                                                <span
-                                                                    class="rounded-md border border-(--theme-accent-bg) px-1.5 py-0.5 text-xs tabular-nums whitespace-nowrap text-(--theme-accent-text) opacity-75"
-                                                                    >{venergy} 共鸣能量</span
-                                                                >
-                                                            {/if}
-                                                        </div>
-                                                    {/if}
                                                 </div>
                                             {/each}
                                         </div>

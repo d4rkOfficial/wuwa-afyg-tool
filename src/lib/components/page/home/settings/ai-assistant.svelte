@@ -1,9 +1,18 @@
 <script lang="ts">
-    import { onMount, tick } from 'svelte'
+    import { onMount, tick, untrack } from 'svelte'
     import Icon from '@iconify/svelte'
     import { fade } from 'svelte/transition'
     import { runAiTurn, type SessionEvent } from '$lib/ai/session'
     import { loadAiConfig } from '$lib/ai/config.svelte'
+    import {
+        createAiSession,
+        deleteAiSession,
+        getActiveAiSession,
+        getAiSessions,
+        loadAiChatSessions,
+        saveActiveAiSession,
+        selectAiSession
+    } from '$lib/data/ai-sessions.svelte'
     import { getEffectiveDangerMode, resolveAiConfig } from '$lib/ai/session-overrides.svelte'
     import { applyCompaction, planCompaction, summarizeMessages } from '$lib/ai/compaction'
     import { loadGenPrefs } from '$lib/data/ai-prefs.svelte'
@@ -126,6 +135,19 @@
     let busy = $state(false)
     let messages = $state<ChatMessage[]>([])
     let display = $state<DisplayMsg[]>([])
+    let sessionOpen = $state(false)
+    let sessionsReady = $state(false)
+
+    const currentSessionTitle = $derived(getActiveAiSession()?.title ?? '新对话')
+    const sessionCount = $derived(getAiSessions().length)
+
+    $effect(() => {
+        if (!sessionsReady) return
+        const nextMessages = messages
+        const nextDisplay = display
+        // saveActiveAiSession 会读写 sessions store；必须 untrack，避免 effect 把这次写入当成依赖。
+        untrack(() => saveActiveAiSession(nextMessages, nextDisplay))
+    })
     // 危险操作确认卡片（显示在聊天框中，不遮罩弹窗）
     let confirmCard = $state<{ toolName: string; summary: string; resolve: (v: boolean) => void } | null>(null)
     // 「向用户提问」卡片（同样显示在聊天框中；一次只可能有一张 —— ask_user 会阻塞整个回合）
@@ -424,6 +446,32 @@
     }
 
     /** @desc 清空对话（入口已从头部右上角移到上下文面板底部的「清空对话历史」按钮） */
+    function loadSessionMessages(session: ReturnType<typeof getActiveAiSession>): void {
+        if (!session) return
+        messages = (session.messages ?? []) as ChatMessage[]
+        display = (session.display ?? []) as DisplayMsg[]
+        visibleMessageCount = MESSAGE_PAGE_SIZE
+        sessionOpen = false
+        void tick().then(() => scrollToBottom(true))
+    }
+
+    function openSession(id: string): void {
+        if (busy) return
+        loadSessionMessages(selectAiSession(id))
+    }
+
+    function newSession(): void {
+        if (busy) return
+        loadSessionMessages(createAiSession())
+    }
+
+    function removeSession(id: string): void {
+        if (busy) return
+        deleteAiSession(id)
+        const session = getActiveAiSession()
+        loadSessionMessages(session)
+    }
+
     function clearConversation() {
         abortCtrl?.abort()
         // 对话清掉后提问卡不该还能作答（它的 Promise 也要收尾，否则 ask_user 会永久悬挂）
@@ -764,6 +812,14 @@
     onMount(() => {
         loadAiConfig()
         loadGenPrefs()
+        void (async () => {
+            await loadAiChatSessions()
+            const session = getActiveAiSession()
+            messages = (session?.messages ?? []) as ChatMessage[]
+            display = (session?.display ?? []) as DisplayMsg[]
+            visibleMessageCount = MESSAGE_PAGE_SIZE
+            sessionsReady = true
+        })()
     })
 </script>
 
@@ -852,19 +908,35 @@
                 }}
             >
                 <Icon icon="mdi:robot-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-                <!-- 大标题 = 当前工作摘要（AI 每轮经 `set_work_summary` 更新）。
-                     提供商 / 模型刻意不占位：输入区右侧的「模型 · 等级」已承担该信息，
-                     标题留给「正在做什么」这件对用户更有用的事。 -->
                 <div class="min-w-0 flex-1 leading-tight">
-                    <div
-                        class="truncate text-sm font-black tracking-tight {workSummary
-                            ? ''
-                            : 'text-(--theme-modal-text)/35'}"
-                        title={workSummary || 'AI 尚未给出工作摘要'}
-                    >
-                        {workSummary || '新对话'}
+                    <div class="truncate text-sm font-black tracking-tight" title={currentSessionTitle}>
+                        {currentSessionTitle}
+                    </div>
+                    <div class="mt-0.5 truncate text-xs text-(--theme-modal-text)/40" title={workSummary || undefined}>
+                        {workSummary || `${display.length} 条消息`}
                     </div>
                 </div>
+                <button
+                    onclick={newSession}
+                    class="rounded-xl p-1 text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-accent-text)"
+                    title="新建对话"
+                    aria-label="新建对话"
+                >
+                    <Icon icon="mdi:plus" class="size-4" />
+                </button>
+                <button
+                    onclick={() => {
+                        contextOpen = false
+                        sessionOpen = !sessionOpen
+                    }}
+                    class="rounded-xl p-1 transition-colors {sessionOpen
+                        ? 'text-(--theme-accent-text)'
+                        : 'text-(--theme-modal-text)/40 hover:text-(--theme-modal-text)'}"
+                    title="历史对话"
+                    aria-label="历史对话"
+                >
+                    <Icon icon="mdi:archive-outline" class="size-4" />
+                </button>
                 <button
                     onclick={() => (contextOpen = !contextOpen)}
                     class="rounded-xl p-1 transition-colors {contextOpen
@@ -875,6 +947,71 @@
                     <Icon icon="mdi:layers-triple-outline" class="size-4" />
                 </button>
             </div>
+
+            {#if sessionOpen}
+                <div
+                    class="glass animate-pop-in absolute inset-x-3 top-14 z-20 flex max-h-80 flex-col overflow-hidden rounded-2xl border shadow-xl"
+                    style="border-color: var(--theme-divider-border);"
+                >
+                    <div
+                        class="flex items-center gap-2 border-b px-3 py-2"
+                        style="border-color: var(--theme-divider-border);"
+                    >
+                        <Icon
+                            icon="mdi:archive-outline"
+                            class="size-4 shrink-0"
+                            style="color: var(--theme-accent-text);"
+                        />
+                        <span class="text-sm font-semibold">历史对话</span>
+                        <span class="text-xs text-(--theme-modal-text)/35">{sessionCount}</span>
+                        <span class="flex-1"></span>
+                        <button
+                            onclick={newSession}
+                            class="inline-flex items-center gap-1 rounded-full border border-(--theme-accent-bg) bg-(--theme-accent-bg)/10 px-2.5 py-1 text-xs text-(--theme-accent-text)"
+                        >
+                            <Icon icon="mdi:plus" class="size-3.5" /> 新对话
+                        </button>
+                    </div>
+                    <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto p-1.5">
+                        {#each getAiSessions() as session (session.id)}
+                            <div
+                                class="group flex items-center gap-2 rounded-xl px-2.5 py-2 transition-colors {session.id ===
+                                getActiveAiSession()?.id
+                                    ? 'bg-(--theme-accent-bg)/12'
+                                    : 'hover:bg-(--theme-modal-text)/5'}"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() => openSession(session.id)}
+                                    class="min-w-0 flex-1 text-left"
+                                >
+                                    <div class="truncate text-sm font-medium text-(--theme-modal-text)">
+                                        {session.title}
+                                    </div>
+                                    <div class="mt-0.5 text-xs text-(--theme-modal-text)/35">
+                                        {new Date(session.updatedAt).toLocaleString('zh-CN', {
+                                            month: '2-digit',
+                                            day: '2-digit',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                        })}
+                                        · {session.messages.length} 条
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => removeSession(session.id)}
+                                    class="flex size-7 shrink-0 items-center justify-center rounded-full text-(--theme-modal-text)/35 opacity-0 transition-opacity hover:bg-(--theme-danger-bg) hover:text-(--theme-danger-text) group-hover:opacity-100"
+                                    title="删除对话"
+                                    aria-label="删除对话"
+                                >
+                                    <Icon icon="mdi:trash-can-outline" class="size-4" />
+                                </button>
+                            </div>
+                        {/each}
+                    </div>
+                </div>
+            {/if}
 
             <!-- 实时状态条：按 DSH 的形态放在 composer 之后（见文件底部） -->
 

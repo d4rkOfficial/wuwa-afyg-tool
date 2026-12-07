@@ -9,6 +9,59 @@
 /** @desc 拖拽单元种类：item=单个 Buff 条目；folder=数字前后缀目录（整组成员一起搬） */
 export type BuffDragMode = 'item' | 'folder'
 
+/** @desc 作用域：非全局 / 全局 */
+export type BuffScopeTab = 'global' | 'nonGlobal'
+
+/**
+ * @desc 指针拖拽落点标记的属性名。
+ *
+ * 拖拽由指针事件驱动：落点靠 `document.elementFromPoint` 找最近的带此标记的元素。
+ * Windows Tauri WebView2 的宿主进程接管 OS 拖放，页内 HTML5 拖放的 `dragover` / `drop`
+ * 不派发；指针事件不受该接管影响。
+ */
+export const BUFF_DROP_ATTR = 'data-buff-drop'
+
+/** @desc 拖拽落点：网格项 / 三列容器 / 作用域页签 / 顶部全局投放区 */
+export type BuffDropTarget =
+    | { kind: 'item'; key: string }
+    | { kind: 'column'; index: 0 | 1 | 2 }
+    | { kind: 'tab'; tab: BuffScopeTab }
+    | { kind: 'global' }
+
+/**
+ * @desc 解析 `data-buff-drop` 标记。
+ *
+ * | 标记 | 落点 |
+ * | ---- | ---- |
+ * | `global` | 顶部全局投放区 |
+ * | `column:0..2` | 第 1~3 列 |
+ * | `tab:global` / `tab:nonGlobal` | 作用域页签 |
+ * | `folder:<id>` / `buff:<id>` | 网格项（key 原样保留） |
+ *
+ * 空值、越界列号、未知作用域与未知前缀一律返回 null（不构成落点）。
+ */
+export const parseBuffDropTarget = (value: string | null | undefined): BuffDropTarget | null => {
+    if (!value) return null
+    if (value === 'global') return { kind: 'global' }
+    const column = /^column:([012])$/.exec(value)
+    if (column) return { kind: 'column', index: Number(column[1]) as 0 | 1 | 2 }
+    if (value.startsWith('column:')) return null
+    const tab = /^tab:(global|nonGlobal)$/.exec(value)
+    if (tab) return { kind: 'tab', tab: tab[1] as BuffScopeTab }
+    if (value.startsWith('tab:')) return null
+    if (value.startsWith('folder:') || value.startsWith('buff:')) return { kind: 'item', key: value }
+    return null
+}
+
+/** @desc 顶部投放区的目标：来源在非全局 → 并入全局；来源在全局 → 移出全局 */
+export const globalDropTargetOf = (sourceTab: BuffScopeTab): boolean => sourceTab === 'nonGlobal'
+
+/** @desc 顶部投放区文案：空闲无字，拖拽中按来源给出去向（拖拽来源未知时也给不出方向，按无字处理） */
+export const globalDropHintOf = (dragging: boolean, sourceTab: BuffScopeTab | null): string => {
+    if (!dragging || !sourceTab) return ''
+    return globalDropTargetOf(sourceTab) ? '并入全局' : '移出全局'
+}
+
 /** @desc 一次拖拽的落点描述 */
 export interface BuffDragOrderInput {
     /** @desc 顺序真源：当前全部 Buff 的 id（数组顺序即各容器内行的相对顺序） */

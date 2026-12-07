@@ -2,9 +2,15 @@
     /**
      * @desc 文件管理器式 Buff 网格：文件夹在前、Buff 在后，块状大卡片。
      * 纯展示 + 事件回传，数据/拖拽/选择全部由父组件持有；导入弹窗复用同一网格。
+     *
+     * 拖拽走指针事件（不是 HTML5 拖放）：Windows Tauri WebView2 由宿主接管 OS 拖放，
+     * 页内 `dragover` / `drop` 不派发，而指针事件不受影响。拖动阈值 6px；
+     * 触屏先长按再拖，长按前移动视为滚动。落点由 `document.elementFromPoint` 命中带
+     * `data-buff-drop` 标记的元素，交给父组件解析（见 `$lib/buff/drag.ts`）。
      */
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
+    import { BUFF_DROP_ATTR } from '$lib/buff/drag'
     import { mergeClass } from '$lib/utils/component-style'
 
     export type BuffGridKind = 'folder' | 'buff' | 'entity' | 'type'
@@ -25,6 +31,7 @@
         partial?: boolean
         checkable?: boolean
         selected?: boolean
+        /** @desc 允许指针拖拽（DOM 上固定 `draggable="false"`：拖动走指针事件，不触发原生 HTML5 拖放） */
         draggable?: boolean
         /** @desc 允许长按打开设置（目前仅文件夹） */
         longPressable?: boolean
@@ -48,11 +55,14 @@
         oncontextmenu?: (item: BuffGridItem, event: MouseEvent) => void
         ontogglecheck?: (item: BuffGridItem, event: MouseEvent) => void
         onlongpress?: (item: BuffGridItem, event: PointerEvent) => void
-        onstartdrag?: (item: BuffGridItem, event: DragEvent) => void
-        ondragend?: (item: BuffGridItem, event: DragEvent) => void
-        ondragover?: (item: BuffGridItem, event: DragEvent) => void
-        ondragleave?: (item: BuffGridItem, event: DragEvent) => void
-        ondrop?: (item: BuffGridItem, event: DragEvent) => void
+        /** @desc 指针拖拽开始（越过阈值 / 触屏长按后）：父组件记录被拖节点 */
+        onstartdrag?: (item: BuffGridItem) => void
+        /** @desc 拖拽中命中的落点元素（带 data-buff-drop 标记，已取到最近一层） */
+        ondragmove?: (target: Element | null) => void
+        /** @desc 抬手落点：父组件按落点执行移动 */
+        ondragdrop?: (target: Element | null) => void
+        /** @desc 拖拽取消（触屏滚动 / pointercancel / Esc / 失焦） */
+        ondragcancel?: () => void
     }
 
     let {
@@ -66,10 +76,9 @@
         ontogglecheck,
         onlongpress,
         onstartdrag,
-        ondragend,
-        ondragover,
-        ondragleave,
-        ondrop,
+        ondragmove,
+        ondragdrop,
+        ondragcancel,
         class: className,
         style: styleProp
     }: Props = $props()
@@ -83,6 +92,13 @@
 
     const iconOf = (item: BuffGridItem): string => item.icon ?? ICON_FALLBACK[item.kind]
 
+    /** @desc 越过该距离才算拖动，避免与单击 / 选中冲突 */
+    const DRAG_THRESHOLD_PX = 6
+    /** @desc 触屏长按进入拖拽的等待时长（长按前移动按滚动处理） */
+    const TOUCH_DRAG_DELAY_MS = 450
+    /** @desc 触屏长按前允许的移动量，超过即视为滚动 */
+    const TOUCH_SCROLL_SLOP_PX = 10
+
     let longPressTimer: ReturnType<typeof setTimeout> | null = null
     let pressX = 0
     let pressY = 0
@@ -93,27 +109,7 @@
         longPressTimer = null
     }
 
-    $effect(() => () => clearLongPress())
-
     const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-
-    const startLongPress = (item: BuffGridItem, event: PointerEvent) => {
-        if (isCoarsePointer()) return
-        if (!onlongpress || !item.longPressable || event.button !== 0) return
-        pressX = event.clientX
-        pressY = event.clientY
-        clearLongPress()
-        longPressTimer = setTimeout(() => {
-            longPressTimer = null
-            suppressClick = true
-            onlongpress(item, event)
-        }, 560)
-    }
-
-    const moveLongPress = (event: PointerEvent) => {
-        if (longPressTimer === null) return
-        if (Math.abs(event.clientX - pressX) + Math.abs(event.clientY - pressY) > 10) clearLongPress()
-    }
 
     const handleClick = (item: BuffGridItem, event: MouseEvent) => {
         if (suppressClick) {
@@ -132,6 +128,180 @@
 
     const checkboxVisible = (item: BuffGridItem): boolean =>
         mode === 'import' || item.checked === true || item.partial === true
+
+    // ── 长按（文件夹设置） ──
+
+    const startLongPress = (item: BuffGridItem, event: PointerEvent) => {
+        if (isCoarsePointer()) return
+        if (!onlongpress || !item.longPressable || event.button !== 0) return
+        pressX = event.clientX
+        pressY = event.clientY
+        clearLongPress()
+        longPressTimer = setTimeout(() => {
+            longPressTimer = null
+            suppressClick = true
+            endDragSession('quiet')
+            onlongpress(item, event)
+        }, 560)
+    }
+
+    const moveLongPress = (event: PointerEvent) => {
+        if (longPressTimer === null) return
+        if (Math.abs(event.clientX - pressX) + Math.abs(event.clientY - pressY) > 10) clearLongPress()
+    }
+
+    // ── 指针拖拽 ──
+
+    type DragSession = {
+        item: BuffGridItem
+        pointerType: string
+        startX: number
+        startY: number
+        dragging: boolean
+        /** @desc 触屏长按已就绪：下一次移动即进入拖拽（长按本身不改数据） */
+        armed: boolean
+        timer: ReturnType<typeof setTimeout> | null
+        target: Element | null
+        /** @desc 拖拽源卡片：松开在自身范围内按取消处理，避免误排序到末尾 */
+        sourceEl: HTMLElement | null
+    }
+
+    let dragSession: DragSession | null = null
+
+    /** @desc 触屏拖拽期间阻断滚动：指针事件取消不了滚动，只能拦 `touchmove` */
+    const blockTouchScroll = (event: TouchEvent) => {
+        if (event.cancelable) event.preventDefault()
+    }
+
+    /** @desc 命中光标下最近的落点元素；拖拽中的源元素已 `pointer-events: none`，不会挡住下层 */
+    const dropTargetAt = (x: number, y: number): Element | null =>
+        typeof document === 'undefined'
+            ? null
+            : (document.elementFromPoint(x, y)?.closest(`[${BUFF_DROP_ATTR}]`) ?? null)
+
+    const endDragSession = (outcome: 'drop' | 'cancel' | 'quiet') => {
+        const session = dragSession
+        if (!session) return
+        dragSession = null
+        if (session.timer !== null) clearTimeout(session.timer)
+        window.removeEventListener('pointermove', onDragPointerMove)
+        window.removeEventListener('pointerup', onDragPointerUp)
+        window.removeEventListener('pointercancel', onDragPointerCancel)
+        window.removeEventListener('keydown', onDragKeydown)
+        window.removeEventListener('blur', onDragBlur)
+        document.removeEventListener('touchmove', blockTouchScroll)
+        document.documentElement.classList.remove('is-pointer-dragging')
+        if (!session.dragging) return
+        if (outcome === 'drop') ondragdrop?.(session.target)
+        else if (outcome === 'cancel') ondragcancel?.()
+    }
+
+    const beginDrag = () => {
+        const session = dragSession
+        if (!session || session.dragging) return
+        clearLongPress()
+        session.dragging = true
+        session.target = null
+        suppressClick = true
+        document.addEventListener('touchmove', blockTouchScroll, { passive: false })
+        document.documentElement.classList.add('is-pointer-dragging')
+        window.addEventListener('keydown', onDragKeydown)
+        onstartdrag?.(session.item)
+    }
+
+    const onDragPointerMove = (event: PointerEvent) => {
+        const session = dragSession
+        if (!session) return
+        // 鼠标在窗口外松开时拿不到 pointerup：按键已抬起就按取消收尾，避免拖拽卡住
+        if (session.dragging && session.pointerType === 'mouse' && event.buttons === 0) {
+            endDragSession('cancel')
+            return
+        }
+        const dx = event.clientX - session.startX
+        const dy = event.clientY - session.startY
+        if (!session.dragging) {
+            if (session.pointerType === 'touch' && !session.armed) {
+                if (Math.abs(dx) + Math.abs(dy) > TOUCH_SCROLL_SLOP_PX) endDragSession('quiet')
+                return
+            }
+            if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+            beginDrag()
+        }
+        if (event.cancelable) event.preventDefault()
+        session.target = dropTargetAt(event.clientX, event.clientY)
+        ondragmove?.(session.target)
+    }
+
+    const onDragPointerUp = (event: PointerEvent) => {
+        const session = dragSession
+        if (!session) return
+        if (session.dragging) {
+            const rect = session.sourceEl?.getBoundingClientRect()
+            const onSource =
+                rect !== undefined &&
+                event.clientX >= rect.left &&
+                event.clientX <= rect.right &&
+                event.clientY >= rect.top &&
+                event.clientY <= rect.bottom
+            if (onSource) {
+                endDragSession('cancel')
+                return
+            }
+            session.target = dropTargetAt(event.clientX, event.clientY)
+            endDragSession('drop')
+            return
+        }
+        if (session.armed) suppressClick = true
+        endDragSession('quiet')
+    }
+
+    const onDragPointerCancel = () => endDragSession('cancel')
+
+    const onDragKeydown = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        endDragSession('cancel')
+    }
+
+    const onDragBlur = () => endDragSession('cancel')
+
+    const onPointDown = (item: BuffGridItem, event: PointerEvent) => {
+        if (event.button !== 0) return
+        suppressClick = false
+        if (item.draggable !== true) return
+        if ((event.target as HTMLElement | null)?.closest('button')) return
+        endDragSession('quiet')
+        dragSession = {
+            item,
+            pointerType: event.pointerType,
+            startX: event.clientX,
+            startY: event.clientY,
+            dragging: false,
+            armed: false,
+            timer: null,
+            target: null,
+            sourceEl: event.currentTarget as HTMLElement | null
+        }
+        if (event.pointerType === 'touch') {
+            dragSession.timer = setTimeout(() => {
+                const session = dragSession
+                if (!session || session.dragging) return
+                session.timer = null
+                session.armed = true
+                // 长按就绪即挡住滚动，避免接下来的移动被浏览器当成滚动而取消指针序列
+                document.addEventListener('touchmove', blockTouchScroll, { passive: false })
+            }, TOUCH_DRAG_DELAY_MS)
+        }
+        window.addEventListener('pointermove', onDragPointerMove)
+        window.addEventListener('pointerup', onDragPointerUp)
+        window.addEventListener('pointercancel', onDragPointerCancel)
+        window.addEventListener('blur', onDragBlur)
+    }
+
+    $effect(() => () => {
+        clearLongPress()
+        endDragSession('quiet')
+    })
 </script>
 
 <div
@@ -142,6 +312,7 @@
         <div
             class={mergeClass([
                 'bento group relative flex min-h-40 cursor-pointer flex-col overflow-hidden p-4 outline-none',
+                item.draggable ? 'drag-handle' : '',
                 item.selected ? 'border-(--theme-accent-bg)' : '',
                 item.dimmed ? 'opacity-40' : '',
                 draggingKeys?.has(item.key) ? 'is-dragging' : '',
@@ -152,7 +323,8 @@
             tabindex="0"
             title={item.title ?? item.name}
             aria-label={item.name}
-            draggable={item.draggable === true}
+            draggable="false"
+            data-buff-drop={item.draggable ? item.key : undefined}
             onclick={(event) => handleClick(item, event)}
             onkeydown={(event) => handleKeydown(item, event)}
             oncontextmenu={(event) => {
@@ -165,38 +337,21 @@
                 event.preventDefault()
                 onlongpress?.(item, event as unknown as PointerEvent)
             }}
-            onpointerdown={(event) => startLongPress(item, event)}
+            onpointerdown={(event) => {
+                startLongPress(item, event)
+                onPointDown(item, event)
+            }}
             onpointerup={clearLongPress}
             onpointercancel={clearLongPress}
             onpointerleave={clearLongPress}
             onpointermove={moveLongPress}
-            ondragstart={(event) => {
-                clearLongPress()
-                onstartdrag?.(item, event)
-            }}
-            ondragend={(event) => {
-                clearLongPress()
-                ondragend?.(item, event)
-            }}
-            ondragover={(event) => {
-                event.stopPropagation()
-                ondragover?.(item, event)
-            }}
-            ondragleave={(event) => {
-                event.stopPropagation()
-                ondragleave?.(item, event)
-            }}
-            ondrop={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                ondrop?.(item, event)
-            }}
         >
             {#if item.portrait}
                 <img
                     src={item.portrait}
                     alt=""
                     aria-hidden="true"
+                    draggable="false"
                     class="pointer-events-none absolute inset-0 size-full object-cover opacity-20"
                     style="object-position: 50% 18%;"
                 />
@@ -214,6 +369,7 @@
                             <img
                                 src={item.iconImage}
                                 alt=""
+                                draggable="false"
                                 class={layout === 'list'
                                     ? 'size-9 rounded-lg object-cover'
                                     : 'size-11 rounded-lg object-cover'}

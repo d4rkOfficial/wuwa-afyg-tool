@@ -60,6 +60,13 @@
         type BuffClipboardSnapshot,
         writeBuffClipboard
     } from '$lib/buff/clipboard'
+    import {
+        BUFF_DROP_ATTR,
+        globalDropHintOf,
+        globalDropTargetOf,
+        parseBuffDropTarget,
+        type BuffScopeTab
+    } from '$lib/buff/drag'
     import { getCharIconMap } from '$lib/project/timeline.store.svelte'
     import { getCharacterPortraits, getWeaponIcons, getEchoIcons, getEchoSetIcons } from '$lib/api/data-cache'
     import { addToast } from '$lib/data/toast.svelte'
@@ -130,6 +137,8 @@
     let dropTargetKey = $state<string | null>(null)
     let dropColumn = $state<ColumnIndex | null>(null)
     let dropTab = $state<'global' | 'nonGlobal' | null>(null)
+    let dropGlobalZone = $state(false)
+    let dragSourceTab = $state<BuffScopeTab | null>(null)
 
     let hasClipboard = $state(false)
     let clipboardMode = $state<BuffClipboardMode>('copy')
@@ -280,6 +289,7 @@
     let leftItems = $derived(itemsOf(leftData, 0))
     let middleItems = $derived(itemsOf(middleData, 1))
     let rightItems = $derived(itemsOf(rightData, 2))
+    let itemsByKey = $derived(new Map([...leftItems, ...middleItems, ...rightItems].map((item) => [item.key, item])))
 
     let focusedData = $derived(focusedColumn === 0 ? leftData : focusedColumn === 1 ? middleData : rightData)
     let visibleBuffIds = $derived(focusedData.buffs.map((buff) => buff.id))
@@ -301,6 +311,8 @@
         )
     )
     let dragActive = $derived(draggingNodeIds.length > 0)
+    /** @desc 顶部投放区文案：空闲无字，拖拽中显示并入 / 移出全局 */
+    let globalDropHint = $derived(globalDropHintOf(dragActive, dragSourceTab))
 
     // ── 持久化 ──
 
@@ -826,13 +838,15 @@
         persist()
     }
 
-    // ── 拖拽 ──
+    // ── 拖拽（指针驱动，见 buff-grid.svelte） ──
 
     const clearDrag = () => {
         draggingNodeIds = []
+        dragSourceTab = null
         dropTargetKey = null
         dropColumn = null
         dropTab = null
+        dropGlobalZone = false
     }
 
     const dragIdsForItem = (item: BuffGridItem): string[] => {
@@ -841,27 +855,26 @@
         return [item.id]
     }
 
-    const startDrag = (item: BuffGridItem, event: DragEvent) => {
+    /** @desc 拖拽开始：记录被拖节点与来源作用域（顶部投放区据此决定并入 / 移出） */
+    const startNodeDrag = (item: BuffGridItem) => {
         const ids = dragIdsForItem(item)
         if (ids.length === 0) return
         draggingNodeIds = ids
+        dragSourceTab = activeTab
         dropTargetKey = null
-        if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = 'move'
-            event.dataTransfer.setData('text/plain', ids.join('\n'))
-        }
-    }
-
-    const dragOverItem = (item: BuffGridItem, event: DragEvent) => {
-        if (!dragActive) return
-        event.preventDefault()
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-        dropTargetKey = item.key
         dropColumn = null
+        dropTab = null
+        dropGlobalZone = false
+        menuOpen = false
     }
 
-    const dragLeaveItem = (item: BuffGridItem) => {
-        if (dropTargetKey === item.key) dropTargetKey = null
+    /** @desc 拖拽中：把落点元素解析成高亮态（网格项 / 列 / 页签 / 顶部投放区四选一） */
+    const hoverDropTarget = (element: Element | null) => {
+        const target = parseBuffDropTarget(element?.getAttribute(BUFF_DROP_ATTR))
+        dropTargetKey = target?.kind === 'item' ? target.key : null
+        dropColumn = target?.kind === 'column' ? target.index : null
+        dropTab = target?.kind === 'tab' ? target.tab : null
+        dropGlobalZone = target?.kind === 'global'
     }
 
     const moveNodesTo = (ids: string[], folderId: string | null): number => {
@@ -907,9 +920,7 @@
         persist()
     }
 
-    const dropOnItem = (item: BuffGridItem) => {
-        const ids = draggingNodeIds
-        clearDrag()
+    const dropOnItem = (ids: string[], item: BuffGridItem) => {
         if (!item.id || ids.length === 0) return
         if (item.kind === 'folder') {
             const moved = moveNodesTo(ids, item.id)
@@ -919,31 +930,45 @@
         if (item.kind === 'buff') dropBeforeBuff(ids, item.id)
     }
 
-    const dropToColumn = (column: ColumnIndex) => {
-        const ids = draggingNodeIds
-        clearDrag()
+    const dropToColumn = (ids: string[], column: ColumnIndex) => {
         const folderId = column === 0 ? null : column === 1 ? leftFolderId : middleFolderId
         if (column !== 0 && !folderId) return
         const moved = moveNodesTo(ids, folderId)
         if (moved === 0) addToast('无法移动到该位置', 'info')
     }
 
-    const dropToTab = (tab: 'global' | 'nonGlobal') => {
-        const ids = draggingNodeIds
-        clearDrag()
-        if (ids.length === 0 || tab === activeTab) return
-        const buffIds: string[] = []
-        for (const id of ids) {
-            const located = findNode(storedTree, id)
-            if (!located) continue
-            if (located.node.kind === 'buff') buffIds.push(located.node.buffId)
-            else buffIds.push(...collectBuffIds([located.node]))
-        }
+    /** @desc 并入 / 移出全局：只改归属与 toast，页签与三列导航保持原位 */
+    const dropToGlobal = (ids: string[], targetGlobal: boolean) => {
+        const buffIds = expandFolderIds(ids)
         if (buffIds.length === 0) return
-        if (!setBuffSetsGlobal(buffIds, tab === 'global')) return
-        activeTab = tab
-        resetColumns()
+        const movable = buffIds.filter((id) => !id.startsWith(DEFAULT_GLOBAL_PREFIX))
+        if (movable.length === 0) {
+            if (!targetGlobal) addToast('内置默认全局块不可移出全局', 'info')
+            return
+        }
+        if (!movable.some((id) => globalIds.includes(id) !== targetGlobal)) return
+        if (!setBuffSetsGlobal(movable, targetGlobal)) return
+        addToast(targetGlobal ? '已并入全局' : '已移出全局', 'success')
         persist()
+    }
+
+    /** @desc 抬手：按落点执行移动；顶部投放区的方向由来源作用域决定 */
+    const finishNodeDrag = (element: Element | null) => {
+        const ids = draggingNodeIds
+        const sourceTab = dragSourceTab ?? activeTab
+        const target = parseBuffDropTarget(element?.getAttribute(BUFF_DROP_ATTR))
+        clearDrag()
+        if (ids.length === 0 || !target) return
+        if (target.kind === 'item') {
+            const item = itemsByKey.get(target.key)
+            if (item) dropOnItem(ids, item)
+            return
+        }
+        if (target.kind === 'column') {
+            dropToColumn(ids, target.index)
+            return
+        }
+        dropToGlobal(ids, target.kind === 'tab' ? target.tab === 'global' : globalDropTargetOf(sourceTab))
     }
 
     // ── 剪贴板 ──
@@ -1280,18 +1305,7 @@
                         on ? 'text-(--theme-accent-text)' : 'text-(--theme-muted-text)'
                     ])}
                     style={on ? 'background: color-mix(in srgb, var(--theme-accent-bg) 16%, transparent);' : ''}
-                    ondragover={(event) => {
-                        if (!dragActive) return
-                        event.preventDefault()
-                        dropTab = tab
-                    }}
-                    ondragleave={() => {
-                        if (dropTab === tab) dropTab = null
-                    }}
-                    ondrop={(event) => {
-                        event.preventDefault()
-                        dropToTab(tab)
-                    }}
+                    data-buff-drop={`tab:${tab}`}
                 >
                     <Icon icon={tab === 'global' ? 'mdi:crown-outline' : 'mdi:folder-account-outline'} class="size-4" />
                     <span class="one-line">{TAB_LABELS[tab]}</span>
@@ -1299,10 +1313,20 @@
             {/each}
         </div>
 
-        <div class="bento-flat flex min-w-0 flex-1 items-center gap-1 px-1.5 py-1">
-            <span class="one-line px-2 text-sm font-medium" style="color: var(--theme-card-text);"
-                >{TAB_LABELS[activeTab]}</span
-            >
+        <div
+            class={mergeClass([
+                'bento-flat flex min-w-0 flex-1 items-center gap-1 px-1.5 py-1 transition-colors',
+                dropGlobalZone ? 'drop-target' : ''
+            ])}
+            data-buff-drop="global"
+            aria-label={globalDropHint || undefined}
+            aria-live="polite"
+        >
+            {#if globalDropHint}
+                <span class="one-line px-2 text-sm font-black" style="color: var(--theme-card-text);"
+                    >{globalDropHint}</span
+                >
+            {/if}
         </div>
 
         <div class="flex shrink-0 items-center gap-1.5">
@@ -1385,19 +1409,7 @@
                 style="--i: {index + 1}"
                 role="group"
                 aria-label={name || '空列'}
-                ondragover={(event) => {
-                    if (!dragActive) return
-                    event.preventDefault()
-                    dropColumn = index
-                    dropTargetKey = null
-                }}
-                ondragleave={() => {
-                    if (dropColumn === index) dropColumn = null
-                }}
-                ondrop={(event) => {
-                    event.preventDefault()
-                    dropToColumn(index)
-                }}
+                data-buff-drop={`column:${index}`}
             >
                 <div
                     class="glass m-2 flex items-center gap-2 rounded-(--radius-sm) px-3 py-2"
@@ -1424,11 +1436,10 @@
                             onlongpress={(item) => {
                                 if (item.kind === 'folder' && item.id) openFolderSettings(item.id)
                             }}
-                            onstartdrag={startDrag}
-                            ondragend={clearDrag}
-                            ondragover={dragOverItem}
-                            ondragleave={dragLeaveItem}
-                            ondrop={dropOnItem}
+                            onstartdrag={startNodeDrag}
+                            ondragmove={hoverDropTarget}
+                            ondragdrop={finishNodeDrag}
+                            ondragcancel={clearDrag}
                         />
                     {:else}
                         <div class="flex h-full items-center justify-center py-10" onclick={() => focusColumn(index)}>

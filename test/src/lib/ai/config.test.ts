@@ -58,9 +58,12 @@ test('coerceMaxToolRounds：区间内保留 / 越界与非法回落默认', () =
     assert.equal(coerceMaxToolRounds(4.8), 5)
 })
 
-test('coerceDirectRequest：只认真正的 true', () => {
+test('coerceDirectRequest：缺失时默认浏览器直连，显式 false 保留 auto', () => {
+    assert.equal(coerceDirectRequest(undefined), true)
+    assert.equal(coerceDirectRequest(null), true)
     assert.equal(coerceDirectRequest(true), true)
-    for (const bad of [false, undefined, null, 'true', 1, {}]) {
+    assert.equal(coerceDirectRequest(false), false)
+    for (const bad of ['true', 1, {}]) {
         assert.equal(coerceDirectRequest(bad), false, `${String(bad)} 应回落 false`)
     }
 })

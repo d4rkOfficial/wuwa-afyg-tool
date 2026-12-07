@@ -75,6 +75,42 @@ export const ruleText = (rule: BuffRule): string => {
     }
 }
 
+/** @desc 技能类型 → mdi 图标（未收录的类型回退到通用图标） */
+const SKILL_TYPE_ICONS: Record<string, string> = {
+    常态攻击: 'mdi:sword',
+    共鸣技能: 'mdi:flash-outline',
+    共鸣解放: 'mdi:lightning-bolt',
+    共鸣回路: 'mdi:sync',
+    变奏技能: 'mdi:swap-horizontal',
+    延奏技能: 'mdi:transit-connection-variant',
+    谐度破坏: 'mdi:speedometer'
+}
+
+export const skillTypeIcon = (type: string): string => SKILL_TYPE_ICONS[type] ?? 'mdi:shape-outline'
+
+/** @desc 伤害类型（上游全名）→ mdi 图标；多类型取首个已收录项 */
+const DAMAGE_TYPE_ICONS: Record<string, string> = {
+    普攻伤害: 'mdi:sword',
+    重击伤害: 'mdi:speedometer',
+    共鸣技能伤害: 'mdi:flash-outline',
+    共鸣解放伤害: 'mdi:lightning-bolt',
+    声骸技能伤害: 'mdi:circle-double',
+    变奏技能伤害: 'mdi:swap-horizontal',
+    延奏技能伤害: 'mdi:transit-connection-variant',
+    协同攻击伤害: 'mdi:account-group-outline',
+    效应伤害: 'mdi:fire',
+    处决: 'mdi:skull-outline',
+    其它类型伤害: 'mdi:shape-outline'
+}
+
+export const damageTypeIcon = (types: readonly string[] | undefined): string =>
+    (types ?? []).reduce<string | null>((icon, type) => icon ?? DAMAGE_TYPE_ICONS[type] ?? null, null) ??
+    'mdi:shield-alert-outline'
+
+/** @desc 伤害类型全名 → 短标签（空数组 → 空串） */
+export const damageTypeText = (types: readonly string[] | undefined): string =>
+    (types ?? []).map((type) => DAMAGE_TYPE_SHORT[type] ?? type).join(' / ')
+
 /** @desc 乘区级条件（属性 / 伤害类型）→ 短标签 */
 export const zoneConditionText = (zone: BuffLibraryZone): string[] => {
     const out: string[] = []
