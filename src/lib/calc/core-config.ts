@@ -79,13 +79,13 @@ export const PANEL_BASE_DEFAULT = '攻击'
  * @desc 命中行倍率的基础类型 → 公式。
  *
  * 两类「系数」走系数基类（基值不是角色面板、不吃增伤区、双暴基准 0%/100%）：
- * - `偏谐系数` → `tune`（处决 / 偏谐系数直伤），基值取目标侧偏谐系数；
+ * - `偏谐系数` → `tuneBreak`（处决 / 偏谐系数直伤），基值取目标侧偏谐系数；
  * - `效应系数` → `effect`，基值取效应系数面板落值（与效应结算同一公式，倍率都由条目自带）。
  *
  * 其余基础类型（攻击 / 生命 / 防御）走面板基类直伤。
  */
-export const formulaOfBaseType = (baseType: string): 'direct' | 'tune' | 'effect' =>
-    baseType === BASE_STAT_TUNE ? 'tune' : baseType === BASE_STAT_EFFECT ? 'effect' : 'direct'
+export const formulaOfBaseType = (baseType: string): 'direct' | 'tuneBreak' | 'effect' =>
+    baseType === BASE_STAT_TUNE ? 'tuneBreak' : baseType === BASE_STAT_EFFECT ? 'effect' : 'direct'
 
 /** @desc 中文基值类型 → 面板维度与展示单位（表里的「伤害基准」就是这几个词） */
 export const PANEL_BASE_TYPES: Record<string, { dim: PanelDim; unit: string }> = {
@@ -187,7 +187,7 @@ export const usesCoefficientFormula = (entry: { formula: string; ratioUnit: stri
  * 它们的差异只在乘子链（恒谐没有防御区），共用同一套条目口径：基值取目标侧偏谐系数、
  * 不吃增伤区、伤害类型统一归「处决」、倍率以小数交给内核（而不是 `N%` 串）。
  */
-export const isTuneFormula = (id: string): boolean => id === 'tune' || id === 'constantTune'
+export const isTuneFormula = (id: string): boolean => id === 'tuneBreak' || id === 'constantTune'
 
 export const formulaActionClosure = (id: string): Set<string> => {
     const out = new Set<string>()

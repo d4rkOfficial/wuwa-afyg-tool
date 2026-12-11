@@ -23,7 +23,7 @@ import { getCharElementMap } from '$lib/data/char-elements.svelte'
 const CASES = [
     {
         response: '震谐响应',
-        formula: 'tune',
+        formula: 'tuneBreak',
         responder: '莫宁',
         element: '热熔',
         hitName: '震谐响应·粒子射流伤害',
@@ -32,7 +32,7 @@ const CASES = [
     },
     {
         response: '骇破响应',
-        formula: 'tune',
+        formula: 'tuneBreak',
         responder: '爱弥斯',
         element: '热熔',
         hitName: '骇破响应·终结伤害',

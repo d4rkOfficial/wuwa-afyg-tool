@@ -72,7 +72,7 @@ export const v3_0 = {
     multipliers: chainOf(ORDER_3_0),
     formulas: [
         formula('direct', PANEL_STAT, directChain(ORDER_3_0), 'panel'),
-        formula('tune', TARGET_COEFF, coeffChain(ORDER_3_0), 'coefficient'),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_0), 'coefficient'),
         formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_0), 'coefficient'),
         formula('fixed', FIXED, [], 'panel')
     ]
@@ -86,7 +86,7 @@ export const v3_7 = {
     multipliers: chainOf(ORDER_3_7),
     formulas: [
         formula('direct', PANEL_STAT, directChain(ORDER_3_7), 'panel'),
-        formula('tune', TARGET_COEFF, coeffChain(ORDER_3_7), 'coefficient'),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_7), 'coefficient'),
         formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_7), 'coefficient'),
         formula('fixed', FIXED, [], 'panel')
     ]
@@ -98,7 +98,7 @@ export const v4_0 = {
     multipliers: chainOf(ORDER_4_0),
     formulas: [
         formula('direct', PANEL_STAT, directChain(ORDER_4_0), 'panel'),
-        formula('tune', TARGET_COEFF, coeffChain(ORDER_4_0), 'coefficient'),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_4_0), 'coefficient'),
         formula('constantTune', TARGET_COEFF, coeffNoDefenseChain(ORDER_4_0), 'coefficient'),
         formula('effect', ZONE_EFFECT, coeffChain(ORDER_4_0), 'coefficient'),
         formula('fixed', FIXED, [], 'panel')

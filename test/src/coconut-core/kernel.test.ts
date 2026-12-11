@@ -290,7 +290,7 @@ describe('CoconutCore：公式与暴击三列', () => {
             damage_entries: [
                 {
                     source: 'A',
-                    damages: [{ value: '10', activated_buffs: ['coeff'], element: '物理', formula: 'tune' }]
+                    damages: [{ value: '10', activated_buffs: ['coeff'], element: '物理', formula: 'tuneBreak' }]
                 }
             ]
         })

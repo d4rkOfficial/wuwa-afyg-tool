@@ -20,7 +20,7 @@ import {
 } from '$lib/calc/core-config'
 import { DISPLAY_ONLY_ACTIONS, MULTIPLIER_META, formulaMetaOf } from '$lib/calc/display-meta'
 
-const ALL_FORMULAS = ['direct', 'tune', 'constantTune', 'effect', 'fixed'] as const
+const ALL_FORMULAS = ['direct', 'tuneBreak', 'constantTune', 'effect', 'fixed'] as const
 
 describe('公式注册表：作用覆盖', () => {
     it('每个作用都被某条公式链读到、或参与三维派生、或写目标侧、或登记为「仅展示」', () => {
@@ -160,7 +160,7 @@ const FORMULA_MANIFEST = {
         reportsDamageTypes: true,
         chain: ['deepen', 'bonus', 'vuln', 'resist', 'defense', 'tuneStrain', 'unison', 'final', 'special', 'crit']
     },
-    tune: {
+    tuneBreak: {
         base: 'targetStat',
         baseAttr: 'coefficient',
         critBase: 'coefficient',

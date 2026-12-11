@@ -111,4 +111,4 @@ export const formula = (
 export { FIXED, PANEL_STAT, TARGET_COEFF, ZONE_EFFECT }
 
 /** @desc 工具箱展示层用的公式名联合（`display-meta.ts` 的 `FORMULA_META` 按它做完备性检查） */
-export type FormulaKey = 'direct' | 'tune' | 'constantTune' | 'effect' | 'fixed'
+export type FormulaKey = 'direct' | 'tuneBreak' | 'constantTune' | 'effect' | 'fixed'

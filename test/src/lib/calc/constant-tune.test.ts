@@ -1,7 +1,7 @@
 // 恒谐响应（鸣潮 4.0）：真实伤害、**无视防御**。
 //
 // 与处决 / 震谐 / 骇破共用同一套基值（目标侧偏谐系数）与大部分乘区，但公式链里**没有防御区**：
-// 减防 / 穿防对它不生效，数值应与同倍率的 `tune` 恰好相差一个防御区乘子。
+// 减防 / 穿防对它不生效，数值应与同倍率的 `tuneBreak` 恰好相差一个防御区乘子。
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -119,7 +119,7 @@ describe('恒谐公式：与处决同源，但没有防御区', () => {
     })
 
     it('同倍率下：恒谐 = 处决 / 防御区乘子', () => {
-        const [tune] = computeAllViaCore(requestOf('tune'))
+        const [tune] = computeAllViaCore(requestOf('tuneBreak'))
         const [constant] = computeAllViaCore(requestOf('constantTune'))
         assert.ok(tune && constant)
         const expected = tune!.totalDamage / tune!.defMulti
@@ -130,8 +130,8 @@ describe('恒谐公式：与处决同源，但没有防御区', () => {
     })
 
     it('减防 / 穿防只抬处决，不动恒谐', () => {
-        const [tune] = computeAllViaCore(requestOf('tune'))
-        const [tuneDefDown] = computeAllViaCore(requestOf('tune', [defDownBuff, defPenBuff]))
+        const [tune] = computeAllViaCore(requestOf('tuneBreak'))
+        const [tuneDefDown] = computeAllViaCore(requestOf('tuneBreak', [defDownBuff, defPenBuff]))
         const [constant] = computeAllViaCore(requestOf('constantTune'))
         const [constantDefDown] = computeAllViaCore(requestOf('constantTune', [defDownBuff, defPenBuff]))
         assert.ok(tune && tuneDefDown && constant && constantDefDown)

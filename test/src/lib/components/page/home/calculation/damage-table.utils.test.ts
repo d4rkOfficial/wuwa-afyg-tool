@@ -39,8 +39,8 @@ const effectEntry: DamageEntry = {
 
 const tuneEntry: DamageEntry = {
     ...effectEntry,
-    id: 'tune',
-    formula: 'tune',
+    id: 'tuneBreak',
+    formula: 'tuneBreak',
     skillType: '谐度破坏',
     damageBaseType: '偏谐系数'
 }
@@ -200,7 +200,7 @@ describe('非直伤条目也要带条目上下文判乘区条件（含属性/类
     it('`buildDamageTypesByEntry` 必须覆盖非直伤条目（否则条件判定没有上下文）', () => {
         const map = buildDamageTypesByEntry([effectEntry, tuneEntry, directEntry], {}, {}, {})
         assert.deepEqual(map.get('eff'), ['效应伤害'], '效应结算 → 效应伤害')
-        assert.deepEqual(map.get('tune'), ['处决'], '处决 → 推断为「处决」类型')
+        assert.deepEqual(map.get('tuneBreak'), ['处决'], '处决 → 推断为「处决」类型')
         assert.deepEqual(map.get('direct'), ['普攻伤害'], '直伤按技能类型兜底')
     })
 })

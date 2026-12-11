@@ -142,7 +142,7 @@ export const WEAPON_SUBSTAT_NAME_MAP: Record<string, string> = {
 /** Substat names where the API raw value is a decimal fraction needing ×100 */
 export const SUBSTAT_DECIMAL_TO_PCT = new Set(['攻击%', '生命%', '防御%'])
 
-// ── Non-direct Configs (effect / tune) ──
+// ── Non-direct Configs (effect / tuneBreak) ──
 export const NON_DIRECT_CONFIGS = [
     { name: SKILL_TYPE_TUNE_BREAK, category: '处决' as const, max: 0 },
     { name: '震谐响应', category: '响应' as const, max: 0 },

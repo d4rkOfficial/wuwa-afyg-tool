@@ -36,7 +36,7 @@ type DamageKind = Pick<DamageEntry, 'formula'>
  * 效应系数直伤同样是 `effect` 公式，因此天然归在这一类。
  */
 export const isNonDirectDamage = (e: DamageKind): boolean =>
-    e.formula === 'effect' || e.formula === 'tune' || e.formula === 'constantTune'
+    e.formula === 'effect' || e.formula === 'tuneBreak' || e.formula === 'constantTune'
 
 /** @desc 是否为直伤条目（非效应/非处决/非响应） */
 export const isDirectDamage = (e: DamageKind): boolean => !isNonDirectDamage(e)
@@ -119,14 +119,14 @@ export const buffScopeOk = (bs: BuffConf, isEffect: boolean | undefined, charIdx
  */
 export const EFFECT_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('effect')
 
-export const TUNE_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('tune')
+export const TUNE_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('tuneBreak')
 
-/** @desc 恒谐的链比 `tune` 少一个防御区，可吃的 Buff 也就少了减防 / 穿防 */
+/** @desc 恒谐的链比 `tuneBreak` 少一个防御区，可吃的 Buff 也就少了减防 / 穿防 */
 export const CONSTANT_TUNE_RELEVANT_ZONES: ReadonlySet<string> = formulaActionClosure('constantTune')
 
 /** @desc 系数基类公式 → 它真正读取的作用（按公式名查，新增公式只需登记在这里） */
 const COEFF_ZONES_OF_FORMULA: Record<string, ReadonlySet<string>> = {
-    tune: TUNE_RELEVANT_ZONES,
+    tuneBreak: TUNE_RELEVANT_ZONES,
     constantTune: CONSTANT_TUNE_RELEVANT_ZONES,
     effect: EFFECT_RELEVANT_ZONES
 }

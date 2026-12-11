@@ -66,7 +66,7 @@ const tuneEntry: DamageEntry = {
     skillType: '谐度破坏',
     hitName: '谐度破坏',
     displayName: '谐度破坏',
-    formula: 'tune',
+    formula: 'tuneBreak',
     ratioValue: 1600,
     ratioUnit: '%',
     damageBaseType: '偏谐系数',

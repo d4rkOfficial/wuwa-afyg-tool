@@ -14,8 +14,8 @@ export const isResponseHit = (hitName: string, responseName: string): boolean =>
 /**
  * @desc 响应名 → 结算公式。
  *
- * 恒谐响应（4.0）是真实伤害、**无视防御**，因此单独走 `constantTune`（与 `tune` 同一套基值，
- * 但乘子链里没有防御区）；震谐 / 骇破仍与处决共用 `tune`。
+ * 恒谐响应（4.0）是真实伤害、**无视防御**，因此单独走 `constantTune`（与 `tuneBreak` 同一套基值，
+ * 但乘子链里没有防御区）；震谐 / 骇破仍与处决共用 `tuneBreak`。
  */
-export const responseFormulaOf = (responseName: string): 'tune' | 'constantTune' =>
-    responseKeywordOf(responseName) === '恒谐' ? 'constantTune' : 'tune'
+export const responseFormulaOf = (responseName: string): 'tuneBreak' | 'constantTune' =>
+    responseKeywordOf(responseName) === '恒谐' ? 'constantTune' : 'tuneBreak'
