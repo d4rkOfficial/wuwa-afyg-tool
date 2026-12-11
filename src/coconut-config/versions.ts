@@ -25,6 +25,7 @@ import {
 import {
     chainOf,
     coeffChain,
+    coeffNoDefenseChain,
     directChain,
     FIXED,
     formula,
@@ -32,6 +33,7 @@ import {
     ORDER_2_0,
     ORDER_3_0,
     ORDER_3_7,
+    ORDER_4_0,
     PANEL_STAT,
     TARGET_COEFF,
     ZONE_EFFECT
@@ -90,5 +92,18 @@ export const v3_7 = {
     ]
 } satisfies CoconutCoreConfig
 
+/** @desc 鸣潮 4.0：恒谐响应独立成公式（与处决 / 震谐 / 骇破同源，但没有防御区） */
+export const v4_0 = {
+    ...v3_7,
+    multipliers: chainOf(ORDER_4_0),
+    formulas: [
+        formula('direct', PANEL_STAT, directChain(ORDER_4_0), 'panel'),
+        formula('tune', TARGET_COEFF, coeffChain(ORDER_4_0), 'coefficient'),
+        formula('constantTune', TARGET_COEFF, coeffNoDefenseChain(ORDER_4_0), 'coefficient'),
+        formula('effect', ZONE_EFFECT, coeffChain(ORDER_4_0), 'coefficient'),
+        formula('fixed', FIXED, [], 'panel')
+    ]
+} satisfies CoconutCoreConfig
+
 /** @desc 应用口径：当前游戏版本的一份配置 */
-export const config = v3_7
+export const config = v4_0

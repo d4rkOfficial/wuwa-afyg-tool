@@ -23,6 +23,7 @@ import { getCharElementMap } from '$lib/data/char-elements.svelte'
 const CASES = [
     {
         response: '震谐响应',
+        formula: 'tune',
         responder: '莫宁',
         element: '热熔',
         hitName: '震谐响应·粒子射流伤害',
@@ -31,6 +32,7 @@ const CASES = [
     },
     {
         response: '骇破响应',
+        formula: 'tune',
         responder: '爱弥斯',
         element: '热熔',
         hitName: '骇破响应·终结伤害',
@@ -39,6 +41,8 @@ const CASES = [
     },
     {
         response: '恒谐响应',
+        // 4.0：恒谐是真实伤害、无视防御 → 独立公式（与 tune 同源，链上无防御区）
+        formula: 'constantTune',
         responder: '琳奈',
         element: '衍射',
         hitName: '恒谐响应·裁妄作蕊伤害',
@@ -112,8 +116,9 @@ describe('偏谐响应倍率：技能缓存补齐后要重建条目', () => {
                 // 等首帧建设 + 缓存补齐后的那次重建
                 for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 5))
 
-                const entry = getAllDamageEntries().find((e) => e.formula === 'tune')
+                const entry = getAllDamageEntries().find((e) => e.hitName === c.response)
                 assert.ok(entry, '应建设出偏谐响应条目')
+                assert.equal(entry!.formula, c.formula, '恒谐走独立公式，震谐/骇破仍与处决共用 tune')
                 assert.equal(entry!.character, c.responder)
                 assert.equal(entry!.ratioValue, c.value, '倍率取自技能表（修复前恒为 0）')
                 assert.equal(entry!.damageElement, c.element, '元素取自技能表该行')

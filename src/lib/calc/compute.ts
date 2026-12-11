@@ -40,6 +40,7 @@ import {
     PANEL_BASE_TYPES,
     MULTIPLIERS,
     RATIO_ZONE,
+    isTuneFormula,
     usesCoefficientFormula,
     type FormulaCtx,
     type FormulaDef
@@ -114,7 +115,7 @@ export function resolveDamageTypes(
     const explicit = damageEntryDamageTypes[entry.id] ?? []
     if (explicit.length > 0) return explicit
     if (isEffectEntry(entry)) return ['效应伤害']
-    if (entry.formula === 'tune') return ['处决']
+    if (isTuneFormula(entry.formula)) return ['处决']
     const fromInfo = damageTypesFromInfo(entry, charInfoMap?.[entry.character ?? ''])
     if (fromInfo.length > 0) return fromInfo
     return ['其它类型伤害']
@@ -1198,7 +1199,8 @@ export const computeFormulaEntry = (
         deepen: values.has(MULTIPLIERS.deepen.id) ? z('deepenDmg') / 100 : 0,
         critRate: effectiveCritRate(z('critRate')) / 100,
         critDmg: critDmgDecimal,
-        defMulti: values.get(MULTIPLIERS.defense.id) ?? 0,
+        // 恒谐（`constantTune`）的链上没有防御区：按恒等乘子 1 上报，避免下游把「无此乘区」当成 ×0
+        defMulti: values.get(MULTIPLIERS.defense.id) ?? 1,
         resMulti: values.get(MULTIPLIERS.resist.id) ?? 0,
         finalDmg: z('finalDmg') / 100,
         finalTuneStrainMulti:

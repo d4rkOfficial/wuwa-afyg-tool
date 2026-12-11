@@ -31,7 +31,8 @@ import {
     hasEffectCoeffBase,
     isEffectEntry,
     PANEL_BASE_TYPES,
-    TUNE_BREAK_BOOST_ACTION
+    TUNE_BREAK_BOOST_ACTION,
+    usesCoefficientFormula
 } from '$lib/calc/core-config'
 import type { ActionId, Buff, BuffEffect, Damage, DamageEntry, GeneralTable, Stat } from '$coconut-core'
 
@@ -57,7 +58,8 @@ export const VIRTUAL_EFFECT_PREFIX = '效应·'
 /** @desc 条目 → 内核的倍率串（纯倍数/百分比；基准维度另给，内核里没有语料） */
 const valueOf = (entry: EngineDamageEntry): string => {
     if (entry.formula === 'fixed') return String(entry.ratioValue)
-    if (entry.formula === 'tune' || entry.formula === 'effect')
+    // 系数基类（处决 / 偏谐响应 / 恒谐响应 / 效应）的倍率是「倍数」，不是百分比串
+    if (usesCoefficientFormula(entry))
         return String(entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue)
     if (entry.ratioUnit === '%') return `${entry.ratioValue}%`
     return String(entry.ratioValue)

@@ -45,7 +45,7 @@ import { actionLabel, actionUnit } from '$lib/calc/display-meta'
 import { ELEMENTS, DAMAGE_TYPES } from '$lib/consts/game-terms'
 import { cyclePathOf, isRuleDraft, normalizeRule } from '$lib/calc/rules'
 import type { BuffRule, CalcState, ZoneRef } from '$lib/calc/calculation.types'
-import { isEffectEntry } from '$lib/calc/core-config'
+import { isEffectEntry, isTuneFormula } from '$lib/calc/core-config'
 
 const str = (v: unknown): string => String(v ?? '').trim()
 
@@ -175,7 +175,7 @@ defineTool('get_damage_entries', {
                     damageElement: entry.damageElement,
                     damageBaseType: entry.damageBaseType,
                     damageTypes: [...damageTypesOf(entry.id)],
-                    kind: isEffectEntry(entry) ? '效应' : entry.formula === 'tune' ? '处决' : '直伤',
+                    kind: isEffectEntry(entry) ? '效应' : isTuneFormula(entry.formula) ? '处决' : '直伤',
                     buffs: [...buffNamesOf(entry.id)],
                     pos: posOf(entry) ?? null
                 }))

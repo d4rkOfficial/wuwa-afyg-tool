@@ -181,6 +181,14 @@ export const hasEffectCoeffBase = (entry: { formula: string }): boolean => entry
 export const usesCoefficientFormula = (entry: { formula: string; ratioUnit: string }): boolean =>
     FORMULAS[formulaOf(entry)]!.critBase === 'coefficient'
 
+/**
+ * @desc 是否「偏谐」族公式（处决 / 震谐 / 骇破 / 恒谐）。
+ *
+ * 它们的差异只在乘子链（恒谐没有防御区），共用同一套条目口径：基值取目标侧偏谐系数、
+ * 不吃增伤区、伤害类型统一归「处决」、倍率以小数交给内核（而不是 `N%` 串）。
+ */
+export const isTuneFormula = (id: string): boolean => id === 'tune' || id === 'constantTune'
+
 export const formulaActionClosure = (id: string): Set<string> => {
     const out = new Set<string>()
     for (const handle of FORMULAS[id]!.chain) {

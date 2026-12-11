@@ -64,6 +64,9 @@ export const ORDER_3_7: readonly MultiplierId[] = [
     'crit'
 ]
 
+/** @desc 乘子序（鸣潮 4.0）：恒谐响应只改公式链（去掉防御区），不新增乘区 */
+export const ORDER_4_0: readonly MultiplierId[] = [...ORDER_3_7]
+
 /** @desc 按乘子序取出手柄，可选地去掉若干乘区 */
 export const chainOf = (order: readonly MultiplierId[], ...drop: readonly MultiplierId[]): readonly FormulaHandle[] =>
     order.filter((id) => !drop.includes(id)).map((id) => MULTIPLIERS[id])
@@ -73,6 +76,15 @@ export const directChain = (order: readonly MultiplierId[]): readonly FormulaHan
 
 /** @desc 系数基类链（处决 / 效应）：去掉增伤区 */
 export const coeffChain = (order: readonly MultiplierId[]): readonly FormulaHandle[] => chainOf(order, 'bonus')
+
+/**
+ * @desc 恒谐链（鸣潮 4.0）：沿用系数基类（不吃增伤），但**没有防御区**。
+ *
+ * 恒谐响应是真实伤害，游戏内明确无视防御 —— 减防 / 穿防对它一分钱不值，
+ * 因此链上直接不出现 `defense`，而不是把该乘区恒置为 1（否则溯源里会多一条永远为 1 的空区）。
+ */
+export const coeffNoDefenseChain = (order: readonly MultiplierId[]): readonly FormulaHandle[] =>
+    chainOf(order, 'bonus', 'defense')
 
 // ─────────────────────────── 四种基值配方 ───────────────────────────
 
@@ -99,4 +111,4 @@ export const formula = (
 export { FIXED, PANEL_STAT, TARGET_COEFF, ZONE_EFFECT }
 
 /** @desc 工具箱展示层用的公式名联合（`display-meta.ts` 的 `FORMULA_META` 按它做完备性检查） */
-export type FormulaKey = 'direct' | 'tune' | 'effect' | 'fixed'
+export type FormulaKey = 'direct' | 'tune' | 'constantTune' | 'effect' | 'fixed'

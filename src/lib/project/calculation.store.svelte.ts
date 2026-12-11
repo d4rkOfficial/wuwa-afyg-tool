@@ -14,7 +14,7 @@ import type { TimelineData } from '$lib/calc/timeline.types'
 import type { BuffConfigState, CalcTableState, CharSlot } from '$lib/types/project'
 import { parseValueString } from '$lib/utils/parse-value-string'
 import { NON_DIRECT_ELEMENT } from '$lib/timeline/consts'
-import { isResponseHit } from '$lib/timeline/response'
+import { isResponseHit, responseFormulaOf } from '$lib/timeline/response'
 import { getEffectMultiplier, getEffectBurstMultiplier } from '$lib/consts/effect-data'
 import { SKILL_TYPE_EFFECT } from '$lib/consts/game-terms'
 import { getSkillCache, ensureSkillCache } from './timeline.store.svelte'
@@ -58,7 +58,7 @@ import {
 import { ownerIdxOfItem, rewriteOwnerInRules } from '$lib/buff/owner'
 import { resolveImportTarget } from '$lib/buff/import-target'
 import { libraryRefCharacterIdx } from '$lib/buff/library-condition'
-import { formulaOfBaseType, isEffectEntry } from '$lib/calc/core-config'
+import { formulaOfBaseType, isEffectEntry, isTuneFormula } from '$lib/calc/core-config'
 
 let _entries = $state<DamageEntry[]>([])
 let _buffSets = $state<BuffConf[]>([])
@@ -308,7 +308,7 @@ export function init(
      * 否则整场会话都停在 0（条目只在 init 时建一次，不会自动刷新）。
      */
     const coldResponders = [
-        ...new Set(_entries.filter((e) => e.formula === 'tune' && !e.ratioValue).map((e) => e.character))
+        ...new Set(_entries.filter((e) => isTuneFormula(e.formula) && !e.ratioValue).map((e) => e.character))
     ].filter((n): n is string => !!n)
     const pending: Promise<unknown>[] = []
     if (names.length > 0 && !haveAllElements) {
@@ -548,7 +548,7 @@ export function buildDamageEntriesFromTimeline(
                             skillType: '偏谐响应',
                             hitName: nd.name,
                             displayName: nd.name,
-                            formula: 'tune',
+                            formula: responseFormulaOf(nd.name),
                             ratioValue: ratio,
                             ratioUnit: '%',
                             damageBaseType: '偏谐系数',
