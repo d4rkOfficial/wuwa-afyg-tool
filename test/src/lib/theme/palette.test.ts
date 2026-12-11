@@ -11,12 +11,21 @@ describe('palette', () => {
                     const palette = buildThemePalette(column, row, mode)
                     assert.ok(palette.tokens['--theme-accent-bg'])
                     assert.ok(palette.tokens['--theme-layout-bg'])
+                    assert.ok(palette.tokens['--theme-card-bg-hover'])
                     assert.ok(palette.tokens['--theme-element-冷凝'])
                     assert.ok(palette.tokens['--theme-type-普攻'])
                     assert.equal(palette.chart.length, 7)
                 }
             }
         }
+    })
+
+    it('卡片悬停色独立于常态与选中态（暗色三档互不相同）', () => {
+        const dark = buildThemePalette('cyan', 'material', 'dark').tokens
+        assert.notEqual(dark['--theme-card-bg-hover'], dark['--theme-card-bg'])
+        assert.notEqual(dark['--theme-card-bg-hover'], dark['--theme-card-bg-focused'])
+        const light = buildThemePalette('cyan', 'material', 'light').tokens
+        assert.notEqual(light['--theme-card-bg-hover'], light['--theme-card-bg'])
     })
 
     it('同一格昼夜颜色不同', () => {

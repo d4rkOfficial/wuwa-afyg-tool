@@ -8,6 +8,7 @@
      *  4) 渐进渲染按结构指纹重置，并以切片方式分帧揭示；
      *  5) 表格宽度由表头内容决定（不测宽等宽、不补填充列）；
      *  6) 顶部「伤害源」切换按角色过滤要渲染的子表，从根上减少一次挂载的行/格数量。 */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import { onMount, onDestroy } from 'svelte'
     import type { BuffConf, DamageEntry } from '$lib/calc/calculation.types'
     import type { WeaponInfo } from '$lib/api/types'
@@ -69,7 +70,6 @@
     import { buildEchoDescByEntry } from '$lib/calc/skill-infer'
     import { getShortcutKey, normalizeShortcutEvent } from '$lib/data/shortcuts.svelte'
     import { registerDragCancel } from '$lib/utils/drag-guard'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { getGpuAccel } from '$lib/data/render-prefs.svelte'
     import { getActiveId, getActiveProject } from '$lib/data/project.svelte'
     import { attachSessionScroll, readSessionScroll, readSessionTab, writeSessionTab } from '$lib/data/view-session'
@@ -965,10 +965,10 @@
                         title={`${tab.label}：${tab.count} 条伤害`}
                     >
                         {#if tab.char && charIconMap[tab.char]}
-                            <img
+                            <CachedImage
                                 src={charIconMap[tab.char]}
                                 alt=""
-                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                fallback="/icons/placeholder-character.svg"
                                 class="size-5 shrink-0 rounded-full"
                             />
                         {:else if tab.kind === 'other'}

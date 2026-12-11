@@ -94,7 +94,7 @@
                         type="button"
                         data-press=""
                         onclick={() => toggle(group.key)}
-                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-(--theme-card-bg-focused)"
+                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
                     >
                         <Icon
                             icon={collapsed[group.key] ? 'mdi:chevron-right' : 'mdi:chevron-down'}

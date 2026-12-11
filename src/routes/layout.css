@@ -330,7 +330,9 @@
     .bento:hover {
         transform: translateY(-3px);
         border-color: color-mix(in srgb, var(--theme-accent-bg) 42%, var(--theme-card-border));
-        background: var(--theme-card-bg-focused);
+        /* 暗色主题下向背景压暗，避免整块卡片发白；亮色主题仍提亮 */
+        background: var(--theme-card-bg-hover);
+        filter: none;
         box-shadow: 0 18px 46px -30px color-mix(in srgb, var(--theme-accent-bg) 18%, transparent);
     }
 

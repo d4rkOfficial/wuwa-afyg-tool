@@ -2,6 +2,7 @@
     /**
      * @desc 图鉴一级弹窗：选实体类型与实体；详情在二级弹窗打开。
      */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Icon from '@iconify/svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import Skeleton from '$lib/components/ui/skeleton.svelte'
@@ -18,7 +19,6 @@
         getWeaponList
     } from '$lib/api/data-cache'
     import { ELEMENT_COLORS, ELEMENT_ORDER, WEAPON_TYPES } from '$lib/consts/game-terms'
-    import { fallbackIcon } from '$lib/utils/icons'
     import CodexDetailModal from './codex-detail-modal.svelte'
     import type { CodexType, EntityItem } from './codex.utils'
 
@@ -183,7 +183,7 @@
                                 'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-black transition-colors',
                                 on
                                     ? 'text-(--theme-accent-text)'
-                                    : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)'
+                                    : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)'
                             ].join(' ')}
                             style={on ? 'background: color-mix(in srgb, var(--theme-accent-bg) 13%, transparent);' : ''}
                         >
@@ -242,7 +242,7 @@
                                     style="--i: {itemIndex}"
                                 >
                                     {#if tab === 'character' && portraits[item.name]}
-                                        <img
+                                        <CachedImage
                                             src={portraits[item.name]}
                                             alt=""
                                             loading="lazy"
@@ -253,7 +253,7 @@
                                         class="bento-flat relative flex size-14 shrink-0 items-center justify-center rounded-xl"
                                     >
                                         {#if icons[item.name]}
-                                            <img
+                                            <CachedImage
                                                 src={icons[item.name]}
                                                 alt=""
                                                 loading="lazy"

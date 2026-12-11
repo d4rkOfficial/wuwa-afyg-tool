@@ -1,9 +1,9 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import type { SelectedSet } from '$lib/types/project'
     import type { EchoSetItem } from '$lib/api/types'
     import type { ComponentsProps } from '$lib/types'
     import Icon from '@iconify/svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { mergeClass } from '$lib/utils/component-style'
     import {
         MAX_SET_PIECES,
@@ -92,7 +92,7 @@
                 <div class="bento-flat flex flex-col gap-3 rounded-xl p-4">
                     <div class="flex min-w-0 items-center gap-2">
                         {#if icons[set.name]}
-                            <img src={icons[set.name]} alt="" class="size-8 shrink-0 object-contain" />
+                            <CachedImage src={icons[set.name]} alt="" class="size-8 shrink-0 object-contain" />
                         {/if}
                         <span class="one-line min-w-0 text-sm font-black">{set.name}</span>
                     </div>
@@ -135,10 +135,10 @@
                 <div class="bento-flat flex flex-col gap-3 rounded-xl p-4">
                     <div class="flex min-w-0 items-center gap-2">
                         {#if icons[set.name]}
-                            <img
+                            <CachedImage
                                 src={icons[set.name]}
                                 alt=""
-                                use:fallbackIcon={'/icons/placeholder-echo-set.svg'}
+                                fallback="/icons/placeholder-echo-set.svg"
                                 class="size-8 shrink-0 object-contain"
                             />
                         {/if}

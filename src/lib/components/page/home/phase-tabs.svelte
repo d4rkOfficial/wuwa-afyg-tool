@@ -144,7 +144,7 @@
                     ? 'text-(--theme-accent-text-on-bg)'
                     : tab.disabled
                       ? 'cursor-not-allowed text-(--theme-tabs-text)/40'
-                      : 'text-(--theme-tabs-text)/60 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-tabs-text)'}"
+                      : 'text-(--theme-tabs-text)/60 hover:bg-(--theme-card-bg-hover) hover:text-(--theme-tabs-text)'}"
             >
                 {#if tab.locked}
                     <span
@@ -206,7 +206,7 @@
             class="relative z-1 flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors {showResult
                 ? 'text-(--theme-accent-text-on-bg)'
                 : resultEnabled
-                  ? 'text-(--theme-tabs-text)/60 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-tabs-text)'
+                  ? 'text-(--theme-tabs-text)/60 hover:bg-(--theme-card-bg-hover) hover:text-(--theme-tabs-text)'
                   : 'cursor-not-allowed text-(--theme-tabs-text)/40'}"
         >
             <Icon icon="mdi:chart-box-outline" class="size-4" />

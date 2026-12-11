@@ -211,7 +211,7 @@
                             class="flex shrink-0 items-center gap-2.5 rounded-full px-3 py-2.5 text-sm font-medium transition-colors {tab ===
                             t.key
                                 ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                                : 'text-(--theme-modal-text)/60 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)'}"
+                                : 'text-(--theme-modal-text)/60 hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)'}"
                         >
                             <Icon icon={t.icon} class="size-5 shrink-0" />
                             <span class="one-line">{t.label}</span>

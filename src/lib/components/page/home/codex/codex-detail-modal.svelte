@@ -2,6 +2,7 @@
     /**
      * @desc 图鉴二级弹窗：左侧实体 info（富文本），右侧相关 Buff。
      */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Icon from '@iconify/svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import RichText from '$lib/components/ui/rich-text.svelte'
@@ -21,7 +22,6 @@
     import { ELEMENT_COLORS } from '$lib/consts/game-terms'
     import { getAccent, getActiveId as getThemeMode, tagColorOf } from '$lib/theme'
     import { hexToOklch } from '$lib/theme/tag-ink'
-    import { fallbackIcon } from '$lib/utils/icons'
     import CodexBuffPanel from './codex-buff-panel.svelte'
     import { collectBuffRows, damageTypeIcon, damageTypeText, type CodexType } from './codex.utils'
 
@@ -125,7 +125,7 @@
     {#snippet title()}
         <span class="flex min-w-0 items-center gap-3">
             {#if icon}
-                <img src={icon} alt="" class="size-9 shrink-0 object-contain" loading="lazy" />
+                <CachedImage src={icon} alt="" class="size-9 shrink-0 object-contain" loading="lazy" />
             {/if}
             <span class="one-line text-lg font-black leading-tight tracking-tight">{name}</span>
         </span>
@@ -153,12 +153,12 @@
                             class="bento-flat relative h-64 w-44 shrink-0 overflow-hidden rounded-2xl"
                             style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);"
                         >
-                            <img
+                            <CachedImage
                                 src={portrait}
                                 alt={name}
                                 class="h-full w-full object-contain object-bottom drop-shadow-xl"
                                 loading="lazy"
-                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                fallback="/icons/placeholder-character.svg"
                             />
                         </div>
                     {/if}
@@ -400,7 +400,7 @@
                         class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     >
-                        {#if icon}<img src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
+                        {#if icon}<CachedImage src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
                     </div>
                     <div>
                         <h2 class="text-3xl font-black tracking-tight">{name}</h2>
@@ -470,7 +470,7 @@
                         class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     >
-                        {#if icon}<img src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
+                        {#if icon}<CachedImage src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
                     </div>
                     <div>
                         <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
@@ -561,7 +561,7 @@
                         class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     >
-                        {#if icon}<img src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
+                        {#if icon}<CachedImage src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
                     </div>
                     <div>
                         <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>

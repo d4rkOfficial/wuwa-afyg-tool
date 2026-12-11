@@ -1103,7 +1103,7 @@
     <div class="flex justify-end gap-2">
         <button
             onclick={onCancel}
-            class="theme-glass-surface h-11 rounded-full bg-(--theme-card-bg) px-5 text-sm text-(--theme-muted-text) transition-colors hover:bg-(--theme-card-bg-focused)"
+            class="theme-glass-surface h-11 rounded-full bg-(--theme-card-bg) px-5 text-sm text-(--theme-muted-text) transition-colors hover:bg-(--theme-card-bg-hover)"
             >取消</button
         >
         <button

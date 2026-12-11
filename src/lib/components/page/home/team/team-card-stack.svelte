@@ -191,7 +191,7 @@
                 'bento-flat @container flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors',
                 locked || !hasCharacter
                     ? 'pointer-events-none opacity-45'
-                    : 'cursor-pointer hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)'
+                    : 'cursor-pointer hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-hover)'
             ])}
         >
             {#if setIcons.length > 0}
@@ -245,7 +245,7 @@
             'bento-flat flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors',
             disabled
                 ? 'pointer-events-none opacity-45'
-                : 'cursor-pointer hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)'
+                : 'cursor-pointer hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-hover)'
         ])}
     >
         <span class="relative flex size-7 shrink-0 items-center justify-center">

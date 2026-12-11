@@ -398,7 +398,7 @@
                                         compact ? 'justify-center' : 'gap-2',
                                         project.id === activeId
                                             ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                                            : 'bg-(--theme-card-bg) text-(--theme-sidebar-text)/70 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-sidebar-text)'
+                                            : 'bg-(--theme-card-bg) text-(--theme-sidebar-text)/70 hover:bg-(--theme-card-bg-hover) hover:text-(--theme-sidebar-text)'
                                     ].join(' ')}
                                 >
                                     {#if compact}
@@ -444,7 +444,7 @@
                                 compact ? 'justify-center' : 'gap-2',
                                 project.id === activeId
                                     ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                                    : 'bg-(--theme-card-bg) text-(--theme-sidebar-text)/70 hover:bg-(--theme-card-bg-focused) hover:text-(--theme-sidebar-text)'
+                                    : 'bg-(--theme-card-bg) text-(--theme-sidebar-text)/70 hover:bg-(--theme-card-bg-hover) hover:text-(--theme-sidebar-text)'
                             ].join(' ')}
                         >
                             {#if compact}

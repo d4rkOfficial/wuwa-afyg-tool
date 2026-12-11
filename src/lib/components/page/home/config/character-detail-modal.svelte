@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import type { CharSlot } from '$lib/types/project'
     import type { ComponentsProps } from '$lib/types'
     import type { ConfigState } from '$lib/calc/config.types'
@@ -14,7 +15,6 @@
     import { computeCharStats, charElementColorOf, formatWeaponSubstat, type CharStats } from './character-detail-utils'
     import Modal from '$lib/components/layout/modal.svelte'
     import Tabs from '$lib/components/ui/tabs.svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import Icon from '@iconify/svelte'
     import { openHelp } from '$lib/data/help.svelte'
 
@@ -207,10 +207,10 @@
             >
                 {#if name}
                     {#if charIcons[name]}
-                        <img
+                        <CachedImage
                             src={charIcons[name]}
                             alt=""
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
+                            fallback="/icons/placeholder-character.svg"
                             class="size-5 rounded-full shrink-0"
                         />
                     {:else}
@@ -267,10 +267,10 @@
         >
             <div class="flex min-w-0 items-center gap-3">
                 {#if charIcons[charName]}
-                    <img
+                    <CachedImage
                         src={charIcons[charName]}
                         alt={charName}
-                        use:fallbackIcon={'/icons/placeholder-character.svg'}
+                        fallback="/icons/placeholder-character.svg"
                         class="size-11 shrink-0 rounded-full object-cover"
                     />
                 {:else}
@@ -295,10 +295,10 @@
                     style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
                 >
                     {#if stat.weapon && weaponIcons[stat.weapon]}
-                        <img
+                        <CachedImage
                             src={weaponIcons[stat.weapon]}
                             alt=""
-                            use:fallbackIcon={'/icons/placeholder-weapon.svg'}
+                            fallback="/icons/placeholder-weapon.svg"
                             class="size-8 object-contain"
                         />
                     {:else}

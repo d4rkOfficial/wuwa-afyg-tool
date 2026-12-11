@@ -1,5 +1,6 @@
 <script lang="ts">
     /** @desc 速查内容主体（角色 tab + 基础属性/武器/声骸/套装/技能/共鸣链 + 右键菜单）：由速查弹窗与侧边栏速查共用，挂载即视为打开 */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import { fade } from 'svelte/transition'
     import { getCharacterInfo, getWeaponInfo, getEchoInfo, getEchoSetInfo } from '$lib/api/data-cache'
     import {
@@ -21,7 +22,6 @@
     import type { CharacterInfo, CharacterTag, WeaponInfo } from '$lib/api/types'
     import type { CharSlot } from '$lib/types/project'
     import Icon from '@iconify/svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import type { ComponentsProps } from '$lib/types'
     import {
         compareStatAttrs,
@@ -350,13 +350,13 @@
                         'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-black transition-colors',
                         i === charIndex
                             ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-focused)'
+                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-hover)'
                     ].join(' ')}
                 >
-                    {#if img(charIcons[name])}<img
+                    {#if img(charIcons[name])}<CachedImage
                             src={img(charIcons[name])}
                             alt=""
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
+                            fallback="/icons/placeholder-character.svg"
                             class="size-5 shrink-0 rounded-full object-cover"
                         />{/if}<span class="one-line">{name}</span>
                 </button>
@@ -377,10 +377,10 @@
                 <div class="flex flex-col gap-3">
                     <!-- @desc 角色头部：头像 + 名字 + 星级 + 属性 + 武器类型 -->
                     <div class="bento flex items-center gap-3 p-4" style="--i: 0">
-                        {#if img(charIcons[currentSlot.character ?? ''])}<img
+                        {#if img(charIcons[currentSlot.character ?? ''])}<CachedImage
                                 src={img(charIcons[currentSlot.character ?? ''])}
                                 alt=""
-                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                fallback="/icons/placeholder-character.svg"
                                 class="size-14 rounded-xl object-contain"
                                 style="background: var(--theme-input-bg);"
                             />{/if}
@@ -474,10 +474,10 @@
                         <section class="bento p-4" style="--i: 3" data-jump="weapon">
                             <div class="bento-flat flex flex-col gap-2 rounded-xl p-3">
                                 <div class="flex items-center gap-2">
-                                    {#if img(weaponIcons[currentSlot.weapon])}<img
+                                    {#if img(weaponIcons[currentSlot.weapon])}<CachedImage
                                             src={img(weaponIcons[currentSlot.weapon])}
                                             alt=""
-                                            use:fallbackIcon={'/icons/placeholder-weapon.svg'}
+                                            fallback="/icons/placeholder-weapon.svg"
                                             class="size-8 rounded-lg object-contain"
                                             style="background: var(--theme-input-bg);"
                                         />{/if}
@@ -514,10 +514,10 @@
                         <section class="bento p-4" style="--i: 4" data-jump="echo">
                             <div class="bento-flat rounded-xl p-3">
                                 <div class="flex items-center gap-2">
-                                    {#if img(echoIcons[currentSlot.echoes[0].name])}<img
+                                    {#if img(echoIcons[currentSlot.echoes[0].name])}<CachedImage
                                             src={img(echoIcons[currentSlot.echoes[0].name])}
                                             alt=""
-                                            use:fallbackIcon={'/icons/placeholder-echo.svg'}
+                                            fallback="/icons/placeholder-echo.svg"
                                             class="size-8 rounded-lg object-contain"
                                             style="background: var(--theme-input-bg);"
                                         />{/if}
@@ -545,10 +545,10 @@
                                 {#each setBonuses as set (set.name)}
                                     <div class="bento-flat rounded-xl p-3">
                                         <div class="flex items-center gap-2 mb-2">
-                                            {#if img(setIcons[set.name])}<img
+                                            {#if img(setIcons[set.name])}<CachedImage
                                                     src={img(setIcons[set.name])}
                                                     alt=""
-                                                    use:fallbackIcon={'/icons/placeholder-echo-set.svg'}
+                                                    fallback="/icons/placeholder-echo-set.svg"
                                                     class="size-6 rounded-lg object-contain"
                                                     style="background: var(--theme-input-bg);"
                                                 />{/if}
@@ -712,13 +712,13 @@
                         'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-black whitespace-nowrap transition-colors @max-[200px]:px-1.5',
                         i === charIndex
                             ? 'bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
-                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-focused)'
+                            : 'text-(--theme-modal-text)/50 hover:bg-(--theme-card-bg-hover)'
                     ].join(' ')}
                 >
-                    {#if img(charIcons[name])}<img
+                    {#if img(charIcons[name])}<CachedImage
                             src={img(charIcons[name])}
                             alt=""
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
+                            fallback="/icons/placeholder-character.svg"
                             class="inline size-5 shrink-0 rounded-full object-cover"
                         />{/if}<span class="whitespace-nowrap {img(charIcons[name]) ? 'hidden @[320px]:inline' : ''}"
                         >{name}</span
@@ -754,7 +754,7 @@
                 type="button"
                 data-press=""
                 onclick={handleCopy}
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-card-bg-focused)"
+                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-card-bg-hover)"
             >
                 <Icon icon="mdi:content-copy" class="size-4 shrink-0" />
                 <span class="one-line">复制</span>
@@ -765,7 +765,7 @@
                     data-press=""
                     disabled={locked}
                     onclick={handleCreateCustomHit}
-                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-buff-yellow-text) transition-colors hover:bg-(--theme-card-bg-focused) disabled:cursor-not-allowed disabled:opacity-40"
+                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-buff-yellow-text) transition-colors hover:bg-(--theme-card-bg-hover) disabled:cursor-not-allowed disabled:opacity-40"
                 >
                     <Icon icon="mdi:plus-circle-outline" class="size-4 shrink-0" />
                     <span class="one-line">创建自定义直伤</span>
@@ -778,7 +778,7 @@
                     type="button"
                     data-press=""
                     onclick={() => jumpToSection(item.key)}
-                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-card-bg-focused)"
+                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-card-bg-hover)"
                 >
                     <Icon icon={item.icon} class="size-4 shrink-0" />
                     <span class="one-line">{item.label}</span>

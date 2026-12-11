@@ -184,12 +184,22 @@ interface ImagesResponse {
 
 async function fetchBatchIcons(entity: string): Promise<Record<string, string>> {
     const k = cacheKey('batch-images', entity)
-    if (memoryCache.has(k)) return memoryCache.get(k) as Record<string, string>
     const ttl = entity === 'tags' ? TAG_ICON_TTL : ICON_TTL
+    /** 把远程 URL 换成本地 blob URL；只有全部命中缓存时才落地，避免首次半成品结果被长期复用 */
+    const hydratedOf = (map: Record<string, string>): Promise<Record<string, string>> => {
+        const settled = hydratedMaps.get(k)
+        if (settled) return Promise.resolve(settled)
+        return hydrateImageMap(map).then((out) => {
+            const values = Object.values(out)
+            if (values.every((url) => !url.startsWith('http') || url.startsWith('blob:'))) hydratedMaps.set(k, out)
+            return out
+        })
+    }
+    if (memoryCache.has(k)) return hydratedOf(memoryCache.get(k) as Record<string, string>)
     const cached = await getLocal<Record<string, string>>(k, ttl)
     if (cached) {
         memoryCache.set(k, cached)
-        return cached
+        return hydratedOf(cached)
     }
     if (inFlight.has(k)) return inFlight.get(k) as Promise<Record<string, string>>
 
@@ -198,8 +208,7 @@ async function fetchBatchIcons(entity: string): Promise<Record<string, string>> 
         const map = data.images[entity] ?? {}
         memoryCache.set(k, map)
         setLocal(k, map)
-        warmImageCache(Object.values(map))
-        return map
+        return hydratedOf(map)
     })()
 
     inFlight.set(k, promise)
@@ -210,18 +219,112 @@ async function fetchBatchIcons(entity: string): Promise<Record<string, string>> 
     }
 }
 
-function warmImageCache(urls: string[]) {
-    if (typeof caches === 'undefined') return
-    caches.open(DATA_CDN_CACHE_NAME).then((cache) => {
-        for (const url of urls) {
-            cache.match(url).then((hit) => {
-                if (!hit)
-                    fetch(url, { mode: 'no-cors' })
-                        .then((r) => cache.put(url, r))
-                        .catch(() => {})
-            })
+// ── 图片缓存：Cache Storage 存字节，应用层读成 blob URL ──
+
+/** @desc 已解析的 blob URL：页面生命周期内复用，避免重复读缓存与反复创建 objectURL */
+const objectUrls = new Map<string, string>()
+
+/** @desc 已全部 hydrate 的映射（按缓存键），避免同一实体重复解析 */
+const hydratedMaps = new Map<string, Record<string, string>>()
+
+/** @desc 同一 URL 的并发解析去重，避免重复读缓存与重复创建 objectURL */
+const objectUrlPending = new Map<string, Promise<string>>()
+
+/** @desc 同一 URL 的并发下载去重，避免多个 <img> 同时拉同一张图 */
+const imagePending = new Map<string, Promise<string>>()
+
+/**
+ * @desc 缓存里的响应是否可读。`no-cors` 写入的是 opaque 响应，拿不到字节，
+ * 只能交给 `<img src>` 直接使用；要转 blob 必须重新以 cors 拉一次。
+ */
+const isReadableResponse = (res: Response): boolean => res.type !== 'opaque' && res.type !== 'opaqueredirect'
+
+/**
+ * @desc 读缓存里的图片并转成 objectURL；未缓存时返回原 URL。
+ *
+ * 为什么要自己读缓存：桌面启动器用空壳 SW 接管 `/sw.js`（不注册 fetch handler），
+ * Workbox 的 runtimeCaching 在桌面端完全不生效，`<img src>` 不会自动命中 Cache Storage。
+ * 应用层先把字节读成 objectURL，缓存才真正被复用。
+ */
+async function cachedObjectUrl(url: string): Promise<string> {
+    if (!url.startsWith('http') || typeof caches === 'undefined') return url
+    try {
+        const cache = await caches.open(DATA_CDN_CACHE_NAME)
+        const hit = await cache.match(url)
+        if (!hit || !isReadableResponse(hit)) return url
+        const blob = await hit.blob()
+        if (!blob.size) return url
+        const objectUrl = URL.createObjectURL(blob)
+        objectUrls.set(url, objectUrl)
+        return objectUrl
+    } catch {
+        return url
+    }
+}
+
+/** @desc 只读解析（带并发去重），供批量映射替换使用 */
+function objectUrlOf(url: string): Promise<string> {
+    const known = objectUrls.get(url)
+    if (known) return Promise.resolve(known)
+    const pending = objectUrlPending.get(url)
+    if (pending) return pending
+    const task = cachedObjectUrl(url).finally(() => objectUrlPending.delete(url))
+    objectUrlPending.set(url, task)
+    return task
+}
+
+/**
+ * @desc 图片地址：命中缓存返回 blob URL；未命中则下载一次、写进 Cache Storage 再返回。
+ *
+ * 这是「下载即缓存」的主路径——`<img>` 自己加载不会写 Cache Storage，
+ * 只有走这里才能保证下次打开时零请求。
+ */
+export function imageBlobUrl(url: string): Promise<string> {
+    if (!browser || !url || !url.startsWith('http')) return Promise.resolve(url)
+    const known = objectUrls.get(url)
+    if (known) return Promise.resolve(known)
+    const pending = imagePending.get(url)
+    if (pending) return pending
+    const task = (async () => {
+        const cached = await cachedObjectUrl(url)
+        if (cached !== url) return cached
+        try {
+            const res = await fetch(url, { mode: 'cors', credentials: 'omit' })
+            if (!res.ok) return url
+            if (typeof caches !== 'undefined') {
+                const cache = await caches.open(DATA_CDN_CACHE_NAME)
+                await cache.put(url, res.clone())
+            }
+            const blob = await res.blob()
+            if (!blob.size) return url
+            const objectUrl = URL.createObjectURL(blob)
+            objectUrls.set(url, objectUrl)
+            return objectUrl
+        } catch {
+            return url
         }
-    })
+    })().finally(() => imagePending.delete(url))
+    imagePending.set(url, task)
+    return task
+}
+
+/** @desc 把映射表里的远程 URL 换成本地 blob URL（只读缓存，不触发下载） */
+async function hydrateImageMap(map: Record<string, string>): Promise<Record<string, string>> {
+    if (typeof caches === 'undefined') return map
+    const urls = [...new Set(Object.values(map).filter((url) => url.startsWith('http')))]
+    if (!urls.length) return map
+    const resolved = new Map<string, string>()
+    await Promise.all(urls.map(async (url) => resolved.set(url, await objectUrlOf(url))))
+    return Object.fromEntries(Object.entries(map).map(([name, url]) => [name, resolved.get(url) ?? url]))
+}
+
+/** @desc 释放全部 objectURL（清缓存时调用，避免泄漏与继续展示旧图） */
+function releaseImageObjectUrls(): void {
+    for (const url of objectUrls.values()) URL.revokeObjectURL(url)
+    objectUrls.clear()
+    objectUrlPending.clear()
+    imagePending.clear()
+    hydratedMaps.clear()
 }
 
 // ── Static icon maps ──
@@ -428,6 +531,8 @@ export function clearCache(category?: string, entity?: string): void {
     for (const k of memoryCache.keys()) {
         if (k.startsWith(prefix)) memoryCache.delete(k)
     }
+    // 图片字节以 objectURL 形式挂在内存里，清缓存时必须一起释放，否则会继续展示旧图
+    releaseImageObjectUrls()
     // 同步清内存/localStorage 后异步清 IDB（调用方无需等待，稍后收敛）
     void idbKeys().then((keys) => {
         for (const k of keys) {
@@ -489,21 +594,32 @@ export async function listCacheEntries(kind?: CacheCategory): Promise<CacheEntry
     return entries.sort((a, b) => a.entity.localeCompare(b.entity) || (a.name ?? '').localeCompare(b.name ?? ''))
 }
 
-/** @desc 图像类条目额外清掉其映射到的浏览器图像缓存条目 */
-const purgeEntryImages = async (key: string): Promise<void> => {
-    if (typeof caches === 'undefined') return
+/** @desc 图像类条目额外清掉其映射到的浏览器图像缓存条目，并返回被清掉的 URL 以便释放 objectURL */
+const purgeEntryImages = async (key: string): Promise<string[]> => {
+    if (typeof caches === 'undefined') return []
     const map = memoryCache.get(key) ?? (await getLocal<Record<string, string>>(key, ICON_TTL))
-    if (!map) return
+    if (!map) return []
+    const urls = Object.values(map)
     try {
         const cache = await caches.open(DATA_CDN_CACHE_NAME)
-        await Promise.all(Object.values(map).map((url) => cache.delete(url)))
+        await Promise.all(urls.map((url) => cache.delete(url)))
     } catch {}
+    return urls
 }
 
 /** @desc 删除单条缓存（内存 + localStorage + IDB 三层同步，图像类附带清图，下次访问重新拉取） */
 export async function deleteCacheEntry(key: string): Promise<void> {
     if (!browser) return
-    if (parseCacheKey(key)?.category === 'image') await purgeEntryImages(key)
+    if (parseCacheKey(key)?.category === 'image') {
+        const urls = await purgeEntryImages(key)
+        for (const url of urls) {
+            const objectUrl = objectUrls.get(url)
+            if (!objectUrl) continue
+            URL.revokeObjectURL(objectUrl)
+            objectUrls.delete(url)
+        }
+        hydratedMaps.delete(key)
+    }
     memoryCache.delete(key)
     inFlight.delete(key)
     try {

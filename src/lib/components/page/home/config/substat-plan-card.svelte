@@ -60,7 +60,7 @@
         type="button"
         data-press="none"
         onclick={onexpand}
-        class="flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-(--theme-card-bg-focused)"
+        class="flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
     >
         <span
             class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--theme-input-bg) {standard

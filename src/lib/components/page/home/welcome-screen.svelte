@@ -1,9 +1,9 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
     import type { Project } from '$lib/types/project'
     import { getCharacterIcons } from '$lib/api/data-cache'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { onMount } from 'svelte'
     import { getActiveId, setActiveTheme } from '$lib/theme'
     import WorkshopSpotlight from './workshop-spotlight.svelte'
@@ -150,7 +150,7 @@
                     <button
                         type="button"
                         onclick={tool.action}
-                        class="tool-card bento-flat flex min-h-20 items-center gap-4 p-4 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+                        class="tool-card bento-flat flex min-h-20 items-center gap-4 p-4 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-hover)"
                         style="--i: {i + 2}"
                     >
                         <Icon icon={tool.icon} class="tool-icon size-10 shrink-0 text-(--theme-accent-text)" />
@@ -172,17 +172,17 @@
                         <button
                             type="button"
                             onclick={() => onselect(project.id)}
-                            class="recent-project bento-flat group flex min-h-32 flex-col justify-between gap-4 p-5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+                            class="recent-project bento-flat group flex min-h-32 flex-col justify-between gap-4 p-5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-hover)"
                             style="--i: {i + 6}"
                         >
                             <span class="flex min-w-0 items-center gap-3">
                                 <span class="flex shrink-0 -space-x-3">
                                     {#each membersOf(project).slice(0, 3) as name (name)}
                                         {#if icons[name]}
-                                            <img
+                                            <CachedImage
                                                 src={icons[name]}
                                                 alt={name}
-                                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                                fallback="/icons/placeholder-character.svg"
                                                 class="size-9 rounded-full border-2 object-cover"
                                                 style="border-color: {charElements[name]
                                                     ? `var(--theme-element-${charElements[name]})`

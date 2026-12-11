@@ -1,8 +1,8 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import type { Character } from '$lib/api/types'
     import type { ComponentsProps } from '$lib/types'
     import Icon from '@iconify/svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { ELEMENT_ORDER, ELEMENT_COLORS } from '$lib/consts/game-terms'
     import { getElementIcons } from '$lib/api/data-cache'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
@@ -169,7 +169,7 @@
                         <button
                             type="button"
                             onclick={() => scrollToElement(el)}
-                            class="flex size-9 items-center justify-center rounded-lg p-1 text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)"
+                            class="flex size-9 items-center justify-center rounded-lg p-1 text-(--theme-modal-text)/45 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)"
                             aria-label={el}
                         >
                             {#if activeElementIcons[el]}
@@ -202,10 +202,10 @@
     >
         <span class="size-14 shrink-0 overflow-hidden rounded-full bg-(--theme-input-bg)">
             {#if icons[c.name]}
-                <img
+                <CachedImage
                     src={icons[c.name]}
                     alt=""
-                    use:fallbackIcon={'/icons/placeholder-character.svg'}
+                    fallback="/icons/placeholder-character.svg"
                     class="size-full object-cover"
                 />
             {:else}

@@ -171,7 +171,7 @@
                 <button
                     type="button"
                     onclick={oncopy}
-                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-modal-text)/55 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)"
+                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-modal-text)/55 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)"
                     title="复制"
                 >
                     <Icon icon="mdi:content-copy" class="size-4" />
@@ -180,7 +180,7 @@
                 <button
                     type="button"
                     onclick={onrevert}
-                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-modal-text)/55 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)"
+                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-modal-text)/55 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)"
                     title="恢复快照"
                 >
                     <Icon icon="mdi:undo-variant" class="size-4" />
@@ -190,7 +190,7 @@
                     type="button"
                     disabled={globalAction.disabled}
                     onclick={onglobal}
-                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-accent-text)/75 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-accent-text) disabled:opacity-35"
+                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-accent-text)/75 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-accent-text) disabled:opacity-35"
                     title={globalAction.title}
                 >
                     <Icon icon={globalAction.icon} class="size-4" />
