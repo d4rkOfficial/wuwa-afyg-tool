@@ -70,7 +70,12 @@ registerHooks({
         // 1) 别名（$lib / $app）
         const alias = bare.startsWith('$') ? resolveAlias(bare) : null
         if (alias) {
-            if (isFile(alias.abs)) return { url: urlFromAbs(alias.abs), shortCircuit: true }
+            if (isFile(alias.abs)) {
+                const importAttributes = alias.abs.endsWith('.json')
+                    ? { type: 'json', ...context.importAttributes }
+                    : context.importAttributes
+                return { url: urlFromAbs(alias.abs), shortCircuit: true, importAttributes }
+            }
             for (const ext of EXTENSIONS) {
                 if (isFile(alias.abs + ext)) return { url: urlFromAbs(alias.abs + ext), shortCircuit: true }
             }
@@ -83,6 +88,10 @@ registerHooks({
             const parentDir = context.parentURL ? path.dirname(fileURLToPath(context.parentURL)) : undefined
             const base = parentDir ? path.resolve(parentDir, bare) : bare
             if (!isFile(base)) {
+                if (base.endsWith('.js')) {
+                    const tsPath = base.slice(0, -3) + '.ts'
+                    if (isFile(tsPath)) return { url: urlFromAbs(tsPath), shortCircuit: true }
+                }
                 for (const ext of EXTENSIONS) {
                     if (isFile(base + ext)) return { url: urlFromAbs(base + ext), shortCircuit: true }
                 }

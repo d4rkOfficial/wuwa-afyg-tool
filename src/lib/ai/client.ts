@@ -1,6 +1,12 @@
 // AI 流式客户端（OpenAI 兼容的 chat/completions；无 CORS 的端点自动走站点 /api/ai/stream 转发代理）
 // 不绑定服务商：baseUrl / model 来自 AI 配置，这里只提供默认值。
 import { toChatContentParts } from './image-parts'
+import {
+    buildProviderHeaders,
+    createOpenCodeSessionId,
+    isOpenCodeBaseUrl,
+    normalizeOpenCodeSessionId
+} from './provider-headers'
 
 /** @desc 默认服务地址 / 模型（可在 AI 配置里改成任意 OpenAI 兼容端点与模型） */
 const DEFAULT_BASE = 'https://api.deepseek.com'
@@ -123,6 +129,7 @@ export interface StreamOptions {
     tools?: unknown[]
     reasoningEffort?: 'low' | 'medium' | 'high'
     baseUrl?: string
+    sessionId?: string
     model?: string
     signal?: AbortSignal
     /**
@@ -179,6 +186,9 @@ export async function chatCompletionStream(
     }
 
     const base = (options.baseUrl ?? DEFAULT_BASE).trim().replace(/\/+$/, '')
+    const sessionId = isOpenCodeBaseUrl(base)
+        ? (normalizeOpenCodeSessionId(options.sessionId) ?? createOpenCodeSessionId())
+        : undefined
     const signal = options.signal
         ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), options.signal])
         : AbortSignal.timeout(TIMEOUT_MS)
@@ -190,7 +200,7 @@ export async function chatCompletionStream(
             res = await fetch('/api/ai/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ baseUrl: base, apiKey, body }),
+                body: JSON.stringify({ baseUrl: base, apiKey, body, sessionId }),
                 signal
             })
         } else {
@@ -198,9 +208,12 @@ export async function chatCompletionStream(
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${apiKey}`
+                    Authorization: `Bearer ${apiKey}`,
+                    ...buildProviderHeaders(base, { sessionId, includeUserAgent: false })
                 },
                 body: JSON.stringify(body),
+                // 直连时浏览器自动跳转可将自定义请求头带到其他域名。
+                redirect: sessionId ? 'error' : undefined,
                 signal
             })
         }
