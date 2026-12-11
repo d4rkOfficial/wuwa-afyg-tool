@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import {
         getSkillPickerBlockId,
         setSkillPickerBlockId,
@@ -31,7 +32,6 @@
     import { addToast } from '$lib/data/toast.svelte'
     import QuickLookup from '$lib/components/page/home/quick-lookup/quick-lookup.svelte'
     import Icon from '@iconify/svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import Modal from '$lib/components/layout/modal.svelte'
     import Button from '$lib/components/ui/button.svelte'
     import Select from '$lib/components/ui/select.svelte'
@@ -277,11 +277,11 @@
                     title={name}
                 >
                     {#if getCharIconMap()[name]}
-                        <img
+                        <CachedImage
                             src={getCharIconMap()[name]}
                             alt={name}
                             draggable="false"
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
+                            fallback="/icons/placeholder-character.svg"
                             class="size-6 shrink-0 rounded-full object-cover object-top"
                         />
                     {:else}

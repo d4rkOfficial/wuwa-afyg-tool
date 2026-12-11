@@ -4,6 +4,7 @@
      * - project（标题「快速词条方案」）：从工程打开 → 编队三个角色各一栏，每栏列出该角色全部方案（标准14词条在最前，其余为自定义），可就地套用/重命名/删除；
      * - home（标题「词条集」）：从主页打开（此时没有工程）→ 全角色管理视图，标准14词条可修改/可从工坊同步（不可删除），自定义方案可增删改。
      */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
@@ -417,7 +418,7 @@
                 <section class="bento flex min-h-0 flex-col overflow-hidden p-0">
                     <div class="relative h-40 shrink-0 overflow-hidden">
                         {#if portraitOf(character)}
-                            <img
+                            <CachedImage
                                 src={portraitOf(character)}
                                 alt=""
                                 class="absolute inset-0 size-full object-cover"
@@ -542,7 +543,7 @@
                                 aria-label={card.name}
                             >
                                 {#if portraitOf(card.name)}
-                                    <img
+                                    <CachedImage
                                         src={portraitOf(card.name)}
                                         alt=""
                                         class="absolute inset-0 size-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
@@ -601,7 +602,7 @@
                     <Icon icon="mdi:arrow-left" class="size-4" />
                 </button>
                 {#if portraitOf(selected)}
-                    <img
+                    <CachedImage
                         src={portraitOf(selected)}
                         alt=""
                         class="size-10 shrink-0 rounded-(--radius-sm) object-cover object-top"

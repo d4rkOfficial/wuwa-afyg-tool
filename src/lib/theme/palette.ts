@@ -260,7 +260,10 @@ export const buildThemePalette = (column: AccentColumn, row: PaletteRow, mode: T
     const sidebarBg = dark ? withAlpha(oklch(14, 0.008, h), 68) : withAlpha(oklch(97, 0.01, h), 74)
     const modalBg = dark ? withAlpha(oklch(20, 0.012, h), 84) : withAlpha(oklch(99, 0.006, h), 88)
     const cardBg = dark ? withAlpha(oklch(28, 0.014, h), 58) : withAlpha(oklch(99, 0.006, h), 64)
+    // 选中/激活态：暗色下略提亮，作为「被选中」的强提示
     const cardBgFocused = dark ? withAlpha(oklch(34, 0.016, h), 74) : withAlpha(oklch(100, 0.006, h), 84)
+    // 悬停态：暗色下向背景方向压暗（而不是刷白），亮色下仍按提亮处理
+    const cardBgHover = dark ? withAlpha(oklch(23, 0.014, h), 66) : withAlpha(oklch(100, 0.006, h), 84)
     const inputBg = dark ? withAlpha(oklch(30, 0.012, h), 48) : withAlpha(oklch(100, 0.006, h), 72)
     const tabsBg = paletteBorder(column, row, mode)
     const tabsText = accentInk
@@ -295,6 +298,7 @@ export const buildThemePalette = (column: AccentColumn, row: PaletteRow, mode: T
         '--theme-modal-text': text,
         '--theme-card-bg': cardBg,
         '--theme-card-bg-focused': cardBgFocused,
+        '--theme-card-bg-hover': cardBgHover,
         '--theme-card-border': border,
         '--theme-card-text': text,
         '--theme-toolbar-bg': sidebarBg,

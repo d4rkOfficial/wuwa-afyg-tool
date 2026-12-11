@@ -133,7 +133,7 @@
         <button
             data-main-stat-trigger={mainStatTriggerKey}
             onclick={onmainstat}
-            class="bento-flat w-full rounded-xl px-3 py-2.5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+            class="bento-flat w-full rounded-xl px-3 py-2.5 text-left transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-hover)"
         >
             <span class="flex items-center gap-2.5">
                 <span
@@ -248,7 +248,7 @@
                                     data-press=""
                                     onclick={() => onremovesubstat(idx)}
                                     aria-label="移除副词条"
-                                    class="shrink-0 rounded-lg p-1 text-(--theme-card-text)/40 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-danger-text)"
+                                    class="shrink-0 rounded-lg p-1 text-(--theme-card-text)/40 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-danger-text)"
                                 >
                                     <Icon icon="mdi:close" class="size-3.5" />
                                 </button>

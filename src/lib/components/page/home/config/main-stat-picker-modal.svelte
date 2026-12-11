@@ -40,7 +40,7 @@
                 type="button"
                 data-press=""
                 onclick={() => onpick({ type: opt.label, value: opt.maxValue, unit: opt.unit })}
-                class="bento-flat flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-focused)"
+                class="bento-flat flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-(--theme-modal-text) transition-colors hover:border-(--theme-accent-bg) hover:bg-(--theme-card-bg-hover)"
             >
                 <span class="one-line min-w-0 flex-1 font-black">{opt.label}</span>
                 <span class="one-line shrink-0 text-xs font-black text-(--theme-modal-text)/40"

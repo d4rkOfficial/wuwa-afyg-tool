@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import { untrack } from 'svelte'
     import type { ComponentsProps } from '$lib/types'
     import type { CharSlot } from '$lib/types/project'
@@ -96,7 +97,6 @@
     import SkillPicker from './skill-picker.svelte'
     import NonDirectPicker from './non-direct-picker.svelte'
     import DamageList from './damage-list.svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { getKeyMapEntries, getDefaultBlockKey } from '$lib/data/keymap.svelte'
     import { getActiveId } from '$lib/data/project.svelte'
     import { attachSessionScroll } from '$lib/data/view-session'
@@ -806,12 +806,12 @@
                                         onclick={() => enterQuickMode(i)}
                                     >
                                         {#if getCharIconMap()[name]}
-                                            <img
+                                            <CachedImage
                                                 src={getCharIconMap()[name]}
                                                 alt={name}
                                                 draggable="false"
                                                 decoding="async"
-                                                use:fallbackIcon={'/icons/placeholder-character.svg'}
+                                                fallback="/icons/placeholder-character.svg"
                                                 class="h-full w-full object-cover"
                                             />
                                         {:else}

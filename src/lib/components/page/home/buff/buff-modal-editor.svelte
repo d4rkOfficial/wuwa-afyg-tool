@@ -22,7 +22,6 @@
     import { actionAllowsCondition, actionLabel, actionRefLabel, actionUnit } from '$lib/calc/display-meta'
     import { describeCondition, describeZoneConditionBadge } from '$lib/calc/condition'
     import { describeRules } from '$lib/calc/rules'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { mergeClass } from '$lib/utils/component-style'
     import ZoneConditionPanel from './zone-condition-panel.svelte'
     import BuffModalMembers from './buff-modal-members.svelte'

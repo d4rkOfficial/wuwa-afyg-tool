@@ -53,7 +53,7 @@
             onclick={() => (value = '')}
             data-sf="widget"
             data-sf-flat
-            class="rounded-lg p-1 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-card-bg-focused) hover:text-(--theme-modal-text)/70"
+            class="rounded-lg p-1 text-(--theme-modal-text)/40 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)/70"
             aria-label={clearLabel}
         >
             <Icon icon="mdi:close" class="size-4" />

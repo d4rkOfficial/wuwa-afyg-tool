@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import {
         init,
         getConfig,
@@ -23,7 +24,6 @@
     import EchoSlotCard from './echo-slot-card.svelte'
     import SubstatPickerModal from './substat-picker-modal.svelte'
     import Icon from '@iconify/svelte'
-    import { fallbackIcon } from '$lib/utils/icons'
     import type { ComponentsProps } from '$lib/types'
     import { mergeClass } from '$lib/utils/component-style'
 
@@ -312,10 +312,10 @@
                     {#if i === 3}
                         <Icon icon="mdi:skull-outline" class="size-5" />
                     {:else if name && charIcons[name]}
-                        <img
+                        <CachedImage
                             src={charIcons[name]}
                             alt=""
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
+                            fallback="/icons/placeholder-character.svg"
                             class="size-full object-cover"
                         />
                     {:else}

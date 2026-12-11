@@ -11,6 +11,7 @@
      *   - `charIconMap` 只是全局 store `$lib/project/timeline.store.svelte` 的 $derived 视图（非自有状态），随本组件留下。
      *   - `handleArchiveDelete` 无调用方（死代码）：归档专属，保留原样。
      */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Icon from '@iconify/svelte'
     import SectionTitle from '$lib/components/ui/section-title.svelte'
     import Button from '$lib/components/ui/button.svelte'
@@ -131,7 +132,7 @@
                                 class="pointer-events-none absolute -bottom-3 right-36 z-0 size-16 opacity-40"
                                 style="-webkit-mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); mask-composite: intersect;"
                             >
-                                <img src={avatars[2]} alt="" class="size-full object-cover" />
+                                <CachedImage src={avatars[2]} alt="" class="size-full object-cover" />
                             </div>
                         {/if}
                         {#if avatars[1]}
@@ -139,7 +140,7 @@
                                 class="pointer-events-none absolute -bottom-3 right-[4.5rem] z-0 size-24 opacity-40"
                                 style="-webkit-mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, transparent, var(--theme-mask-ink) 40%), linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); mask-composite: intersect;"
                             >
-                                <img src={avatars[1]} alt="" class="size-full object-cover" />
+                                <CachedImage src={avatars[1]} alt="" class="size-full object-cover" />
                             </div>
                         {/if}
                         {#if avatars[0]}
@@ -147,7 +148,7 @@
                                 class="pointer-events-none absolute -bottom-3 right-0 z-0 size-32 opacity-40"
                                 style="-webkit-mask-image: linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%); mask-image: linear-gradient(to bottom, transparent, var(--theme-mask-ink) 40%);"
                             >
-                                <img src={avatars[0]} alt="" class="size-full object-cover" />
+                                <CachedImage src={avatars[0]} alt="" class="size-full object-cover" />
                             </div>
                         {/if}
 
@@ -172,7 +173,7 @@
                                                 class="glass inline-flex items-center gap-1 rounded-(--radius-xs) px-1.5 py-0.5 text-(--theme-modal-text)/65"
                                             >
                                                 {#if weaponIcons[slot.weapon]}
-                                                    <img
+                                                    <CachedImage
                                                         src={weaponIcons[slot.weapon]}
                                                         alt=""
                                                         class="size-3.5 object-contain"
@@ -187,7 +188,7 @@
                                                 title="首位声骸"
                                             >
                                                 {#if echoIcons[slot.echoes[0].name]}
-                                                    <img
+                                                    <CachedImage
                                                         src={echoIcons[slot.echoes[0].name]}
                                                         alt=""
                                                         class="size-3.5 rounded-full object-cover"
@@ -201,7 +202,7 @@
                                                 class="glass inline-flex items-center gap-1 rounded-(--radius-xs) px-1.5 py-0.5 text-(--theme-modal-text)/65"
                                             >
                                                 {#if setIcons[ts.name]}
-                                                    <img
+                                                    <CachedImage
                                                         src={setIcons[ts.name]}
                                                         alt=""
                                                         class="size-3.5 rounded-full object-cover"

@@ -7,13 +7,13 @@
      * 宽屏并排（宽度 382:618）时右栏高度跟随左栏（等高 + 内部滚动），两栏底边对齐；
      * 窄屏上下堆叠时右栏不固定高度，跟随父容器一起滚动。
      */
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import { onMount } from 'svelte'
     import Icon from '@iconify/svelte'
     import { getCharElementMap, getCharIconMap } from '$lib/project/timeline.store.svelte'
     import type { CharBuffAnalysis, CharSubstatAnalysis } from '$lib/calc/result.types'
     import type { CharSlot } from '$lib/types/project'
     import type { AlgorithmId, AlgorithmInfo } from '$lib/substat/types'
-    import { fallbackIcon } from '$lib/utils/icons'
     import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
     import SubstatContribution from './substat-contribution.svelte'
@@ -121,10 +121,10 @@
                         : ''}"
                 >
                     {#if charIcons[name]}
-                        <img
+                        <CachedImage
                             src={charIcons[name]}
                             alt=""
-                            use:fallbackIcon={'/icons/placeholder-character.svg'}
+                            fallback="/icons/placeholder-character.svg"
                             class="size-5 shrink-0 rounded-full"
                         />
                     {:else}

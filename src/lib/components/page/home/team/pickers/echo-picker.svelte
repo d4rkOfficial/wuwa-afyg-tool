@@ -1,7 +1,7 @@
 <script lang="ts">
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import type { Echo } from '$lib/api/types'
     import type { ComponentsProps } from '$lib/types'
-    import { fallbackIcon } from '$lib/utils/icons'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import PickerSearch from './picker-search.svelte'
@@ -109,10 +109,10 @@
             class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--theme-input-bg) p-1"
         >
             {#if icons[e.name]}
-                <img
+                <CachedImage
                     src={icons[e.name]}
                     alt=""
-                    use:fallbackIcon={'/icons/placeholder-echo.svg'}
+                    fallback="/icons/placeholder-echo.svg"
                     class="size-full object-contain"
                 />
             {:else}
