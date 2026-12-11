@@ -125,7 +125,8 @@ const materialize = (entry: DamageEntry, damage: DamageResult, meta: CompiledEnt
         deepen: values.has('deepen') ? z('deepenDmg') / 100 : 0,
         critRate: effectiveCritRate(z('critRate')) / 100,
         critDmg: critDmgDecimal,
-        defMulti: values.get('defense') ?? 0,
+        // 恒谐（`constantTune`）的链上没有防御区：按恒等乘子 1 上报，避免下游把「无此乘区」当成 ×0
+        defMulti: values.get('defense') ?? 1,
         resMulti: values.get('resist') ?? 0,
         finalDmg: z('finalDmg') / 100,
         finalTuneStrainMulti:

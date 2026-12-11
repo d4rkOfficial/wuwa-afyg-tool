@@ -13,7 +13,7 @@
  * 工具侧只负责取数，措辞与排版集中在这里，避免同一阶段在不同工具里两种口径。
  */
 import type { DamageBlock, OpBlock, RefLine } from '$lib/calc/timeline.types'
-import { isEffectEntry } from '$lib/calc/core-config'
+import { isEffectEntry, isTuneFormula } from '$lib/calc/core-config'
 import type { DamageEntry } from '$lib/calc/calculation.types'
 import { autoConfigureTimings } from '$lib/timeline/ref-line-timing'
 import { shortKeyOf } from './short-key'
@@ -305,7 +305,7 @@ export interface CalculationDigestInput {
 /** @desc 条目类型标记（效应 / 处决 / 响应 / 直伤） */
 const entryKind = (e: DamageEntry): string => {
     if (isEffectEntry(e)) return '效应'
-    if (e.formula === 'tune') return '处决'
+    if (isTuneFormula(e.formula)) return '处决'
     return ''
 }
 

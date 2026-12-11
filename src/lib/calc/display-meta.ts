@@ -214,8 +214,15 @@ export const FORMULA_META: Record<FormulaKey, FormulaMeta> = {
         reportsDamageTypes: true,
         ratioBoosts: ['extraRatio']
     },
-    tune: {
+    tuneBreak: {
         label: '处决 / 偏谐响应',
+        canCrit: coeffCanCrit,
+        critFallback: 'expected',
+        reportsDamageTypes: true,
+        ratioBoosts: ['extraRatio']
+    },
+    constantTune: {
+        label: '恒谐响应',
         canCrit: coeffCanCrit,
         critFallback: 'expected',
         reportsDamageTypes: true,

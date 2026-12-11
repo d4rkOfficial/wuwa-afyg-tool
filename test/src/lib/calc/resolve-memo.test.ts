@@ -104,7 +104,7 @@ describe('解析记忆化：与逐条解析逐字段相等', () => {
         entryOf('e2'),
         entryOf('e3', { hitName: '常态攻击第2段伤害', displayName: '常态攻击第2段(常态攻击)' }),
         entryOf('e4', { damageElement: '热熔' }),
-        entryOf('e5', { formula: 'tune', damageBaseType: '偏谐系数', damageElement: '物理' }),
+        entryOf('e5', { formula: 'tuneBreak', damageBaseType: '偏谐系数', damageElement: '物理' }),
         entryOf('e6', { character: '', formula: 'effect', skillType: '效应结算', hitName: '光噪效应' })
     ]
     const ctx = ctxOf([bonus], entries)

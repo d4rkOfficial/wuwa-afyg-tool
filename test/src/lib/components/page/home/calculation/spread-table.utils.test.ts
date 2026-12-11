@@ -225,7 +225,10 @@ describe('buildSourceTabs：角色×(直伤/非直伤) + 其它，空表页签�
     })
 
     it('同角色的直伤/非直伤各占一个页签', () => {
-        const groups = groupsOf([entry('e1', '甲'), entry('e2', '甲', { formula: 'tune', damageBaseType: '偏谐系数' })])
+        const groups = groupsOf([
+            entry('e1', '甲'),
+            entry('e2', '甲', { formula: 'tuneBreak', damageBaseType: '偏谐系数' })
+        ])
         const tabs = buildSourceTabs({ team: TEAM, groups, elementColorOf: () => '#fff' })
         assert.deepEqual(
             tabs.map((t) => t.key),
@@ -408,7 +411,7 @@ describe('groupEntriesBySource：按伤害源分组（页签计数与建表共�
     it('直伤/非直伤/其它各自成组，保持条目顺序', () => {
         const groups = groupsOf([
             entry('e1', '甲'),
-            entry('e2', '甲', { formula: 'tune', damageBaseType: '偏谐系数' }),
+            entry('e2', '甲', { formula: 'tuneBreak', damageBaseType: '偏谐系数' }),
             entry('e3', undefined, { formula: 'effect', damageBaseType: '效应系数' }),
             entry('e4', '甲')
         ])

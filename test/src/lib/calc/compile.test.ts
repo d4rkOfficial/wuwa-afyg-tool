@@ -167,7 +167,7 @@ const entries: DamageEntry[] = [
         damageElement: '物理',
         hitName: '谐度破坏',
         skillType: '谐度破坏',
-        formula: 'tune',
+        formula: 'tuneBreak',
         ratioValue: 1600,
         ratioUnit: '%',
         ratioParts: [{ ratioValue: 1600, ratioUnit: '%' }],

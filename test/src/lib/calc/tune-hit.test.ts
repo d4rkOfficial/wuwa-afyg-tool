@@ -99,7 +99,7 @@ const requestOf = (buffs: BuffInstance[]): ComputeRequest => ({
 
 const atkBuff: BuffInstance = { id: 'atk', name: '攻击 +50%', zones: [{ zoneId: 'atkPct', value: 50 }], scope: 'all' }
 const tuneBreakBuff: BuffInstance = {
-    id: 'tune',
+    id: 'tuneBreak',
     name: '谐度破坏增幅 +50%',
     zones: [{ zoneId: 'tuneBreakBoost', value: 50 }],
     scope: 'all'
@@ -108,9 +108,9 @@ const tuneBreakBuff: BuffInstance = {
 const totalOf = (buffs: BuffInstance[]): number => computeAllViaCore(requestOf(buffs))[0]!.totalDamage
 
 describe('命中行的偏谐系数段走系数基类公式', () => {
-    it('倍率串带 `偏谐系数` 时公式为 tune，基值类型为偏谐系数', () => {
+    it('倍率串带 `偏谐系数` 时公式为 tuneBreak，基值类型为偏谐系数', () => {
         assert.equal(entries.length, 1)
-        assert.equal(entries[0]!.formula, 'tune')
+        assert.equal(entries[0]!.formula, 'tuneBreak')
         assert.equal(entries[0]!.damageBaseType, '偏谐系数')
         assert.equal(entries[0]!.ratioValue, 911.83)
     })

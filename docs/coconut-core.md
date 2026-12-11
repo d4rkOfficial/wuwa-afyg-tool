@@ -19,16 +19,17 @@ CoconutCore 自愿放弃版权（[Unlicense](../src/coconut-core/LICENSE)，公�
 
 ## 《鸣潮》伤害计算演化及 CoconutCore 配置版本链
 
-当前计算核心对应的游戏版本：**3.7**
+当前计算核心对应的游戏版本：**4.0**
 
 ### 公式简介
 
-| 公式                   | 基值 × 乘区                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------- |
-| 直伤 `direct`          | 攻 / 生 / 防面板值 × 加深 × 增伤 × 易伤 × 抗性 × 防御 × 集谐 × 同奏 × 最终 × 特殊 × 暴击 |
-| 效应 `effect`          | 90级效应系数 × 加深 × 易伤 × 抗性 × 防御 × 集谐 × 谐度 × 同奏 × 最终 × 特殊 × 暴击       |
-| 处决 / 偏谐响应 `tune` | 敌人偏谐系数 × 加深 × 易伤 × 抗性 × 防御 × 集谐 × 谐度 × 同奏 × 最终 × 特殊 × 暴击       |
-| 固定值 `fixed`         | 条目自带固定伤害值                                                                       |
+| 公式                        | 基值 × 乘区                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| 直伤 `direct`               | 攻 / 生 / 防面板值 × 加深 × 增伤 × 易伤 × 抗性 × 防御 × 集谐 × 同奏 × 最终 × 特殊 × 暴击      |
+| 效应 `effect`               | 90级效应系数 × 加深 × 易伤 × 抗性 × 防御 × 集谐 × 谐度 × 同奏 × 最终 × 特殊 × 暴击            |
+| 处决 / 偏谐响应 `tuneBreak` | 敌人偏谐系数 × 加深 × 易伤 × 抗性 × 防御 × 集谐 × 谐度 × 同奏 × 最终 × 特殊 × 暴击            |
+| 恒谐响应 `constantTune`     | 敌人偏谐系数 × 加深 × 易伤 × 抗性 × 集谐 × 谐度 × 同奏 × 最终 × 特殊 × 暴击（**没有防御区**） |
+| 固定值 `fixed`              | 条目自带固定伤害值                                                                            |
 
 ### 1.0：直伤基础公式
 
@@ -180,7 +181,7 @@ export const v2_0 = {
 | 新增项                         | 归属       | 说明                     |
 | ------------------------------ | ---------- | ------------------------ |
 | `tuneBreakBoost` 谐度破坏增幅  | 角色侧作用 | 谐度区与集谐区的输入     |
-| `enemyCoeff` 偏谐系数          | 目标侧标量 | `tune` 公式的基值        |
+| `enemyCoeff` 偏谐系数          | 目标侧标量 | `tuneBreak` 公式的基值   |
 | `tuneStrainLayer` 集谐干涉层数 | 目标侧作用 | 集谐区输入，全队共用一份 |
 | `tuneStrain` 集谐区            | 乘区       | 紧随防御区               |
 | `tuneBreak` 谐度区             | 乘区       | 在集谐区之后             |
@@ -199,15 +200,15 @@ export const v2_0 = {
 ;(r) => 1 + r.tuneBreakBoost / 100
 ```
 
-新公式 `tune`，基值取目标侧偏谐系数：
+新公式 `tuneBreak`，基值取目标侧偏谐系数：
 
 ```ts
 // src/coconut-config/versions.ts
-formula('tune', TARGET_COEFF, coeffChain(ORDER_3_0), 'coefficient')
+formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_0), 'coefficient')
 // TARGET_COEFF = { kind: 'targetStat', field: 'coefficient' }
 ```
 
-直伤链不含谐度区，谐度区用于处决 / 偏谐响应（震谐、骇破、恒谐）：
+直伤链不含谐度区，谐度区用于处决 / 偏谐响应（震谐、骇破、恒谐；恒谐从 4.0 起单独成公式）：
 
 ```ts
 export const directChain = (order) => chainOf(order, 'tuneBreak')
@@ -227,3 +228,40 @@ export const directChain = (order) => chainOf(order, 'tuneBreak')
 // src/coconut-config/versions.ts
 export const config = v3_7
 ```
+
+### 4.0：恒谐响应（无视防御）
+
+恒谐响应是真实伤害：**不吃防御区**（游戏内明确无视防御），减防 / 穿防对它不生效。
+它和处决 / 震谐 / 骇破同源（基值同为敌人偏谐系数、同样不吃增伤区、同样吃谐度区），
+只是乘子链里少一个 `defense`，因此单独成公式，而不是把防御区恒置为 1 —— 后者会在溯源里
+留下一条永远为 1 的空区，也会让「减防能勾到这个条目上」的判定失真。
+
+| 项       | 内容                                                |
+| -------- | --------------------------------------------------- |
+| 新增公式 | `constantTune`（恒谐响应），基值与 `tuneBreak` 相同 |
+| 乘子序   | 4.0 不新增乘区，沿用 3.7 的 `ORDER_4_0`             |
+| 差异     | 链上去掉 `bonus`（系数基类）与 `defense`（真伤）    |
+
+```ts
+// src/coconut-config/formulas.ts
+export const coeffNoDefenseChain = (order) => chainOf(order, 'bonus', 'defense')
+
+// src/coconut-config/versions.ts
+export const v4_0 = {
+    ...v3_7,
+    multipliers: chainOf(ORDER_4_0),
+    formulas: [
+        formula('direct', PANEL_STAT, directChain(ORDER_4_0), 'panel'),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_4_0), 'coefficient'),
+        formula('constantTune', TARGET_COEFF, coeffNoDefenseChain(ORDER_4_0), 'coefficient'),
+        formula('effect', ZONE_EFFECT, coeffChain(ORDER_4_0), 'coefficient'),
+        formula('fixed', FIXED, [], 'panel')
+    ]
+}
+
+export const config = v4_0
+```
+
+条目侧：`恒谐响应` 在建设条目时由 `responseFormulaOf()` 直接指派 `constantTune`；震谐 / 骇破仍与处决共用 `tuneBreak`。
+拉表的「这个 Buff 能不能勾到该条目」由公式链派生（`formulaActionClosure`），所以减防 / 穿防类 Buff
+在恒谐条目上自动变为不可用。

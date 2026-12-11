@@ -39,8 +39,8 @@ const effectEntry: DamageEntry = {
 
 const tuneEntry: DamageEntry = {
     ...effectEntry,
-    id: 'tune',
-    formula: 'tune',
+    id: 'tuneBreak',
+    formula: 'tuneBreak',
     skillType: '谐度破坏',
     damageBaseType: '偏谐系数'
 }
@@ -200,7 +200,7 @@ describe('非直伤条目也要带条目上下文判乘区条件（含属性/类
     it('`buildDamageTypesByEntry` 必须覆盖非直伤条目（否则条件判定没有上下文）', () => {
         const map = buildDamageTypesByEntry([effectEntry, tuneEntry, directEntry], {}, {}, {})
         assert.deepEqual(map.get('eff'), ['效应伤害'], '效应结算 → 效应伤害')
-        assert.deepEqual(map.get('tune'), ['处决'], '处决 → 推断为「处决」类型')
+        assert.deepEqual(map.get('tuneBreak'), ['处决'], '处决 → 推断为「处决」类型')
         assert.deepEqual(map.get('direct'), ['普攻伤害'], '直伤按技能类型兜底')
     })
 })
@@ -231,5 +231,30 @@ describe('cellBlockReasonOf：不可勾的原因分层', () => {
     it('属性对得上 → 可勾（null）', () => {
         const electroEntry: DamageEntry = { ...directEntry, damageElement: '导电' }
         assert.equal(cellBlockReasonOf(buff([conductiveZone()]), electroEntry, 0, ['普攻伤害'], profile), null)
+    })
+})
+
+// 恒谐响应（4.0）的真实伤害口径：公式链上没有防御区，减防 / 穿防类 Buff 不该出现在它的可勾集合里
+// （否则是「勾得上、数值毫无变化」的假可勾）。
+describe('恒谐条目：防御区不在公式链上', () => {
+    const constantTuneEntry: DamageEntry = {
+        ...tuneEntry,
+        id: 'constant-tune',
+        formula: 'constantTune',
+        skillType: '偏谐响应',
+        hitName: '恒谐响应',
+        displayName: '恒谐响应'
+    }
+
+    it('减防 / 穿防不可勾，加深照常可勾', () => {
+        assert.equal(buffUsableByEntry(buff([zone('defDown', 50)]), constantTuneEntry), false)
+        assert.equal(buffUsableByEntry(buff([zone('defPen', 20)]), constantTuneEntry), false)
+        assert.equal(buffUsableByEntry(buff([zone('deepenDmg', 20)]), constantTuneEntry), true)
+    })
+
+    it('同一个减防 buff：处决能勾，恒谐不能勾', () => {
+        const defDown = buff([zone('defDown', 50)])
+        assert.equal(buffUsableByEntry(defDown, tuneEntry), true)
+        assert.equal(buffUsableByEntry(defDown, constantTuneEntry), false)
     })
 })
