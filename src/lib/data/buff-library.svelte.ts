@@ -1,8 +1,7 @@
 import { browser } from '$app/environment'
 import { dbGet, dbSet } from './db'
-import { workshopFetch } from '$lib/api/client'
+import { workshopDataFetch } from '$lib/api/client'
 import { getWWVersion } from '$lib/api/client-version'
-import { getShareBase } from './workshop.svelte'
 import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
 import { ZONE_MAP, ZONE_NO_REF_IDS, resolveZoneId } from '$lib/calc/calculation.consts'
 import { normalizeZoneCondition } from '$lib/calc/condition'
@@ -183,7 +182,7 @@ export const SCOPE_LABELS: Record<BuffLibraryScope, string> = {
 }
 
 interface BuffLibraryCache {
-    /** @desc 同步来源工坊地址；与当前分享源不同则视为无效缓存 */
+    /** @desc 同步来源工坊地址；与默认工坊不同则视为无效缓存 */
     base: string
     version: string
     syncedAt: number
@@ -284,24 +283,14 @@ export function getBuffLibraryVersion() {
     return _version
 }
 
-/** @desc 切换分享源时清掉内存态；下次同步会重新读新来源的缓存 */
-export function resetBuffLibraryForShare(): void {
-    _entities = []
-    _loaded = false
-    _loading = false
-    _error = null
-    _syncedAt = 0
-    _version = ''
-}
-
-/** @desc 读本地缓存：v2 优先，旧键只做一次性归一化 */
+/** @desc 读本地缓存：v2 优先，旧键只做一次性归一化。Buff 集固定来自默认工坊，与分享源无关 */
 export async function loadBuffLibrary() {
     if (!browser || _loaded) return
     const stored = await dbGet<BuffLibraryCache | unknown>(CACHE_KEY)
     if (stored?.data && typeof stored.data === 'object' && !Array.isArray(stored.data)) {
         const cache = stored.data as BuffLibraryCache
         // 旧缓存没有 base 字段：当时只可能是默认工坊
-        if ((cache.base ?? DEFAULT_WORKSHOP_BASE) === getShareBase()) {
+        if ((cache.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE) {
             _entities = Array.isArray(cache.entities) ? cache.entities : []
             _syncedAt = Number(cache.syncedAt) || 0
             _version = typeof cache.version === 'string' ? cache.version : ''
@@ -424,7 +413,7 @@ function normalizeZones(value: unknown): BuffLibraryZone[] {
 async function persist() {
     if (!browser) return
     await dbSet(CACHE_KEY, {
-        base: getShareBase(),
+        base: DEFAULT_WORKSHOP_BASE,
         version: _version,
         syncedAt: _syncedAt,
         entities: JSON.parse(JSON.stringify(_entities))
@@ -452,8 +441,9 @@ interface ShareBuffResponse {
 }
 
 /**
- * @desc 强制同步工坊 Buff 集：成功时整体替换本地缓存，失败保留旧缓存。
- * 工具箱没有本地编辑入口，所以不需要 source 区分或合并策略。
+ * @desc 强制同步默认工坊 Buff 集：成功时整体替换本地缓存，失败保留旧缓存。
+ * Buff 集与游戏数据同工坊，不受分享源切换影响；工具箱没有本地编辑入口，
+ * 所以不需要 source 区分或合并策略。
  */
 export async function syncBuffLibrary(): Promise<SyncBuffLibraryResult> {
     if (_loading) return { ok: false, added: 0 }
@@ -461,8 +451,7 @@ export async function syncBuffLibrary(): Promise<SyncBuffLibraryResult> {
     _error = null
     try {
         await loadBuffLibrary()
-        const base = getShareBase()
-        const json = await workshopFetch<ShareBuffResponse>('/api/buff-sets')
+        const json = await workshopDataFetch<ShareBuffResponse>('/api/buff-sets')
         const foldersByKey = new Map<string, BuffLibraryFolder[]>()
         for (const raw of json.folders ?? []) {
             const et = raw.entity_type as BuffEntityType
@@ -488,7 +477,6 @@ export async function syncBuffLibrary(): Promise<SyncBuffLibraryResult> {
                 }
             })
             .filter((row) => ENTITY_TYPES.includes(row.entityType) && !!row.entityName && !!row.buffName)
-        if (base !== getShareBase()) return { ok: false, added: 0, error: '分享源已切换' }
         _entities = groupRows(rows, foldersByKey)
         _version = getWWVersion()
         _syncedAt = Date.now()

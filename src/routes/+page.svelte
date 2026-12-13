@@ -979,8 +979,16 @@
 <!-- @desc 工程临时分享弹窗：两条链接 + 双二维码 + 过期倒计时，侧栏右键与归档区共用 -->
 <ShareModal open={shareDialogRef.open} snapshot={shareDialogRef.snapshot} onclose={closeShareDialog} />
 
-<!-- @desc 图鉴：实体 info + 相关 Buff（只读） -->
-<CodexModal open={showCodex} onclose={() => (showCodex = false)} />
+<!-- @desc 图鉴：实体 info + 相关 Buff（只读）；纠错深链交给工坊 iframe 在默认工坊编辑 -->
+<CodexModal
+    open={showCodex}
+    onclose={() => (showCodex = false)}
+    oncorrect={(path) => {
+        workshopFramePath = path
+        showCodex = false
+        showWorkshopFrame = true
+    }}
+/>
 
 <SubstatLibraryModal />
 

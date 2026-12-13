@@ -105,7 +105,7 @@ export function getActiveWorkshopId(): string {
     return instances.some((i) => i.id === activeId) ? activeId : (instances[0]?.id ?? '')
 }
 
-/** @desc 分享源：工程广场、分享、iframe、Buff 集、标准词条都使用当前选中工坊 */
+/** @desc 分享源：仅工程广场、分享、下载、工坊 iframe 使用当前选中工坊；游戏数据 / Buff 集 / 标准词条固定默认工坊 */
 export function getShareBase(): string {
     return getActiveWorkshopUrl()
 }

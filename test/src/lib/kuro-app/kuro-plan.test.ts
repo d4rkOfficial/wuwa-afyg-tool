@@ -10,6 +10,8 @@ import {
     canonicalSubstat,
     matchCharacterName,
     padSlots,
+    ROVER_FORMS,
+    targetCharactersOf,
     type KuroPlanDraft
 } from '$lib/kuro-app/kuro-plan'
 import type { EchoSlotConfig } from '$lib/calc/config.types'
@@ -147,5 +149,59 @@ describe('matchCharacterName', () => {
     })
     it('名录里没有的名字按上游名写入', () => {
         assert.deepEqual(matchCharacterName('新角色', ROVER), { name: '新角色', matched: false, options: [] })
+    })
+})
+
+describe('ROVER_FORMS / targetCharactersOf（主角同步六属性，不分形态）', () => {
+    it('ROVER_FORMS 固定为冷凝/热熔/导电/气动/衍射/湮灭六形态', () => {
+        assert.deepEqual(
+            [...ROVER_FORMS],
+            ['漂泊者·冷凝', '漂泊者·热熔', '漂泊者·导电', '漂泊者·气动', '漂泊者·衍射', '漂泊者·湮灭']
+        )
+    })
+
+    it('上游只给「漂泊者」（character 为空、带 options）时展开六形态', () => {
+        const plan: KuroPlanDraft = {
+            character: '',
+            upstreamName: '漂泊者',
+            matched: false,
+            slots: [],
+            echoCount: 5,
+            options: ['漂泊者·导电', '漂泊者·气动', '漂泊者·衍射', '漂泊者·湮灭']
+        }
+        assert.deepEqual(targetCharactersOf(plan), [...ROVER_FORMS])
+    })
+
+    it('上游给具体形态（如漂泊者·衍射）时仍展开六形态', () => {
+        const plan: KuroPlanDraft = {
+            character: '漂泊者·衍射',
+            upstreamName: '漂泊者·衍射',
+            matched: true,
+            slots: [],
+            echoCount: 5
+        }
+        assert.deepEqual(targetCharactersOf(plan), [...ROVER_FORMS])
+    })
+
+    it('普通角色保持单一角色名', () => {
+        const plan: KuroPlanDraft = {
+            character: '今汐',
+            upstreamName: '今汐',
+            matched: true,
+            slots: [],
+            echoCount: 5
+        }
+        assert.deepEqual(targetCharactersOf(plan), ['今汐'])
+    })
+
+    it('character 为空的非主角用上游名兜底', () => {
+        const plan: KuroPlanDraft = {
+            character: '',
+            upstreamName: '新角色',
+            matched: false,
+            slots: [],
+            echoCount: 5
+        }
+        assert.deepEqual(targetCharactersOf(plan), ['新角色'])
     })
 })

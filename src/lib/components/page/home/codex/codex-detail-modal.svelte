@@ -23,7 +23,14 @@
     import { getAccent, getActiveId as getThemeMode, tagColorOf } from '$lib/theme'
     import { hexToOklch } from '$lib/theme/tag-ink'
     import CodexBuffPanel from './codex-buff-panel.svelte'
-    import { collectBuffRows, damageTypeIcon, damageTypeText, type CodexType } from './codex.utils'
+    import {
+        codexCorrectionPath,
+        collectBuffRows,
+        damageTypeIcon,
+        damageTypeText,
+        type CodexCorrectionKind,
+        type CodexType
+    } from './codex.utils'
 
     interface Props extends ComponentsProps {
         type: CodexType
@@ -31,9 +38,27 @@
         icon?: string
         portrait?: string
         onclose: () => void
+        /** @desc 点「纠错」并把工坊编辑页深链交给上层（由 iframe 打开默认工坊对应界面） */
+        oncorrect?: (path: string, kind: CodexCorrectionKind) => void
     }
 
-    let { type, name, icon = '', portrait = '', onclose, class: className, style: styleProp }: Props = $props()
+    let {
+        type,
+        name,
+        icon = '',
+        portrait = '',
+        onclose,
+        oncorrect,
+        class: className,
+        style: styleProp
+    }: Props = $props()
+
+    let correctionMenuOpen = $state(false)
+    /** @desc 纠正目标：实体 info 或该实体的 Buff 集，均跳工坊对应编辑页 */
+    const correct = (kind: CodexCorrectionKind) => {
+        correctionMenuOpen = false
+        oncorrect?.(codexCorrectionPath(kind, type, name), kind)
+    }
 
     const formatWeaponSubstat = (value: string): string => {
         const text = value.trim()
@@ -128,6 +153,47 @@
                 <CachedImage src={icon} alt="" class="size-9 shrink-0 object-contain" loading="lazy" />
             {/if}
             <span class="one-line text-lg font-black leading-tight tracking-tight">{name}</span>
+            {#if oncorrect}
+                <span class="relative shrink-0">
+                    <button
+                        type="button"
+                        onclick={() => (correctionMenuOpen = !correctionMenuOpen)}
+                        class="flex items-center gap-1 rounded-(--radius-sm) border border-(--theme-divider-border) px-2 py-1 text-sm font-medium text-(--theme-modal-text)/60 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-accent-text)"
+                        title="纠错：跳到工坊编辑对应实体或 Buff 集"
+                        aria-haspopup="menu"
+                        aria-expanded={correctionMenuOpen}
+                    >
+                        <Icon icon="mdi:pencil-outline" class="size-4" />
+                        纠错
+                    </button>
+                    {#if correctionMenuOpen}
+                        <span
+                            class="bento absolute left-0 top-full z-20 mt-1 flex w-40 flex-col overflow-hidden rounded-(--radius-sm) p-1 shadow-lg"
+                            style="background: var(--theme-card-bg);"
+                            role="menu"
+                        >
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onclick={() => correct('entity')}
+                                class="flex items-center gap-2 rounded-(--radius-xs) px-2 py-1.5 text-left text-sm text-(--theme-modal-text)/70 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-accent-text)"
+                            >
+                                <Icon icon="mdi:comment-edit" class="size-4 shrink-0" />
+                                纠正实体资料
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onclick={() => correct('buff')}
+                                class="flex items-center gap-2 rounded-(--radius-xs) px-2 py-1.5 text-left text-sm text-(--theme-modal-text)/70 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-accent-text)"
+                            >
+                                <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0" />
+                                纠正 Buff 集
+                            </button>
+                        </span>
+                    {/if}
+                </span>
+            {/if}
         </span>
     {/snippet}
 

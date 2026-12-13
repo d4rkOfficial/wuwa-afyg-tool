@@ -1,7 +1,8 @@
 /**
  * @desc 库街区（实验性）与词条集同步相关的 AI/WS 工具：
- *  登录态/暂存查询、有效性校验、Token 登录、Token 导出、声骸数据强制刷新、打开同步预览弹窗、退出登录。
+ *  登录态/暂存查询、有效性校验、Token 登录、Token 导出、声骸数据强制刷新、退出登录。
  *  取数走本地暂存优先的策略（有缓存不打上游、刷新 5 分钟限流），工具保持同一口径。
+ *  同步落盘统一走词条集域的 sync_substat_plans_from_kuro（uid 命名、主角六属性、同 uid 覆盖）。
  */
 import { defineTool } from './registry'
 import {
@@ -16,8 +17,6 @@ import {
 } from '$lib/kuro-app/kuro.svelte'
 import { getKuroEchoCacheEntry, kuroRefreshCooldownLeft } from '$lib/kuro-app/kuro-echo-cache.svelte'
 import { previewSubstatPlansFromKuro } from '$lib/kuro-app/kuro-sync.svelte'
-import { openPanel } from '$lib/ai/panels.svelte'
-import { requestKuroSyncPreview } from '$lib/data/substat-library-ui.svelte'
 
 defineTool('get_kuro_state', {
     description:
@@ -81,18 +80,6 @@ defineTool('refresh_kuro_echo_data', {
             plans: res.preview?.plans.length ?? 0,
             fetchedAt: res.fetchedAt ? new Date(res.fetchedAt).toLocaleString('zh-CN', { hour12: false }) : null
         }
-    }
-})
-
-defineTool('open_kuro_sync_preview', {
-    description:
-        '打开「词条集 → 从库街区同步」预览弹窗（会先打开词条集面板，然后载入当前暂存/上游数据），' +
-        '由用户在卡片列表里勾选要写入的角色。需要用户自己挑角色或改方案名时用它，而不是直接写入。',
-    parameters: { type: 'object', properties: {} },
-    handler: () => {
-        openPanel('substat-library', true)
-        if (!requestKuroSyncPreview()) throw new Error('词条集面板打开失败，无法显示同步预览')
-        return { opened: true, hint: '请在弹窗里勾选要写入的角色后点「写入 N 个方案」' }
     }
 })
 

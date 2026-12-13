@@ -20,14 +20,16 @@
     } from '$lib/api/data-cache'
     import { ELEMENT_COLORS, ELEMENT_ORDER, WEAPON_TYPES } from '$lib/consts/game-terms'
     import CodexDetailModal from './codex-detail-modal.svelte'
-    import type { CodexType, EntityItem } from './codex.utils'
+    import type { CodexCorrectionKind, CodexType, EntityItem } from './codex.utils'
 
     interface Props extends ComponentsProps {
         open: boolean
         onclose: () => void
+        /** @desc 纠错：把工坊编辑页深链交给主页在 iframe 中打开 */
+        oncorrect?: (path: string, kind: CodexCorrectionKind) => void
     }
 
-    let { open, onclose, class: className, style: styleProp }: Props = $props()
+    let { open, onclose, oncorrect, class: className, style: styleProp }: Props = $props()
 
     const TABS: { value: CodexType; label: string; icon: string }[] = [
         { value: 'character', label: '角色', icon: 'mdi:account-star-outline' },
@@ -298,5 +300,6 @@
         icon={detail.icon}
         portrait={detail.portrait}
         onclose={() => (detail = null)}
+        {oncorrect}
     />
 {/if}

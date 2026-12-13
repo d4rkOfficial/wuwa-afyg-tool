@@ -9,7 +9,8 @@
      *     否则卸载后既没人清理、也没法在重挂载时续上倒计时。
      *   - `kuroSession` / `kuroValid` / `kuroReason` / `kuroBusy` / `kuroActiveRole` 只是各全局 store 的
      *     `$derived` 视图（非自有状态），随本组件留下；`clearKuroMessages` 与各 `handle*` 是本 tab 的展示逻辑。
-     *   - 游戏数据源固定默认工坊；分享源可切换，切换后清缓存并重新同步 Buff 集与标准词条。
+     *   - 游戏数据、Buff 集、标准词条都固定默认工坊；分享源可切换，只管工程广场 / 分享 / 下载，
+     *     切换时不清理也不重新同步 Buff 集与标准词条。
      */
     import Icon from '@iconify/svelte'
     import Button from '$lib/components/ui/button.svelte'
@@ -38,8 +39,6 @@
         resetWorkshop,
         setActiveWorkshop
     } from '$lib/data/workshop.svelte'
-    import { resetBuffLibraryForShare } from '$lib/data/buff-library.svelte'
-    import { resetStandardCacheForShare } from '$lib/data/substat-library.svelte'
     import { getBuffSyncBusy, getSubstatSyncBusy, syncWorkshopNow } from '$lib/data/workshop-sync.svelte'
     import {
         getKuroActiveRole,
@@ -248,7 +247,7 @@
         addToast('已保存 WS 地址；打开上方开关即可连接', 'success')
     }
 
-    // ── 分享源（工程广场 / 分享 / Buff 集 / 标准词条）──
+    // ── 分享源（仅工程广场 / 分享 / 下载）；Buff 集与标准词条固定默认工坊 ──
     let workshopInstances = $derived(getWorkshopInstances())
     let workshopActiveId = $derived(getActiveWorkshopId())
     let newWorkshopUrl = $derived(getNewWorkshopUrl())
@@ -256,12 +255,9 @@
     let substatSyncBusy = $derived(getSubstatSyncBusy())
     let syncing = $derived(buffSyncBusy || substatSyncBusy)
 
-    /** @desc 切换分享源后清掉旧源缓存并重新同步；自定义词条方案不受影响 */
-    const refreshShareCaches = async () => {
-        resetBuffLibraryForShare()
-        resetStandardCacheForShare()
-        addToast('已切换分享源，正在重新同步 Buff 集与标准词条', 'info')
-        await syncWorkshopNow()
+    /** @desc 切换分享源只影响工程广场 / 分享 / 下载，Buff 集与标准词条不随之变动 */
+    const notifyShareSwitched = () => {
+        addToast('已切换分享源（工程广场与下载），Buff 集与标准词条仍取默认工坊', 'info')
     }
 
     const handleAddWorkshop = async () => {
@@ -275,26 +271,23 @@
     }
 
     const handleSwitchWorkshop = async (id: string) => {
-        if (syncing) {
-            addToast('正在同步，请稍候再切换分享源', 'info')
-            return
-        }
         if (id === workshopActiveId) return
         await setActiveWorkshop(id)
-        await refreshShareCaches()
+        notifyShareSwitched()
     }
 
     const handleRemoveWorkshop = async (id: string) => {
         await removeWorkshop(id)
         addToast('已删除分享源', 'info')
-        if (id === workshopActiveId) await refreshShareCaches()
+        if (id === workshopActiveId) notifyShareSwitched()
     }
 
     const handleResetWorkshop = async () => {
         await resetWorkshop()
-        await refreshShareCaches()
+        notifyShareSwitched()
     }
 
+    /** @desc 立即同步默认工坊的 Buff 集与标准词条（与游戏数据同工坊） */
     const handleSyncNow = async () => {
         await syncWorkshopNow()
     }
@@ -577,6 +570,42 @@
                 >
             </div>
 
+            <!-- Buff 集 / 标准词条集：与游戏数据同工坊，固定默认工坊，不随分享源切换 -->
+            <div class="glass rounded-(--radius-lg) p-4">
+                <div class="mb-2 flex items-center gap-2">
+                    <Icon
+                        icon="mdi:database-outline"
+                        class="size-4 shrink-0"
+                        style="color: var(--theme-accent-text);"
+                    />
+                    <span class="one-line text-sm font-black text-(--theme-modal-text)/70">Buff 与标准词条集</span>
+                    <span class="one-line text-sm text-(--theme-modal-text)/35">默认工坊</span>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="one-line min-w-0 flex-1 text-sm text-(--theme-modal-text)/55"
+                        >与游戏数据同源，切换分享源不受影响</span
+                    >
+                    <Button
+                        variant="text"
+                        size="none"
+                        bare
+                        keepDisabled
+                        onclick={handleSyncNow}
+                        disabled={syncing}
+                        backgroundImage="var(--theme-accent-bg)"
+                        textColor="var(--theme-accent-text-on-bg)"
+                        class="shrink-0 gap-1 px-3 py-1.5 text-sm font-medium transition-all hover:brightness-125"
+                        title="立即从默认工坊同步 Buff 集与标准词条"
+                    >
+                        <Icon
+                            icon={syncing ? 'mdi:loading' : 'mdi:sync'}
+                            class={syncing ? 'size-4 animate-spin' : 'size-4'}
+                        />
+                        {syncing ? '同步中' : '立即同步'}
+                    </Button>
+                </div>
+            </div>
+
             <div class="glass mt-2 rounded-(--radius-lg) p-4">
                 <SectionTitle>
                     <Icon
@@ -660,26 +689,6 @@
                     >
                         <Icon icon="mdi:restore" class="size-4" />
                         恢复默认分享源
-                    </Button>
-                </div>
-
-                <!-- Buff 集 / 标准词条集：同一入口同步，不展示数量与时间 -->
-                <div class="glass mt-3 flex items-center justify-between gap-3 rounded-(--radius-sm) px-3 py-2.5">
-                    <span class="one-line min-w-0 flex-1 text-sm text-(--theme-modal-text)/70">Buff与词条集</span>
-                    <Button
-                        variant="text"
-                        size="none"
-                        bare
-                        keepDisabled
-                        onclick={handleSyncNow}
-                        disabled={syncing}
-                        backgroundImage="var(--theme-accent-bg)"
-                        textColor="var(--theme-accent-text-on-bg)"
-                        class="shrink-0 gap-1 px-3 py-1.5 text-sm font-medium transition-all hover:brightness-125"
-                        title="立即从当前分享源同步 Buff 集与标准词条"
-                    >
-                        <Icon icon="mdi:sync" class={syncing ? 'size-4 animate-spin' : 'size-4'} />
-                        {syncing ? '同步中' : '立即同步'}
                     </Button>
                 </div>
             </div>

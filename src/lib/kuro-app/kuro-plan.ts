@@ -1,6 +1,6 @@
 import type { EchoSlotConfig } from '$lib/calc/config.types'
 import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_LABELS, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
-import { ELEMENT_BONUS_MAP } from '$lib/consts/game-terms'
+import { ELEMENT_BONUS_MAP, ELEMENT_ORDER } from '$lib/consts/game-terms'
 import { normalizeAnyPlanSlots } from '$lib/substat/standard'
 import type { KuroCharacterEchoes, KuroEcho } from './kuro.svelte'
 
@@ -112,6 +112,16 @@ export function kuroEchoToSlot(echo: KuroEcho): { slot: EchoSlotConfig | null; u
         },
         unmatched
     }
+}
+
+/** @desc 主角（漂泊者）六属性形态：库街区同步时主角方案一次性写入这六个名字，不再让用户区分形态 */
+export const ROVER_FORMS: readonly string[] = ELEMENT_ORDER.map((element) => `漂泊者·${element}`)
+
+/** @desc 该草稿最终写入的角色名：主角展开成六属性形态，其余用归一后的单一角色名 */
+export const targetCharactersOf = (plan: KuroPlanDraft): string[] => {
+    const name = plan.character || plan.upstreamName
+    if (name.startsWith('漂泊者') || plan.upstreamName.startsWith('漂泊者')) return [...ROVER_FORMS]
+    return [name]
 }
 
 export interface KuroPlanDraft {

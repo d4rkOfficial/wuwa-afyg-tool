@@ -378,9 +378,9 @@ defineTool('sync_substat_plans_from_share', {
 
 defineTool('sync_substat_plans_from_kuro', {
     description:
-        '从库街区同步当前账号下鸣潮角色「正在装配的声骸」，写成本地自定义词条方案（方案名「库街区同步」，同名覆盖、可重复同步）。' +
-        '声骸不齐的角色按实际装配写入（缺的槽位留空），只有完全没声骸的角色才跳过；' +
-        '上游只给「漂泊者」这类不带形态的名字时需要用户指定属性，工具链里会跳过并回报，让用户在预览弹窗里选。' +
+        '从库街区同步当前账号下鸣潮角色「正在装配的声骸」，写成本地自定义词条方案。方案名固定为绑定角色的 uid，' +
+        '同 uid 重复同步会把旧方案覆盖掉、不会堆积。主角（漂泊者）的装配一次性写入冷凝/热熔/导电/气动/衍射/湮灭六属性，不再区分形态。' +
+        '声骸不齐的角色按实际装配写入（缺的槽位留空），只有完全没声骸的角色才跳过。无需用户确认弹窗，调用即直接同步。' +
         '需要先在「设置 → 连接配置 → 库街区账号」登录（AI 可用 open_panel 打开 settings）；上游若缺少角色装配声骸接口会明确报错。',
     parameters: { type: 'object', properties: {} },
     dangerous: true,
@@ -390,7 +390,7 @@ defineTool('sync_substat_plans_from_kuro', {
         return {
             synced: result.synced,
             role: result.roleName ?? null,
-            planName: '库街区同步',
+            planName: result.uid ?? null,
             skipped: result.skipped,
             unmatchedNames: result.unmatchedNames
         }

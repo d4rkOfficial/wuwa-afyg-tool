@@ -25,7 +25,6 @@
     } from '$lib/data/substat-library.svelte'
     import {
         closeSubstatLibrary,
-        consumeKuroSyncPreviewRequest,
         getSubstatLibraryCharacter,
         getSubstatLibraryMode,
         getSubstatLibraryOpen
@@ -48,13 +47,7 @@
     import { openPanel } from '$lib/ai/panels.svelte'
     import { ELEMENT_ORDER } from '$lib/consts/game-terms'
     import { compareRoverStarName, groupInOrder } from '$lib/utils/grouping'
-    import {
-        applyKuroSync,
-        previewSubstatPlansFromKuro,
-        type KuroPlanPick,
-        type KuroSyncPreview
-    } from '$lib/kuro-app/kuro-sync.svelte'
-    import KuroSyncPreviewModal from './kuro-sync-preview-modal.svelte'
+    import { syncSubstatPlansFromKuro } from '$lib/kuro-app/kuro-sync.svelte'
     import { mergeComponentsStyle } from '$lib/utils/component-style'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
 
@@ -84,13 +77,6 @@
     let syncing = $state(false)
     /** @desc 库街区同步进行中（与工坊同步分开，两者可各自独立禁用） */
     let kuroSyncing = $state(false)
-    /** @desc 库街区同步预览（确认弹窗展示，确认后才落盘） */
-    let kuroPreview = $state<KuroSyncPreview | null>(null)
-    let kuroPreviewOpen = $state(false)
-    /** @desc 预览用的数据是否来自本地暂存（来自缓存时不打上游，只给「刷新数据」按钮） */
-    let kuroPreviewFromCache = $state(false)
-    /** @desc 预览数据的时间戳（弹窗据此计算刷新冷却与显示数据时间） */
-    let kuroPreviewFetchedAt = $state(0)
     let renameId = $state<string | null>(null)
     let renameText = $state('')
 
@@ -134,8 +120,6 @@
             expandOverride = {}
         }
         prevOpen = open
-        // AI/WS 工具请求打开「从库街区同步」预览：面板已在工具里打开，这里补上弹窗
-        if (open && consumeKuroSyncPreviewRequest()) void syncFromKuro()
     })
 
     /** @desc 角色数据（用于自定义方案起点与界面展示） */
@@ -271,10 +255,10 @@
         } else addToast(`同步失败：${result.error ?? '未知错误'}`, 'error')
     }
 
-    /** @desc 库街区同步：把账号下鸣潮角色「当前装配的声骸」存成自定义方案（同名覆盖，可重复同步）；
-     *  与 AI/WS 工具共用 kuro-sync 里的同一份实现。
-     *  没登录时不直接报错：先按 cookie 读会话，仍没登录就打开设置（连接配置）并等登录结果，登录完自动继续；
-     *  不做「检验有效性」——那是设置里的入口。 */
+    /** @desc 库街区同步：把账号下鸣潮角色「当前装配的声骸」直接写成自定义方案（无确认弹窗）
+     *  - 方案名固定为绑定角色 uid，同 uid 再同步即覆盖
+     *  - 主角方案一次写入六属性形态；与 AI/WS 工具共用 kuro-sync 里的同一份实现
+     *  没登录时不直接报错：先按 cookie 读会话，仍没登录就打开设置（连接配置）并等登录结果，登录完自动继续。 */
     async function syncFromKuro() {
         if (kuroSyncing) return
         kuroSyncing = true
@@ -282,7 +266,6 @@
             if (!isKuroLoggedIn()) {
                 await refreshKuroSession(false)
             }
-            // 有本地暂存就直接用（不打上游）；没有才请求一次
             if (!isKuroLoggedIn()) {
                 requestKuroSettings()
                 openPanel('settings', true)
@@ -293,61 +276,22 @@
                     return
                 }
             }
-            // 只读预览：优先用本地暂存的声骸数据（没缓存才请求上游，避免被风控）。
-            // 上游风控时服务端会直接回明确的「被风控」错误，这里原样提示。
-            await openKuroPreview()
+            // 预览 + 全量写入一步到位；数据与 AI/WS 工具同口径（缓存优先，缺缓存才打上游）
+            const result = await syncSubstatPlansFromKuro()
+            if (!result.ok) {
+                addToast(`库街区同步失败：${result.error ?? '未知错误'}`, 'error')
+                return
+            }
+            addToast(
+                `已从库街区同步 ${result.synced} 份声骸方案${result.skipped.length > 0 ? `，跳过 ${result.skipped.length} 个` : ''}`,
+                'success'
+            )
+            if (result.unmatchedNames.length > 0) {
+                addToast(`有未识别的词条名：${result.unmatchedNames.slice(0, 4).join('、')}`, 'error')
+            }
         } finally {
             kuroSyncing = false
         }
-    }
-
-    /** @desc 打开/更新预览弹窗：refresh=true 表示用户手动刷新（受 5 分钟限流） */
-    async function openKuroPreview(refresh = false) {
-        const res = await previewSubstatPlansFromKuro({ refresh })
-        if (!res.preview) {
-            addToast(`库街区同步失败：${res.error ?? '未知错误'}`, 'error')
-            return
-        }
-        // 有数据但一个都没能落到方案上时，也要把确认弹窗打开：里面能看到每个角色被跳过的原因
-        if (!res.ok) addToast(`库街区同步：${res.error ?? '没有可同步的角色'}`, 'error')
-        kuroPreview = res.preview
-        kuroPreviewFromCache = !!res.fromCache
-        kuroPreviewFetchedAt = res.fetchedAt ?? 0
-        kuroPreviewOpen = true
-    }
-
-    /** @desc 预览弹窗里的「刷新数据」：重新拉一次上游（5 分钟内只允许一次） */
-    async function refreshKuroPreview() {
-        if (kuroSyncing) return
-        kuroSyncing = true
-        try {
-            await openKuroPreview(true)
-        } catch (e) {
-            addToast(`刷新失败：${e instanceof Error ? e.message : String(e)}`, 'error')
-        } finally {
-            kuroSyncing = false
-        }
-    }
-
-    /** @desc 确认弹窗里点「写入」：按勾选角色落盘（同名方案覆盖），漂泊者等形态在弹窗里已指定 */
-    async function confirmKuroSync(opts: { planName: string; picks: KuroPlanPick[] }) {
-        if (!kuroPreview) return
-        kuroSyncing = true
-        const result = await applyKuroSync(kuroPreview, opts)
-        kuroSyncing = false
-        kuroPreviewOpen = false
-        if (!result.ok) {
-            addToast(`库街区同步失败：${result.error ?? '未知错误'}`, 'error')
-            return
-        }
-        addToast(
-            `已从库街区同步 ${result.synced} 个角色的声骸方案${result.skipped.length > 0 ? `，跳过 ${result.skipped.length} 个` : ''}`,
-            'success'
-        )
-        if (result.unmatchedNames.length > 0) {
-            addToast(`有未识别的词条名：${result.unmatchedNames.slice(0, 4).join('、')}`, 'error')
-        }
-        kuroPreview = null
     }
 
     /** @desc 进入编辑：标准卡带出当前标准方案，自定义卡带出该方案；新建卡以标准14词条为起点 */
@@ -750,23 +694,4 @@
     {saving}
     onsave={saveEditing}
     oncancel={cancelEdit}
-/>
-
-<!-- 库街区同步预览/确认弹窗：与列表弹窗同级、DOM 在后，因此叠在列表之上 -->
-<KuroSyncPreviewModal
-    open={kuroPreviewOpen}
-    preview={kuroPreview}
-    {characters}
-    {icons}
-    {portraits}
-    {elementIcons}
-    fromCache={kuroPreviewFromCache}
-    fetchedAt={kuroPreviewFetchedAt}
-    onrefresh={refreshKuroPreview}
-    busy={kuroSyncing}
-    onconfirm={confirmKuroSync}
-    onclose={() => {
-        kuroPreviewOpen = false
-        kuroPreview = null
-    }}
 />
