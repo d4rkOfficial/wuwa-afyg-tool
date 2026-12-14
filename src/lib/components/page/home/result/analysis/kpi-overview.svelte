@@ -3,6 +3,9 @@
      * @desc 数据分析 → KPI 总览。
      * 口径随「分段 DPS」里选中的时段切换（默认总计）。4 张卡按两种形状各用一个 snippet 收敛：
      * ①②「总值卡」（仅文案/底色/跨列不同）、③④「伤害卡」（仅头像叠底/标题/数值配色不同）。
+     *
+     * 卡片行改为「可伸缩 + 保底宽度 + 横向滚动」：卡少时均分铺满，卡多/窄屏时不再挤压成一堆，
+     * 而是保持可读宽度横向滑出（总览卡越多越需要这样，否则数值会被压到换行/截断）。
      */
     import { SECTION_LABEL, STAT_CARD_GRADIENT_STYLE, STAT_CARD_GRADIENT_SUBTLE_STYLE } from '$lib/result/styles'
     import { mergeClass } from '$lib/utils/component-style'
@@ -26,7 +29,7 @@
 
 <section class={mergeClass(['space-y-3', className])} style={styleProp}>
     {#snippet statCard(label: string, value: string, cardStyle: string, index: number)}
-        <div class="bento p-5" style="--i: {index}; {cardStyle}">
+        <div class="bento min-w-36 flex-1 p-5 sm:min-w-40" style="--i: {index}; {cardStyle}">
             <div class={`${SECTION_LABEL} text-(--theme-modal-text)/50`}>{label}</div>
             <div
                 class="mt-2 text-3xl font-black leading-none tabular-nums [text-shadow:0_0_3px_var(--theme-halo-color)]"
@@ -44,7 +47,7 @@
         index: number
     )}
         {@const color = card.element ? cssVar(`--theme-element-${card.element}`, '') : 'var(--theme-muted-text)'}
-        <div class="bento relative overflow-hidden p-5" style="--i: {index};">
+        <div class="bento relative min-w-36 flex-1 overflow-hidden p-5 sm:min-w-40" style="--i: {index};">
             {#if card.icon}
                 <div
                     class="pointer-events-none absolute -bottom-2 -right-2 z-0 size-24 opacity-40"
@@ -68,7 +71,7 @@
         </div>
     {/snippet}
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div class="hide-scrollbar flex gap-3 overflow-x-auto pb-1">
         <!-- ① 总伤害 -->
         {@render statCard('总伤害', Math.round(rangeStats.damage).toLocaleString(), STAT_CARD_GRADIENT_STYLE, 0)}
         <!-- ② 总 DPS -->
