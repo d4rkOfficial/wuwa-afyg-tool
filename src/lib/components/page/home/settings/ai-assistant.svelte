@@ -1004,7 +1004,7 @@
                                 <button
                                     type="button"
                                     onclick={() => removeSession(session.id)}
-                                    class="flex size-7 shrink-0 items-center justify-center rounded-full text-(--theme-modal-text)/35 opacity-0 transition-opacity hover:bg-(--theme-danger-bg) hover:text-(--theme-danger-text) group-hover:opacity-100"
+                                    class="flex size-7 shrink-0 items-center justify-center rounded-full border border-(--theme-danger-text)/40 bg-(--theme-danger-bg) text-(--theme-danger-text) transition-all hover:border-(--theme-danger-text) hover:brightness-125 active:brightness-95"
                                     title="删除对话"
                                     aria-label="删除对话"
                                 >

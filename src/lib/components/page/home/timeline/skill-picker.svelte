@@ -1,15 +1,11 @@
 <script lang="ts">
     import CachedImage from '$lib/components/ui/cached-image.svelte'
     import {
-        getSkillPickerBlockId,
-        setSkillPickerBlockId,
         getSkillPickerLoading,
         getSkillPickerCharacter,
         getSkillPickerGroups,
         getSkillPickerSelected,
         setSkillPickerSelected,
-        setSkillPickerIsRef,
-        getRefSkillPickerCache,
         getSkillPickerHitHits,
         setSkillPickerHitHits,
         getTeam,
@@ -21,13 +17,36 @@
         removeCustomHit,
         duplicateCustomHit,
         updateCustomHit,
-        applySkillHits,
         switchSkillPickerTab,
-        getLocked
+        getLocked,
+        getDamageConfigOpen,
+        getDamageConfigTab,
+        setDamageConfigTab,
+        applyDamageConfig,
+        closeDamageConfig,
+        getNonDirectPickerEffects,
+        updateNonDirectPickerEffect,
+        getNonDirectPickerResponders,
+        setNonDirectPickerResponders,
+        getNonDirectPickerBurstLayers,
+        setNonDirectPickerBurstLayers,
+        getNonDirectPickerTuneTrigger,
+        setNonDirectPickerTuneTrigger,
+        charHasResponseSkill,
+        isSkillCacheReady,
+        ensureSkillCache,
+        elementColor
     } from '$lib/project/timeline.store.svelte'
     import { parseRatioHits } from '$lib/timeline/skill-segments'
     import { customHitRatio } from '$lib/timeline/custom-hit'
-    import { DAMAGE_TYPES, DAMAGE_TYPE_SHORT, ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
+    import {
+        DAMAGE_TYPES,
+        DAMAGE_TYPE_SHORT,
+        ELEMENTS,
+        PCT_UNITS,
+        NON_DIRECT_CONFIGS,
+        NON_DIRECT_ELEMENT
+    } from '$lib/consts/game-terms'
     import type { CustomHit } from '$lib/calc/timeline.types'
     import { addToast } from '$lib/data/toast.svelte'
     import QuickLookup from '$lib/components/page/home/quick-lookup/quick-lookup.svelte'
@@ -35,6 +54,9 @@
     import Modal from '$lib/components/layout/modal.svelte'
     import Button from '$lib/components/ui/button.svelte'
     import Select from '$lib/components/ui/select.svelte'
+    import Avatar from '$lib/components/ui/avatar.svelte'
+    import Slider from '$lib/components/ui/slider.svelte'
+    import SectionTitle from '$lib/components/ui/section-title.svelte'
 
     let showLookup = $state(false)
     let showCustomModal = $state(false)
@@ -244,16 +266,56 @@
         else next.add(key)
         setSkillPickerSelected(next)
     }
+
+    // ── 统一弹窗的「效应 / 处决 / 响应」页：逻辑从 non-direct-picker 内联，计算管线不变 ──
+    const MAX_HITS = 99
+    const NEUTRAL_TRACK = 'color-mix(in srgb, var(--theme-modal-text) 45%, transparent)'
+    const ROW_CLASS = 'flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1'
+    const teamNames = $derived([...new Set(getTeamCharNames())])
+    const skillsReady = $derived(isSkillCacheReady(teamNames))
+    $effect(() => {
+        if (teamNames.length > 0) void ensureSkillCache(teamNames)
+    })
+    const triggerConfigs = NON_DIRECT_CONFIGS.filter((c) => c.category === '处决' || c.category === '响应')
+    const effectConfigs = NON_DIRECT_CONFIGS.filter((c) => c.category === '效应')
+    const candidatesOf = (name: string, category: string): string[] =>
+        category === '处决' || !skillsReady ? teamNames : teamNames.filter((n) => charHasResponseSkill(n, name))
+    const chosenOf = (name: string, category: string): string[] => {
+        if (category === '处决') {
+            const trigger = getNonDirectPickerTuneTrigger()
+            return trigger ? [trigger] : []
+        }
+        return getNonDirectPickerResponders()[name] ?? []
+    }
+    const toggleTrigger = (name: string, category: string, char: string) => {
+        if (category === '处决') {
+            setNonDirectPickerTuneTrigger(getNonDirectPickerTuneTrigger() === char ? null : char)
+            return
+        }
+        const list = getNonDirectPickerResponders()[name] ?? []
+        const next = list.includes(char) ? list.filter((n) => n !== char) : [...list, char]
+        setNonDirectPickerResponders({ ...getNonDirectPickerResponders(), [name]: next })
+    }
+    const rowColorOf = (chosen: string[]): string =>
+        chosen[0] ? elementColor(chosen[0]) : 'var(--theme-divider-border)'
+    const effectValueOf = (name: string) => getNonDirectPickerEffects()[name] ?? { layers: 0, hits: 1 }
+    const setHits = (name: string, hits: number) =>
+        updateNonDirectPickerEffect(name, { hits: Math.min(MAX_HITS, Math.max(1, hits)) })
+
+    /** @desc 胶囊 tab：三个角色 + 效应；切到角色 tab 时同步直伤选择器的角色 */
+    const CAPSULE_TABS = $derived([...teamNames, '效应'])
+    function switchCapsule(tab: string) {
+        setDamageConfigTab(tab)
+        if (tab !== '效应') switchSkillPickerTab(tab)
+    }
+    const activeTab = $derived(getDamageConfigTab())
 </script>
 
 <!-- escapable={false}：Esc 由宿主（timeline.svelte 的 window 监听）处理为「保存并关闭」，
      外壳若自行 onclose 会先清空 blockId，使 applySkillHits() 直接 return -->
 <Modal
-    open={getSkillPickerBlockId() !== null}
-    onclose={() => {
-        setSkillPickerBlockId(null)
-        setSkillPickerIsRef(false)
-    }}
+    open={getDamageConfigOpen()}
+    onclose={closeDamageConfig}
     backdropClose
     layer="nested"
     escapable={false}
@@ -261,42 +323,148 @@
     class="w-full max-w-xl"
 >
     {#snippet title()}
-        <Icon icon="mdi:format-list-numbered" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span>配置直伤倍率</span>
-        <div class="mr-4 ml-auto flex items-center gap-1.5">
-            {#each getTeamCharNames() as name (name)}
-                {@const active = getSkillPickerCharacter() === name}
+        <Icon icon="mdi:sword-cross" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+        <span class="font-black tracking-tight">伤害配置</span>
+        <div class="theme-scrollbar mr-4 ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto">
+            {#each CAPSULE_TABS as tab (tab)}
+                {@const active = activeTab === tab}
+                {@const isEffect = tab === '效应'}
                 <button
-                    class="flex h-8 items-center gap-1.5 rounded-full px-1.5 pr-2.5 transition-colors {active
-                        ? 'bg-(--theme-accent-bg)/14 text-(--theme-accent-text)'
+                    class="relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-1.5 pr-2.5 transition-all duration-200 {active
+                        ? 'scale-105 text-(--theme-accent-text)'
                         : 'text-(--theme-modal-text)/55 hover:bg-(--theme-modal-text)/8'}"
                     style="box-shadow: 0 0 0 {active ? 1 : 1}px {active
                         ? 'var(--theme-accent-bg)'
-                        : 'var(--theme-divider-border)'};"
-                    onclick={() => switchSkillPickerTab(name)}
-                    title={name}
+                        : 'var(--theme-divider-border)'}; background: {active
+                        ? 'color-mix(in srgb, var(--theme-accent-bg) 14%, transparent)'
+                        : 'transparent'};"
+                    onclick={() => switchCapsule(tab)}
+                    title={tab}
                 >
-                    {#if getCharIconMap()[name]}
+                    {#if isEffect}
+                        <span
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-bg)/80"
+                        >
+                            <Icon icon="mdi:flare" class="size-4" />
+                        </span>
+                        <span class="one-line text-sm font-medium">效应</span>
+                    {:else if getCharIconMap()[tab]}
                         <CachedImage
-                            src={getCharIconMap()[name]}
-                            alt={name}
+                            src={getCharIconMap()[tab]}
+                            alt={tab}
                             draggable="false"
                             fallback="/icons/placeholder-character.svg"
                             class="size-6 shrink-0 rounded-full object-cover object-top"
                         />
+                        <span class="one-line text-sm font-medium">{tab}</span>
                     {:else}
                         <span
                             class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-bg)/80 text-xs font-medium text-(--theme-modal-text)/60"
-                            >{name[0]}</span
+                            >{tab[0]}</span
                         >
+                        <span class="one-line text-sm font-medium">{tab}</span>
                     {/if}
-                    <span class="one-line text-sm font-medium">{name}</span>
                 </button>
             {/each}
         </div>
     {/snippet}
 
-    {#if getSkillPickerLoading()}
+    {#if activeTab === '效应'}
+        <!-- 效应结算：原「配置非直伤」弹窗的效应部分，计算管线不变 -->
+        <div class="flex flex-col gap-3">
+            <section class="bento p-3" style="--i: 1">
+                <SectionTitle>效应结算</SectionTitle>
+                <div class="flex flex-col gap-1">
+                    {#each effectConfigs as cfg (cfg.name)}
+                        {@const value = effectValueOf(cfg.name)}
+                        {@const element = NON_DIRECT_ELEMENT[cfg.name]}
+                        {@const accent = element ? `var(--theme-element-${element})` : 'var(--theme-accent-bg)'}
+                        {@const active = value.layers > 0}
+                        <div
+                            class={ROW_CLASS}
+                            data-sf="widget"
+                            data-sf-flat
+                            style={active
+                                ? `background: color-mix(in srgb, ${accent} 14%, var(--sf-mix, transparent));`
+                                : '--sf-base: var(--theme-input-bg);'}
+                        >
+                            <span
+                                class="w-20 shrink-0 truncate text-xs font-black tracking-tight {active
+                                    ? 'text-(--theme-modal-text)'
+                                    : 'text-(--theme-modal-text)/45'}">{cfg.name}</span
+                            >
+                            <Slider
+                                class="min-w-0 flex-1"
+                                inline
+                                thumbBadge
+                                label={cfg.name}
+                                value={value.layers}
+                                min={0}
+                                max={cfg.max}
+                                valueText="{value.layers}/{cfg.max}"
+                                color={active ? accent : NEUTRAL_TRACK}
+                                oninput={(v) => updateNonDirectPickerEffect(cfg.name, { layers: v })}
+                            />
+                            {#if active}
+                                <span class="flex shrink-0 items-center gap-1">
+                                    <span class="text-xs text-(--theme-modal-text)/40">段数</span>
+                                    <Button
+                                        variant="icon"
+                                        size="none"
+                                        pad="p-0.5"
+                                        bare
+                                        class="text-xs text-(--theme-modal-text)/50 hover:text-(--theme-modal-text)"
+                                        icon="mdi:minus"
+                                        aria-label="减少段数"
+                                        onclick={() => setHits(cfg.name, value.hits - 1)}
+                                    />
+                                    <span class="w-4 text-center text-xs tabular-nums text-(--theme-modal-text)"
+                                        >{value.hits}</span
+                                    >
+                                    <Button
+                                        variant="icon"
+                                        size="none"
+                                        pad="p-0.5"
+                                        bare
+                                        class="text-xs text-(--theme-modal-text)/50 hover:text-(--theme-modal-text)"
+                                        icon="mdi:plus"
+                                        aria-label="增加段数"
+                                        onclick={() => setHits(cfg.name, value.hits + 1)}
+                                    />
+                                </span>
+                            {/if}
+                        </div>
+                        {#if cfg.name === '电磁效应' && active}
+                            {@const burstLayers = getNonDirectPickerBurstLayers()['burst'] ?? 0}
+                            <div
+                                class="ml-6 {ROW_CLASS}"
+                                style="--sf-base: var(--theme-input-bg);"
+                                data-sf="widget"
+                                data-sf-flat
+                            >
+                                <span
+                                    class="w-16 shrink-0 truncate text-xs font-black tracking-tight text-(--theme-modal-text)/70"
+                                    >电磁爆发</span
+                                >
+                                <Slider
+                                    class="min-w-0 flex-1"
+                                    inline
+                                    thumbBadge
+                                    label="电磁爆发"
+                                    value={burstLayers}
+                                    min={0}
+                                    max={cfg.max}
+                                    valueText="{burstLayers}/{cfg.max}"
+                                    color={accent}
+                                    oninput={(v) => setNonDirectPickerBurstLayers({ burst: v })}
+                                />
+                            </div>
+                        {/if}
+                    {/each}
+                </div>
+            </section>
+        </div>
+    {:else if getSkillPickerLoading()}
         <div class="flex items-center justify-center py-8">
             <span class="text-xs text-(--theme-modal-text)/50">加载中…</span>
         </div>
@@ -319,7 +487,7 @@
                         {group.type} ({group.hits.length})
                         {#if group.type === '谐度破坏'}
                             <span class="text-(--theme-modal-text)/50 font-normal normal-case"
-                                >(请到非直伤配置中配置)</span
+                                >(请在下方「处决/响应绑定」中配置 · 1600% 伤害倍率)</span
                             >
                         {/if}
                     </span>
@@ -474,24 +642,73 @@
                 </div>
             {/each}
         </div>
+
+        <!-- 处决 / 响应绑定：放回到角色直伤 tab，按当前角色绑定（写入 nonDirectEntries，计算口径不变） -->
+        <section class="bento mt-3 p-3">
+            <SectionTitle>处决 / 响应绑定 · {activeTab}</SectionTitle>
+            <div class="flex flex-col gap-1">
+                {#each triggerConfigs as cfg (cfg.name)}
+                    {@const chosen = chosenOf(cfg.name, cfg.category)}
+                    {@const isTuneBreak = cfg.category === '处决'}
+                    {@const can =
+                        isTuneBreak || !skillsReady || charHasResponseSkill(activeTab, cfg.name)}
+                    {@const selected = chosen.includes(activeTab)}
+                    {#if can || selected}
+                        <button
+                            type="button"
+                            class="flex min-h-11 items-center gap-2 rounded-sm px-2 py-1 text-xs transition-colors {selected
+                                ? 'font-black text-(--theme-modal-text)'
+                                : 'text-(--theme-modal-text)/55 hover:bg-(--theme-modal-text)/10'}"
+                            style={selected
+                                ? `background: color-mix(in srgb, ${elementColor(activeTab)} 20%, transparent);`
+                                : '--sf-base: var(--theme-input-bg);'}
+                            data-sf="widget"
+                            data-sf-flat
+                            title={selected ? `点击取消 ${activeTab} 的${cfg.name}绑定` : `点击绑定 ${activeTab} 触发${cfg.name}`}
+                            onclick={() => toggleTrigger(cfg.name, cfg.category, activeTab)}
+                        >
+                            <Avatar
+                                src={getCharIconMap()[activeTab]}
+                                alt={activeTab}
+                                size="xs"
+                                class={selected ? '' : 'opacity-50'}
+                            />
+                            <span class="min-w-0 flex-1 truncate text-left">{cfg.name}</span>
+                            {#if isTuneBreak}
+                                <span
+                                    class="shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums"
+                                    style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
+                                    >1600% 伤害倍率</span
+                                >
+                            {/if}
+                            {#if selected}
+                                <Icon icon="mdi:check" class="size-4 shrink-0 text-(--theme-accent-text)" />
+                            {/if}
+                        </button>
+                    {/if}
+                {/each}
+            </div>
+        </section>
     {/if}
     {#snippet footer()}
         <div class="mt-4 flex items-center justify-between gap-2">
             <div class="flex items-center gap-1">
-                <button
-                    class="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
-                    onclick={() => openAddCustom()}
-                >
-                    <Icon icon="mdi:plus-circle-outline" class="size-3.5" />
-                    添加自定义直伤
-                </button>
-                <button
-                    onclick={() => (showLookup = true)}
-                    class="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
-                >
-                    <Icon icon="mdi:magnify" class="size-3.5" />
-                    速查
-                </button>
+                {#if activeTab !== '效应'}
+                    <button
+                        class="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
+                        onclick={() => openAddCustom()}
+                    >
+                        <Icon icon="mdi:plus-circle-outline" class="size-3.5" />
+                        添加自定义直伤
+                    </button>
+                    <button
+                        onclick={() => (showLookup = true)}
+                        class="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-(--theme-accent-text) transition-colors hover:bg-(--theme-modal-text)/5"
+                    >
+                        <Icon icon="mdi:magnify" class="size-3.5" />
+                        速查
+                    </button>
+                {/if}
             </div>
             <div class="flex items-center gap-2">
                 <Button
@@ -500,10 +717,7 @@
                     bare
                     backgroundImage="color-mix(in srgb, var(--theme-modal-bg) 60%, transparent)"
                     class="text-(--theme-modal-text)/60 transition-colors hover:bg-(--theme-modal-text)/10"
-                    onclick={() => {
-                        setSkillPickerBlockId(null)
-                        setSkillPickerIsRef(false)
-                    }}>取消</Button
+                    onclick={closeDamageConfig}>取消</Button
                 >
                 <Button
                     variant="text"
@@ -512,7 +726,7 @@
                     backgroundImage="var(--theme-accent-bg)"
                     textColor="var(--theme-accent-text-on-bg)"
                     class="transition-colors"
-                    onclick={applySkillHits}>确认</Button
+                    onclick={applyDamageConfig}>确认</Button
                 >
             </div>
         </div>

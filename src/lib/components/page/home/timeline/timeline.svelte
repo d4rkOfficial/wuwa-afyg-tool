@@ -82,12 +82,9 @@
         quickOpenLastBind,
         cycleQuickSpecial,
         getLastQuickOpBlockId,
-        openNonDirectPicker,
-        getSkillPickerBlockId,
-        getNonDirectPickerBlockId,
+        getDamageConfigOpen,
+        applyDamageConfig,
         getBlockKeyPickerId,
-        applySkillHits,
-        applyNonDirectEntries,
         setQuickCharIndex
     } from '$lib/project/timeline.store.svelte'
     import { remapDuplicatedDamageBuffs } from '$lib/project/calculation.store.svelte'
@@ -95,7 +92,6 @@
     import type { OpBlock, DamageBlock } from '$lib/calc/timeline.types'
     import ContextMenu from './timeline-menus.svelte'
     import SkillPicker from './skill-picker.svelte'
-    import NonDirectPicker from './non-direct-picker.svelte'
     import DamageList from './damage-list.svelte'
     import { getKeyMapEntries, getDefaultBlockKey } from '$lib/data/keymap.svelte'
     import { getActiveId } from '$lib/data/project.svelte'
@@ -119,10 +115,7 @@
     let timelineEl: HTMLDivElement | undefined = $state()
     let editInput: HTMLInputElement | undefined = $state()
     let blockEditInput: HTMLInputElement | undefined = $state()
-    // 长按 Enter：非直伤配置触发（定时器 + 标记，短按松开执行倍率绑定）
-    let enterHoldTimer: ReturnType<typeof setTimeout> | null = null
-    let enterLongPressed = false
-    // 最近一次 Enter 按下是否来自输入框（备注编辑 Enter 保存后不应触发倍率绑定/长按定时器）
+    // 最近一次 Enter 按下是否来自输入框（备注编辑 Enter 保存后不应触发伤害配置弹窗）
     let enterFromInput = false
 
     let uiBtnIconMap = $derived(new Map(getUiBtnIcons()))
@@ -581,26 +574,18 @@
     }}
     onkeydown={(e) => {
         const quickConfigKey = getShortcutKey('timeline-quick.config')
-        // Enter 按下的瞬间记录来源（输入框/弹窗内按下后元素可能销毁，keyup 的 target 会变成 body）
+        // Enter 按下的瞬间记录来源（输入框内按下后元素可能销毁，keyup 的 target 会变成 body）
         if (normalizeShortcutEvent(e) === quickConfigKey) {
             const fromInput =
                 e.target instanceof HTMLElement && !!e.target.closest('input, textarea, [contenteditable]')
-            const fromModal = getSkillPickerBlockId() !== null || getNonDirectPickerBlockId() !== null
             // 一旦来自输入框/弹窗，保持抑制直到 keyup 重置（元素销毁后 repeat 的 target 会落到别的节点上）
-            enterFromInput = enterFromInput || fromInput || fromModal
+            enterFromInput = enterFromInput || fromInput || getDamageConfigOpen()
         }
-        // 直伤/非直伤弹窗：ESC=保存并退出（全局兜底，弹窗内部事件也冒泡至此）；Enter 留给弹窗内点击
-        if (e.key === 'Escape') {
-            if (getSkillPickerBlockId() !== null) {
-                e.preventDefault()
-                applySkillHits()
-                return
-            }
-            if (getNonDirectPickerBlockId() !== null) {
-                e.preventDefault()
-                applyNonDirectEntries()
-                return
-            }
+        // 伤害配置弹窗：ESC=保存并退出（全局兜底，弹窗内部事件也冒泡至此）；Enter 留给弹窗内点击
+        if (e.key === 'Escape' && getDamageConfigOpen()) {
+            e.preventDefault()
+            applyDamageConfig()
+            return
         }
         const target = e.target as HTMLElement
         if (target.closest('input, textarea, [contenteditable]')) return
@@ -608,8 +593,7 @@
         // PageUp/PageDown：快速左右滚动（弹窗/菜单打开时不拦截）
         if (
             (norm === getShortcutKey('timeline.scroll-left') || norm === getShortcutKey('timeline.scroll-right')) &&
-            !getSkillPickerBlockId() &&
-            !getNonDirectPickerBlockId() &&
+            !getDamageConfigOpen() &&
             !getBlockKeyPickerId() &&
             !getContextMenu() &&
             !getTrackMenu() &&
@@ -642,8 +626,7 @@
         }
         if (
             getQuickMode() &&
-            !getSkillPickerBlockId() &&
-            !getNonDirectPickerBlockId() &&
+            !getDamageConfigOpen() &&
             !getBlockKeyPickerId() &&
             !getContextMenu() &&
             !getTrackMenu() &&
@@ -651,17 +634,8 @@
             !getMultiBlockMenu()
         ) {
             if (norm === quickConfigKey) {
-                // 长按（≥500ms）：为最近输入的操作块打开非直伤配置；短按松开 = 打开倍率绑定
+                // 统一：打开最近操作块的伤害配置弹窗（不再区分长短按）
                 e.preventDefault()
-                if (enterHoldTimer === null && !enterLongPressed && !enterFromInput) {
-                    enterHoldTimer = setTimeout(() => {
-                        enterHoldTimer = null
-                        enterLongPressed = true
-                        const blockId = getLastQuickOpBlockId()
-                        if (blockId) openNonDirectPicker('op', blockId)
-                        else addToast('没有可配置的操作块', 'info')
-                    }, 500)
-                }
                 return
             }
             if (norm === getShortcutKey('timeline-quick.quick-undo')) {
@@ -722,29 +696,23 @@
     }}
     onkeyup={(e) => {
         if (normalizeShortcutEvent(e) !== getShortcutKey('timeline-quick.config')) return
-        // 输入框内（备注编辑等）的 Enter 已由输入框自身处理，不触发倍率绑定
+        // 输入框内（备注编辑等）的 Enter 已由输入框自身处理，不触发伤害配置弹窗
         if (enterFromInput) {
             enterFromInput = false
             return
         }
-        if (enterHoldTimer !== null) {
-            clearTimeout(enterHoldTimer)
-            enterHoldTimer = null
-        }
-        // 短按 Enter：打开最近操作块的倍率绑定（长按已进入非直伤配置则跳过）
+        // Enter：打开最近操作块的统一伤害配置弹窗
         const quickActive =
             getQuickMode() &&
-            !getSkillPickerBlockId() &&
-            !getNonDirectPickerBlockId() &&
+            !getDamageConfigOpen() &&
             !getBlockKeyPickerId() &&
             !getContextMenu() &&
             !getTrackMenu() &&
             !getBlockMenu() &&
             !getMultiBlockMenu()
-        if (!enterLongPressed && quickActive) {
+        if (quickActive) {
             void quickOpenLastBind()
         }
-        enterLongPressed = false
     }}
 />
 
@@ -1066,5 +1034,4 @@
 
 <ContextMenu />
 <SkillPicker />
-<NonDirectPicker />
 <DamageList />

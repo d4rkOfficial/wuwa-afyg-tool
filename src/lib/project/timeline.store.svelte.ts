@@ -585,14 +585,14 @@ export function quickEditLastDesc() {
     _editingBlockDesc = block.desc
 }
 
-// 打开最近块的倍率绑定选择器（Enter）
+// 打开最近块的统一伤害配置弹窗（Enter / 快速排轴「绑定伤害」按钮）：操作块默认进入对应角色 tab
 export async function quickOpenLastBind() {
     const id = getLastQuickOpBlockId()
     if (!id) {
         addToast('没有可绑定的操作块', 'info')
         return
     }
-    await openSkillPicker(id)
+    await openDamageConfig('op', id)
 }
 
 // ── Ref Line State ──
@@ -850,6 +850,12 @@ let _nonDirectPickerEffects = $state<Record<string, { layers: number; hits: numb
 let _nonDirectPickerResponders = $state<Record<string, string[]>>({})
 let _nonDirectPickerBurstLayers = $state<Record<string, number>>({})
 let _nonDirectPickerTuneTrigger = $state<string | null>(null)
+/**
+ * @desc 统一「伤害配置弹窗」：把原直伤 / 非直伤两个弹窗合并为一个，右上角胶囊 tab 为三个角色 + 效应。
+ * tab 值取角色名或 'effect'；底层仍复用 skillPicker / nonDirectPicker 两套状态，计算管线不变。
+ */
+let _damageConfigOpen = $state(false)
+let _damageConfigTab = $state('effect')
 const _skillCache = $state<Record<string, SkillPickerGroup[]>>({})
 const _echoSkillCache = $state<Record<string, { values: [string, string, string][] }>>({})
 let _customSkillHits = $state<Record<string, CustomHit[]>>({})
@@ -2519,7 +2525,7 @@ export async function openSkillPicker(blockId: string) {
     }
 }
 
-export function applySkillHits() {
+export function applySkillHits(silent = false) {
     if (!_skillPickerBlockId) return
     const hits: SkillHit[] = []
     for (const sel of _skillPickerSelected) {
@@ -2562,7 +2568,7 @@ export function applySkillHits() {
     _skillPickerBlockId = null
     _skillPickerIsRef = false
     save()
-    addToast('已应用直伤配置', 'success')
+    if (!silent) addToast('已应用直伤配置', 'success')
 }
 
 export async function openRefSkillPicker(blockId: string) {
@@ -2694,7 +2700,7 @@ export function openNonDirectPicker(sourceType: 'op' | 'ref', blockId: string) {
     _nonDirectPickerBurstLayers = burstEntry ? { burst: burstEntry.layers } : {}
 }
 
-export function applyNonDirectEntries() {
+export function applyNonDirectEntries(silent = false) {
     if (!_nonDirectPickerBlockId) return
     // 按 NON_DIRECT_CONFIGS 的固定顺序产出（与历史一致）：处决 → 响应 → 效应 → 电磁爆发
     const entries: NonDirectEntry[] = []
@@ -2727,7 +2733,60 @@ export function applyNonDirectEntries() {
         )
     _nonDirectPickerBlockId = null
     save()
-    addToast('已应用非直伤配置', 'success')
+    if (!silent) addToast('已应用非直伤配置', 'success')
+}
+
+// ── 统一伤害配置弹窗（直伤 + 效应/处决/响应 合并） ──
+export function getDamageConfigOpen() {
+    return _damageConfigOpen
+}
+export function getDamageConfigTab() {
+    return _damageConfigTab
+}
+export function setDamageConfigTab(tab: string) {
+    _damageConfigTab = tab
+}
+
+/**
+ * @desc 打开统一伤害配置弹窗。`sourceType` 决定默认 tab：参考线 → 效应，操作块 → 该块轨道对应角色。
+ * 同时初始化直伤与非直伤两套状态，保证一个弹窗内切 tab 时两边数据都在。
+ */
+export async function openDamageConfig(sourceType: 'op' | 'ref', blockId: string) {
+    if (!assertUnlocked()) return
+    if (sourceType === 'ref') {
+        await openRefSkillPicker(blockId)
+    } else {
+        await openSkillPicker(blockId)
+    }
+    if (!_skillPickerBlockId) return
+    openNonDirectPicker(sourceType, blockId)
+    if (!_nonDirectPickerBlockId) {
+        // 打开失败时回滚直伤状态，避免留下半个弹窗
+        _skillPickerBlockId = null
+        _skillPickerIsRef = false
+        return
+    }
+    _damageConfigTab =
+        sourceType === 'ref' ? 'effect' : (_team[_opBlocks.find((b) => b.id === blockId)?.trackIndex ?? 0]?.character ?? '')
+    _damageConfigOpen = true
+}
+
+/** @desc 取消：丢弃直伤/非直伤两边的临时选择，关闭弹窗（不写入） */
+export function closeDamageConfig() {
+    _skillPickerBlockId = null
+    _skillPickerIsRef = false
+    _nonDirectPickerBlockId = null
+    _damageConfigOpen = false
+}
+
+/** @desc 确认：先写非直伤再写直伤（都静默），统一弹一次提示并关闭。 */
+export function applyDamageConfig() {
+    if (!_damageConfigOpen) return
+    if (_nonDirectPickerBlockId) applyNonDirectEntries(true)
+    if (_skillPickerBlockId) applySkillHits(true)
+    _damageConfigOpen = false
+    save()
+    addToast('已应用伤害配置', 'success')
 }
 
 // ── Damage List ──

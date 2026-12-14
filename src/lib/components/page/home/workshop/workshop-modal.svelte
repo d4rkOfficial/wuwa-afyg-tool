@@ -2,6 +2,12 @@
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
+    import Select from '$lib/components/ui/select.svelte'
+    import {
+        getWorkshopInstances,
+        getActiveWorkshopId,
+        setActiveWorkshop
+    } from '$lib/data/workshop.svelte'
     import {
         getShareState,
         refreshProjects,
@@ -32,6 +38,16 @@
     const share = getShareState()
     let charIconMap = $derived(getCharIconMap())
     const charElements = $derived(getCharElementMap())
+
+    /** @desc 工坊下拉：列出全部工坊实例，标题缺失时用地址兜底（沿用项目自定义 Select，不用原生 select） */
+    let workshopInstances = $derived(getWorkshopInstances())
+    let activeWorkshopId = $derived(getActiveWorkshopId())
+    let workshopOptions = $derived(
+        workshopInstances.map((inst) => ({
+            value: inst.id,
+            label: inst.title?.trim() ? inst.title : inst.url.replace(/^https?:\/\//, '')
+        }))
+    )
 
     /** @desc 角色元素主题色（getCharElementMap 返回元素名，转 --theme-element-*） */
     const elementColor = (character: string | null | undefined): string => {
@@ -86,6 +102,14 @@
         }
     }
 
+    /** @desc 选择工坊：切换分享源后回到首页并刷新列表；输入框 keyword 保持不变 */
+    async function handleWorkshopChange(id: string) {
+        if (id === activeWorkshopId) return
+        await setActiveWorkshop(id)
+        setPage(1)
+        void refreshProjects()
+    }
+
     async function handleShare(item: ShareProject) {
         const link = buildImportLink(item.code)
         try {
@@ -99,8 +123,18 @@
 
 <Modal {open} {onclose} backdropClose={false} class={className} style="width: min(96vw, 1360px); {mergedStyle}">
     {#snippet title()}
-        <Icon icon="mdi:storefront-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span class="font-black tracking-tight">椰果工坊 · 社区工程</span>
+        <div class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+            <Icon icon="mdi:download" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+            <span class="shrink-0 font-black tracking-tight">下载工程</span>
+            <span class="shrink-0 text-(--theme-modal-text)/55">从</span>
+            <Select
+                options={workshopOptions}
+                value={activeWorkshopId}
+                size="sm"
+                class="w-40 shrink-0"
+                onchange={(id) => void handleWorkshopChange(id)}
+            />
+        </div>
     {/snippet}
 
     <div class="bento-flat flex items-center justify-between gap-2 p-2">
@@ -110,7 +144,7 @@
                 bind:value={keyword}
                 placeholder="搜索标题 / 作者 / 角色"
                 aria-label="搜索工坊工程"
-                class="min-w-0 flex-1 bg-transparent text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/35"
+                class="min-w-0 flex-1 bg-transparent text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/35 focus-visible:shadow-none"
             />
         </div>
         <button
