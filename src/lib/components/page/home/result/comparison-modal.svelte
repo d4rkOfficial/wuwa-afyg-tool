@@ -425,6 +425,17 @@
         typeof selectedRange === 'number' && selectedRange >= rangeSegments.length ? 'total' : selectedRange
     )
 
+    /**
+     * @desc 斑马纹灰底：选中行的高亮色不应被相邻灰底「夹住」。
+     * 选中行的直接相邻行一律无色，隔开一行才恢复灰色，其余行按奇偶交替。
+     */
+    function rowGray(i: number, selected: number): boolean {
+        const dist = Math.abs(i - selected)
+        if (dist === 1) return false
+        if (dist === 2) return true
+        return i % 2 === 1
+    }
+
     interface RangeStat {
         config: Config
         damage: number
@@ -908,15 +919,16 @@
                                     <tbody>
                                         {#each rangeSegments as seg, si (si)}
                                             {@const span = seg.endSeconds - seg.startSeconds}
+                                            {@const selectedIdx =
+                                                typeof activeRange === 'number' ? activeRange : rangeSegments.length}
+                                            {@const gray = rowGray(si, selectedIdx)}
                                             <!-- svelte-ignore a11y_click_events_have_key_events -->
                                             <tr
-                                                class="cursor-pointer transition-colors {si % 2 === 1
-                                                    ? 'bg-(--theme-modal-text)/3'
-                                                    : ''}"
+                                                class="cursor-pointer transition-colors"
                                                 data-press="row"
                                                 style="color: var(--theme-modal-text); background: {activeRange === si
                                                     ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
-                                                    : si % 2 === 1
+                                                    : gray
                                                       ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
                                                       : 'transparent'};"
                                                 onclick={() => (selectedRange = si)}
@@ -958,7 +970,14 @@
                                             data-press="row"
                                             style="color: var(--theme-modal-text); background: {activeRange === 'total'
                                                 ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
-                                                : 'transparent'};"
+                                                : rowGray(
+                                                      rangeSegments.length,
+                                                      typeof activeRange === 'number'
+                                                          ? activeRange
+                                                          : rangeSegments.length
+                                                  )
+                                                  ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
+                                                  : 'transparent'};"
                                             onclick={() => (selectedRange = 'total')}
                                             role="button"
                                             tabindex="0"

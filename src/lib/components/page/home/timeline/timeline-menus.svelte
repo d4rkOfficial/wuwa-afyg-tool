@@ -25,9 +25,7 @@
         startEdit,
         setBlockSpecial,
         removeBlock,
-        openRefSkillPicker,
-        openSkillPicker,
-        openNonDirectPicker,
+        openDamageConfig,
         addDamageBlock,
         removeDamageBySource,
         addOpBlock,
@@ -135,49 +133,17 @@
         <Icon icon="mdi:link-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         伤害绑定
     </div>
-    <div class="px-3 py-0.5 text-xs text-(--theme-context-menu-text)/40">直伤</div>
-    {#if getDamageBlocks().some((d) => d.sourceId === id && d.trackIndex === 3 && d.skillHits.length > 0)}
-        <button
-            data-press="none"
-            onclick={() => (sourceType === 'op' ? openSkillPicker(id) : openRefSkillPicker(id))}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
-        >
-            <Icon icon="mdi:pencil" class="size-4 shrink-0" />
-            编辑直伤
-        </button>
-    {:else}
-        <button
-            data-press="none"
-            onclick={() => (sourceType === 'op' ? openSkillPicker(id) : openRefSkillPicker(id))}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
-        >
-            <Icon icon="mdi:link-variant" class="size-4 shrink-0" />
-            绑定直伤
-        </button>
-    {/if}
-    <div class="px-3 py-0.5 text-xs text-(--theme-context-menu-text)/40">效应/处决</div>
-    {#if getDamageBlocks().some((d) => d.sourceId === id && d.trackIndex === 3 && d.nonDirectEntries.length > 0)}
-        <button
-            data-press="none"
-            onclick={() => openNonDirectPicker(sourceType, id)}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
-        >
-            <Icon icon="mdi:pencil" class="size-4 shrink-0" />
-            编辑效应/处决
-        </button>
-    {:else}
-        <button
-            data-press="none"
-            onclick={() => {
-                addDamageBlock(sourceType, id)
-                openNonDirectPicker(sourceType, id)
-            }}
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
-        >
-            <Icon icon="mdi:link-variant" class="size-4 shrink-0" />
-            绑定效应/处决
-        </button>
-    {/if}
+    {@const hasBinding = getDamageBlocks().some(
+        (d) => d.sourceId === id && d.trackIndex === 3 && (d.skillHits.length > 0 || d.nonDirectEntries.length > 0)
+    )}
+    <button
+        data-press="none"
+        onclick={() => void openDamageConfig(sourceType, id)}
+        class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+    >
+        <Icon icon={hasBinding ? 'mdi:pencil' : 'mdi:link-variant'} class="size-4 shrink-0" />
+        {hasBinding ? '编辑伤害绑定' : '绑定伤害'}
+    </button>
     {#if !simplifyContextMenu && getDamageBlocks().some((d) => d.sourceId === id && d.trackIndex === 3)}
         <div class="border-t mt-1 mb-0" style="border-color: var(--theme-divider-border);"></div>
         <button

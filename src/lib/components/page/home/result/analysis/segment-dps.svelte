@@ -68,6 +68,19 @@
         style: styleProp
     }: Props = $props()
 
+    /**
+     * @desc 斑马纹灰底：选中行的高亮色不应被相邻灰底「夹住」。
+     * 选中行的直接相邻行一律无色，隔开一行才恢复灰色，其余行按奇偶交替。
+     * @param i 行序号（「总计」行用 segments.length）
+     * @param selected 选中行序号（选中「总计」时用 segments.length）
+     */
+    function rowGray(i: number, selected: number): boolean {
+        const dist = Math.abs(i - selected)
+        if (dist === 1) return false
+        if (dist === 2) return true
+        return i % 2 === 1
+    }
+
     // ── 时间记点规则帮助 ──
     const refLineHelpItems: { name: string; description: string; content: string }[] = [
         {
@@ -257,14 +270,16 @@
                 <tbody>
                     {#each segments as seg, si (si)}
                         {@const span = seg.endSeconds - seg.startSeconds}
+                        {@const selectedIdx = typeof activeRange === 'number' ? activeRange : segments.length}
+                        {@const gray = rowGray(si, selectedIdx)}
                         <!-- svelte-ignore a11y_click_events_have_key_events -->
                         <tr
-                            class="cursor-pointer transition-colors {si % 2 === 1 ? 'bg-(--theme-modal-text)/3' : ''}"
+                            class="cursor-pointer transition-colors"
                             data-press="row"
                             style="border-color: var(--theme-divider-border); color: var(--theme-modal-text); background: {activeRange ===
                             si
                                 ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
-                                : si % 2 === 1
+                                : gray
                                   ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
                                   : 'transparent'};"
                             onclick={() => (selectedRange = si)}
@@ -301,7 +316,9 @@
                         data-press="row"
                         style="border-color: var(--theme-divider-border); background: {activeRange === 'total'
                             ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
-                            : 'transparent'};"
+                            : rowGray(segments.length, typeof activeRange === 'number' ? activeRange : segments.length)
+                              ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
+                              : 'transparent'};"
                         onclick={() => (selectedRange = 'total')}
                         role="button"
                         tabindex="0"

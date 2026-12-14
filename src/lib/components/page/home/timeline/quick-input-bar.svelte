@@ -18,7 +18,8 @@
         getQuickSpecial,
         getUiBtnIcons,
         quickAddRefLine,
-        quickInputByEntry
+        quickInputByEntry,
+        quickOpenLastBind
     } from '$lib/project/timeline.store.svelte'
 
     interface Props extends ComponentsProps {
@@ -73,6 +74,10 @@
     const onCycleSpecial = (e: MouseEvent) => {
         cycleQuickSpecial(e.shiftKey ? -1 : 1)
     }
+
+    const onBindDamage = () => {
+        void quickOpenLastBind()
+    }
 </script>
 
 {#if getQuickMode()}
@@ -118,6 +123,17 @@
                 type="button"
                 class="bento flex h-11 shrink-0 items-center gap-1.5 px-2.5 text-xs"
                 style="--i: {quickButtons.length};"
+                title="绑定伤害（对最近操作块打开伤害配置）"
+                aria-label="绑定伤害"
+                onclick={onBindDamage}
+            >
+                <Icon icon="mdi:sword-cross" class="size-5 shrink-0 text-(--theme-accent-text)" />
+                <span class="hidden one-line font-black @[980px]:inline">绑定伤害</span>
+            </button>
+            <button
+                type="button"
+                class="bento flex h-11 shrink-0 items-center gap-1.5 px-2.5 text-xs"
+                style="--i: {quickButtons.length + 1};"
                 title="添加参考线"
                 aria-label="添加参考线"
                 onclick={onAddRefLine}
@@ -129,7 +145,7 @@
             <button
                 type="button"
                 class="bento flex h-11 shrink-0 items-center gap-1.5 px-2.5 text-xs"
-                style="--i: {quickButtons.length + 1};{special !== 'none'
+                style="--i: {quickButtons.length + 2};{special !== 'none'
                     ? ' border-color: var(--theme-accent-bg); color: var(--theme-accent-text);'
                     : ''}"
                 title="切换切人模式（Shift 反向）"
