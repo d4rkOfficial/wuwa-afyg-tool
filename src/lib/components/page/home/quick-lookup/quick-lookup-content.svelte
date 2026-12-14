@@ -108,9 +108,12 @@
     /** @desc 标签色：由当前主题的列/行计算，不再直接使用上游色值 */
     const accent = $derived(getAccent())
     const themeMode = $derived(getThemeMode() === 'light' ? ('light' as const) : ('dark' as const))
+    // 黑白主体下 tag 也保持有色：mono 列会走灰阶，这里换成彩色列兜底
+    // （tagColorOf 对非 mono 列按上游色相取色，与传入列无关）。
+    const tagColumn = $derived(accent.column === 'mono' ? 'blue' : accent.column)
     const tagColor = (tag: CharacterTag): string =>
         tag.color
-            ? tagColorOf(tag.color, accent.column, accent.row, themeMode, (hex) => hexToOklch(hex).h)
+            ? tagColorOf(tag.color, tagColumn, accent.row, themeMode, (hex) => hexToOklch(hex).h)
             : 'var(--theme-accent-text)'
     /**
      * @desc 角色固有节点：`inherentSkills` / `statNodes` 已拆分；上游同一节点会成对重复，先按 name+desc 去重（见 `./quick-lookup.utils`）。

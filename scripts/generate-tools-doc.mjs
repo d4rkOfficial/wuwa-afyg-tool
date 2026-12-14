@@ -730,8 +730,97 @@ const BUILD = buildDoc()
  *
  * 用 Prettier 的 Node API 而不是起 `prettier` 子进程：少一次进程启动，也避开沙箱对管道 stdio 的限制。
  */
+/*
+ * 中文标点规范：中文语境里作并列分隔符的 `/` 一律写成顿号「、」（项目文档规范）。
+ * 仅处理文档正文；代码块、行内代码、链接、URL、HTML 标签里的 `/` 原样保留，
+ * 数学除法（分母为数字或括号）与速率单位（次/分钟、token/字）也保留。
+ */
+function normalizeZhSeparators(md) {
+    const keepSlash = (s, i) => {
+        let left = i - 1
+        while (left >= 0 && s[left] === ' ') left--
+        let right = i + 1
+        while (right < s.length && s[right] === ' ') right++
+        const lc = left >= 0 ? s[left] : ''
+        const rc = right < s.length ? s[right] : ''
+        if (['次', '字', '条'].includes(lc) && rc === '分') return true
+        if (/[A-Za-z_]/.test(lc) && rc === '字') return true
+        if (lc === '符' && /[A-Za-z_]/.test(rc)) return true
+        if (rc === '(') return true
+        if (/[0-9]/.test(rc)) {
+            // 右侧是数字：分母到下一个非数字为止。
+            const denom = /^[0-9]+/.exec(s.slice(right))[0]
+            const afterDenom = s[right + denom.length] || ''
+            // echo/1set、3/4/5 这类枚举：分母后面紧跟字母或另一个斜杠 -> 并列，不保留
+            if (/[A-Za-z]/.test(afterDenom) || afterDenom === '/') return false
+            // 真正的数学除法（/ 100、special1/100、v/100）：分母为纯数字且左侧是值结尾
+            if (lc === '%' || lc === ')' || lc === ']' || /[0-9]/.test(lc) || /[A-Za-z_]/.test(lc)) return true
+        }
+        if ('%)]'.includes(lc) && /[A-Za-z_(]/.test(rc)) return true
+        const lt = /[A-Za-z_][\w.]*$/.exec(s.slice(0, left + 1))
+        const rt = /^[A-Za-z_][\w.]*/.exec(s.slice(right))
+        if (lt && rt && lt[0].includes('.') && rt[0].includes('.')) return true
+        return false
+    }
+    const shield = (line, pool) => {
+        const put = (m) => {
+            const i = pool.length
+            pool.push(m)
+            return `\x01${i}\x02`
+        }
+        let s = line
+        s = s.replace(/\[[^\]]*\]\([^)]*\)/g, put)
+        s = s.replace(/`[^`\n]*`/g, put)
+        s = s.replace(/https?:\/\/[^\s)\]`"<>]+/g, put)
+        s = s.replace(/<[^>]+>/g, put)
+        return s
+    }
+    const restore = (s, pool) => {
+        let prev
+        do {
+            prev = s
+            pool.forEach((val, i) => {
+                s = s.split(`\x01${i}\x02`).join(val)
+            })
+        } while (prev !== s)
+        return s
+    }
+    const lines = md.split('\n')
+    let inFence = false
+    const out = lines.map((line) => {
+        if (/^\s*(```|~~~)/.test(line)) {
+            inFence = !inFence
+            return line
+        }
+        if (inFence) return line
+        const pool = []
+        const s = shield(line, pool)
+        let res = ''
+        let k = 0
+        while (k < s.length) {
+            if (s[k] === '/') {
+                if (keepSlash(s, k)) {
+                    res += '/'
+                    k++
+                    continue
+                }
+                let j = k + 1
+                while (j < s.length && s[j] === ' ') j++
+                res = res.replace(/ +$/, '')
+                res += '、'
+                k = j
+                continue
+            }
+            res += s[k]
+            k++
+        }
+        return restore(res, pool)
+    })
+    return out.join('\n')
+}
+
 const prettier = (await import('prettier')).default
-const content = await prettier.format(BUILD.content, { filepath: OUT_PATH })
+const content = await prettier.format(normalizeZhSeparators(BUILD.content), { filepath: OUT_PATH })
 
 /** @desc 展示用路径：仓库内用相对路径（日志可读），仓库外（临时 `--out` 目标）保留绝对路径 */
 const displayPath = (p) => {

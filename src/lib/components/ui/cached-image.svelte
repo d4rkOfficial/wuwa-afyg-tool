@@ -7,14 +7,15 @@
      */
     import { browser } from '$app/environment'
     import { imageBlobUrl } from '$lib/api/data-cache'
+    import type { ComponentsProps } from '$lib/types'
     import type { HTMLImgAttributes } from 'svelte/elements'
 
-    interface Props extends HTMLImgAttributes {
+    interface Props extends ComponentsProps, Omit<HTMLImgAttributes, 'class' | 'style'> {
         /** @desc 加载失败时的占位图地址（原 `use:fallbackIcon` 的替代） */
         fallback?: string
     }
 
-    let { src = '', alt = '', fallback, ...rest }: Props = $props()
+    let { src = '', alt = '', fallback, class: className, style: styleProp, ...rest }: Props = $props()
     let resolved = $state('')
     let failed = $state(false)
 
@@ -22,7 +23,8 @@
         const target = src
         failed = false
         if (!target) {
-            resolved = ''
+            // 无 src 且有占位图时直接显示占位图（缺失图像也走本地兜底）
+            resolved = fallback ?? ''
             return
         }
         if (!browser || !target.startsWith('http')) {
@@ -42,6 +44,8 @@
 <img
     src={failed && fallback ? fallback : resolved || undefined}
     {alt}
+    class={className}
+    style={styleProp}
     onerror={() => {
         if (fallback) failed = true
     }}

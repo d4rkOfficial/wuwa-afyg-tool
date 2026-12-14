@@ -1,12 +1,12 @@
 # fast-calc 简表
 
-独立快速计算页：导入一个椰果工程 JSON，直接看逐时段伤害表，并在同页改链 / 精炼、声骸主副词条和敌怪配置。不依赖主界面的排轴、拉表页。
+独立快速计算页：导入一个椰果工程 JSON，直接看逐时段伤害表，并在同页改链、精炼、声骸主副词条和敌怪配置。不依赖主界面的排轴、拉表页。
 
-| 场景                            | 说明                      |
-| ------------------------------- | ------------------------- |
-| 从工坊 / 分享链接打开工程看伤害 | URL 带 `?import_project=` |
-| 嵌入报告页 / 对比页             | iframe 载入               |
-| 宿主传工程、改配置、取回结果    | `postMessage` 协议        |
+| 场景                           | 说明                      |
+| ------------------------------ | ------------------------- |
+| 从工坊、分享链接打开工程看伤害 | URL 带 `?import_project=` |
+| 嵌入报告页、对比页             | iframe 载入               |
+| 宿主传工程、改配置、取回结果   | `postMessage` 协议        |
 
 路由：`/fast-calc`
 
@@ -39,7 +39,7 @@ frame.contentWindow.postMessage({ type: 'fast-calc:load', project }, '*')
 
 ## 数据来源
 
-角色 / 武器 / 声骸基础数据按序获取：
+角色、武器、声骸基础数据按序获取：
 
 | 优先 | 来源                                                               |
 | ---- | ------------------------------------------------------------------ |
@@ -76,7 +76,7 @@ frame.contentWindow.postMessage({ type: 'fast-calc:load', project }, '*')
 
 | 项       | 规则                                                                     |
 | -------- | ------------------------------------------------------------------------ |
-| 类型     | BOSS / 精英怪 / 小怪，单选                                               |
+| 类型     | BOSS、精英怪、小怪，单选                                                 |
 | 属性     | 等级、防御、减伤%、七种元素抗性，同一行多个输入框                        |
 | 防御联动 | 改等级按 `792 + 8 × 等级` 同步防御；防御可手填，但下次改等级会被重新覆盖 |
 
@@ -92,15 +92,15 @@ frame.contentWindow.postMessage({ type: 'fast-calc:load', project }, '*')
 | ---------- | ------------------------------------------------------------------------------ |
 | 条目列     | 只显示条目名；技能类型、伤害类型 UI 隐藏，可用 `fast-calc:detail` 查询         |
 | 乘区列     | 由引擎 `multiplierZones` 动态生成，引擎新增乘区自动出现                        |
-| 乘区单元格 | 可输入乘数；按「新值/原值」等比缩放本行：三个伤害列、所在时段总伤/DPS 同步变   |
+| 乘区单元格 | 可输入乘数；按「新值、原值」等比缩放本行：三个伤害列、所在时段总伤、DPS 同步变 |
 | 手工改动   | 红字红框，三个伤害列也变红                                                     |
 | 操作列     | 未改动显示`溯源`；有手工乘区显示`复原`（清本行全部手工乘区，恢复引擎原始结果） |
 
-乘区手工覆盖只存在当前页面，不写回工程；切换链 / 阶或重新导入工程会保留覆盖，「复原」后才显示新基数下的原始值。
+乘区手工覆盖只存在当前页面，不写回工程；切换链、阶或重新导入工程会保留覆盖，「复原」后才显示新基数下的原始值。
 
 ### 溯源
 
-点 `溯源` 开全屏 `<dialog>`，展示：基础面板（白值 / 面板值 / 面板 / 倍率 / 段数 / 基础伤害）、每个乘区及来源（基础 / 武器 / 声骸 / Buff / 敌方 / 面板，含贡献值）、复合倍率因子拆解。
+点 `溯源` 开全屏 `<dialog>`，展示：基础面板（白值、面板值、面板、倍率、段数、基础伤害）、每个乘区及来源（基础、武器、声骸、Buff、敌方、面板，含贡献值）、复合倍率因子拆解。
 
 ## postMessage 协议
 
@@ -134,16 +134,16 @@ frame.contentWindow.postMessage({ type: 'fast-calc:load', project }, '*')
 { type: 'fast-calc:update', target, action, ... }
 ```
 
-| target       | action                      | 额外字段                                                                                                              |
-| ------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `chain`      | 固定 `set`                  | `index`（角色序号 0 起）、`value`（0–6）                                                                              |
-| `refinement` | 固定 `set`                  | `index`、`value`（0–5）                                                                                               |
-| `mainStat`   | `set` / `remove`            | `charIndex`、`slotIndex`、`set` 时 `label`；`remove` 可省 label                                                       |
-| `substat`    | `add` / `update` / `remove` | `charIndex`、`slotIndex`；`add` 可带 `label`/`value`；`update` 带 `index` + 可选 `label`/`value`；`remove` 带 `index` |
-| `enemy`      | 固定 `set`                  | `patch`：`type`/`level`/`defense`/`dmgReduction`/`resistances`                                                        |
-| `timing`     | `add` / `update` / `remove` | `refLineId`，`add`/`update` 带 `seconds`（数字或 `null`）                                                             |
+| target       | action                    | 额外字段                                                                                                                |
+| ------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `chain`      | 固定 `set`                | `index`（角色序号 0 起）、`value`（0–6）                                                                                |
+| `refinement` | 固定 `set`                | `index`、`value`（0–5）                                                                                                 |
+| `mainStat`   | `set`、`remove`           | `charIndex`、`slotIndex`、`set` 时 `label`；`remove` 可省 label                                                         |
+| `substat`    | `add`、`update`、`remove` | `charIndex`、`slotIndex`；`add` 可带 `label`、`value`；`update` 带 `index` + 可选 `label`、`value`；`remove` 带 `index` |
+| `enemy`      | 固定 `set`                | `patch`：`type`、`level`、`defense`、`dmgReduction`、`resistances`                                                      |
+| `timing`     | `add`、`update`、`remove` | `refLineId`，`add`、`update` 带 `seconds`（数字或 `null`）                                                              |
 
-约束：链 / 阶 / 敌怪类型只有 set；主词条 set / remove；副词条 add / update / remove（最多 5 条、同槽不重复）；记点增删改且 `refLineId` 必须已存在；`enemy.patch.level` 存在时防御按等级公式强制同步。
+约束：链、阶、敌怪类型只有 set；主词条 set、remove；副词条 add、update、remove（最多 5 条、同槽不重复）；记点增删改且 `refLineId` 必须已存在；`enemy.patch.level` 存在时防御按等级公式强制同步。
 
 ```js
 frame.contentWindow.postMessage({ type: 'fast-calc:update', target: 'chain', index: 0, value: 6 }, '*')
@@ -250,13 +250,13 @@ frame.contentWindow.postMessage(
 
 `trace` 字段：
 
-| 组   | 字段                                                                                                                     |
-| ---- | ------------------------------------------------------------------------------------------------------------------------ |
-| 基值 | `baseUnit` / `baseLabel` / `isCoeff` / `baseWhite` / `baseGreen` / `totalStat`                                           |
-| 倍率 | `ratioPct` / `extraRatioPct` / `hits` / `baseValue` / `baseParts`                                                        |
-| 乘区 | `segments[]`：`label`/`value`/`detail`/`parts[]`；`parts[]`：`sourceType`/`source`/`label`/`value`/`unit`/`contribution` |
-| 暴击 | `canCrit` / `preCrit` / `crit` / `nonCrit` / `expected` / `perHit`                                                       |
-| 因子 | `factors[]`：倍率因子占比与分摊伤害                                                                                      |
+| 组   | 字段                                                                                                                             |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 基值 | `baseUnit`、`baseLabel`、`isCoeff`、`baseWhite`、`baseGreen`、`totalStat`                                                        |
+| 倍率 | `ratioPct`、`extraRatioPct`、`hits`、`baseValue`、`baseParts`                                                                    |
+| 乘区 | `segments[]`：`label`、`value`、`detail`、`parts[]`；`parts[]`：`sourceType`、`source`、`label`、`value`、`unit`、`contribution` |
+| 暴击 | `canCrit`、`preCrit`、`crit`、`nonCrit`、`expected`、`perHit`                                                                    |
+| 因子 | `factors[]`：倍率因子占比与分摊伤害                                                                                              |
 
 ### 宿主 → 页面：查询当前状态
 
@@ -322,17 +322,17 @@ frame.contentWindow.postMessage(
 
 | 项             | 说明                                                                            |
 | -------------- | ------------------------------------------------------------------------------- |
-| 工程来源       | 只支持 `?import_project` 或 `fast-calc:load`，不支持手动选文件 / 拖拽（在线版） |
+| 工程来源       | 只支持 `?import_project` 或 `fast-calc:load`，不支持手动选文件、拖拽（在线版）  |
 | 手工乘区覆盖   | 只影响当前页面与 `fast-calc:result`，不写进 `project-updated`                   |
-| 配置修改       | 链 / 阶、词条、敌怪、记点进入 `project-updated`                                 |
-| 类型列         | 页面不列技能类型 / 伤害类型，需要时用 `fast-calc:request-detail`                |
+| 配置修改       | 链、阶、词条、敌怪、记点进入 `project-updated`                                  |
+| 类型列         | 页面不列技能类型、伤害类型，需要时用 `fast-calc:request-detail`                 |
 | 离线单文件     | 无；数据仍来自 `/api` 或主站回退。独立静态包（`package:standalone`）里 `/api/v1 | v3/*`由浏览器就地解析，无需`api_base` |
 | iframe sandbox | 必须允许脚本；无同源时数据接口走绝对地址 + CORS                                 |
 
 ## 常见问题
 
-| 症状                | 原因 / 排查                                                                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 伤害全是 0          | 角色信息接口不可达会提示「角色数据加载失败」，不静默算 0。查：浏览器/iframe 能否访问 `/api/v3/info/character/<角色>`；宿主是否把 fast-calc 放在无 `/api` 的静态站；必要时 URL 加 `?api_base=https://wuwa-afyg-tool.200503.xyz` |
-| 表格没有数据        | 工程无可用参考线计时，表头退化为「全部」总表；连条目都没有则检查时间线是否有伤害块                                                                                                                                             |
-| 链 / 阶改了没有变化 | 链 / 阶只影响带对应条件的 Buff；工程无链 / 阶条件 Buff 时数值不变，属正常                                                                                                                                                      |
+| 症状               | 原因、排查                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 伤害全是 0         | 角色信息接口不可达会提示「角色数据加载失败」，不静默算 0。查：浏览器、iframe 能否访问 `/api/v3/info/character/<角色>`；宿主是否把 fast-calc 放在无 `/api` 的静态站；必要时 URL 加 `?api_base=https://wuwa-afyg-tool.200503.xyz` |
+| 表格没有数据       | 工程无可用参考线计时，表头退化为「全部」总表；连条目都没有则检查时间线是否有伤害块                                                                                                                                              |
+| 链、阶改了没有变化 | 链、阶只影响带对应条件的 Buff；工程无链、阶条件 Buff 时数值不变，属正常                                                                                                                                                         |

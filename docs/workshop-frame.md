@@ -21,11 +21,11 @@
 
 工具箱 → 工坊：
 
-| type               | 载荷                                               | 说明                                        |
-| ------------------ | -------------------------------------------------- | ------------------------------------------- |
-| `coconut:toolbox`  | 无                                                 | 确认宿主；工坊收到后才显示「从工具箱上传」  |
-| `coconut:projects` | `projects[]`：`id` / `name` / `createdAt` / `team` | 未归档工程的摘要，`team` 为已配置的角色名   |
-| `coconut:project`  | `id` + `payload{name, fileText}` 或 `error`        | `fileText` 等同「导出工程」得到的 JSON 文本 |
+| type               | 载荷                                            | 说明                                        |
+| ------------------ | ----------------------------------------------- | ------------------------------------------- |
+| `coconut:toolbox`  | 无                                              | 确认宿主；工坊收到后才显示「从工具箱上传」  |
+| `coconut:projects` | `projects[]`：`id`、`name`、`createdAt`、`team` | 未归档工程的摘要，`team` 为已配置的角色名   |
+| `coconut:project`  | `id` + `payload{name, fileText}` 或 `error`     | `fileText` 等同「导出工程」得到的 JSON 文本 |
 
 ## 约定
 

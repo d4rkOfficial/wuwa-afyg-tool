@@ -6,7 +6,7 @@
 
 | 来源                   | 位置                          | 生命周期                               |
 | ---------------------- | ----------------------------- | -------------------------------------- |
-| 设置开关 + 服务地址    | 设置 → 连接配置 → WS 远程接管 | 持久（本机保存，刷新 / 重进自动重连）  |
+| 设置开关 + 服务地址    | 设置 → 连接配置 → WS 远程接管 | 持久（本机保存，刷新、重进自动重连）   |
 | URL hash `#websocket=` | 地址栏                        | 临时（当次访问有效，移除 hash 即断开） |
 
 ## 快速开始
@@ -23,11 +23,11 @@ node scripts/ws-demo-server.mjs 8765
 
 连接成功后：
 
-| 观察点         | 现象                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 顶栏右上角     | WS 状态按钮：绿=已连接 / 红=失败 / 灰=连接中；点击打开状态弹窗（地址、状态、已执行工具数、最近 8 次调用、断开/重连） |
-| 示例服务端终端 | 打印 `hello`（工具清单与状态）及后续 `state` / `result` 推送                                                         |
-| 下发指令       | 终端输入 `exec <tool> <json>`                                                                                        |
+| 观察点         | 现象                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 顶栏右上角     | WS 状态按钮：绿=已连接、红=失败、灰=连接中；点击打开状态弹窗（地址、状态、已执行工具数、最近 8 次调用、断开、重连） |
+| 示例服务端终端 | 打印 `hello`（工具清单与状态）及后续 `state`、`result` 推送                                                         |
+| 下发指令       | 终端输入 `exec <tool> <json>`                                                                                       |
 
 ```text
 exec list_projects {}
@@ -65,8 +65,8 @@ exec set_team_character {"slot":1,"character":"散华"}
 | -------- | --------------------------------------------------------------------------- |
 | 授权     | 开关打开（持久）或带 hash 访问（临时）即授权，直接连接、无确认弹窗          |
 | 危险工具 | 无条件放行（删除工程、归档、清空 Buff 集等），与 AI 危险操作权限设置无关    |
-| 工具范围 | 服务端可调用全部工具（改工程 / 排轴 / 拉表 / 配装数据、切视图）             |
-| 断开     | 关掉设置开关（同时停自动重连）/ 状态弹窗「断开连接」（当次会话）/ 移除 hash |
+| 工具范围 | 服务端可调用全部工具（改工程、排轴、拉表、配装数据、切视图）                |
+| 断开     | 关掉设置开关（同时停自动重连）、状态弹窗「断开连接」（当次会话）、移除 hash |
 
 ## 消息协议
 
@@ -140,7 +140,7 @@ exec set_team_character {"slot":1,"character":"散华"}
 | 配装          | `get_config_summary` `set_echo_cost` `set_main_stat` `add_substat` `update_substat_value` `update_enemy` `update_resistance`                                                         |
 | 结果          | `get_result_summary` `get_result_entry_breakdown` `get_data_analysis`                                                                                                                |
 | 设置          | `get_settings_state` `set_setting` `manage_workshop` `get_keymap` `set_keymap_entry` `get_ai_profiles` `manage_ai_profile` 等                                                        |
-| 视图 / 弹窗   | `switch_view` `get_panels_state` `open_panel`                                                                                                                                        |
+| 视图、弹窗    | `switch_view` `get_panels_state` `open_panel`                                                                                                                                        |
 | Buff 集与生成 | `list_buff_set_entities` `get_buff_set_entity_buffs` `update_buff_set_entity_buffs` `generate_buff_set_entity_buffs` 等                                                              |
 
 ## 示例服务端
@@ -157,17 +157,17 @@ node scripts/ws-demo-server.mjs [port]   # 默认 8765
 | -------------------- | --------------------------------------------------- |
 | `exec <tool> <json>` | 向所有已连接客户端下发工具调用，打印返回的 `result` |
 | `tools`              | 打印客户端上报的工具清单（名称）                    |
-| `hello`              | 打印客户端握手信息（工具 / 初始状态）               |
+| `hello`              | 打印客户端握手信息（工具、初始状态）                |
 | `state`              | 查看最近收到的状态推送                              |
 | `exit`               | 退出                                                |
 
 ## 实现说明
 
-| 部件         | 文件 / 说明                                                                                                                                                                                                   |
+| 部件         | 文件、说明                                                                                                                                                                                                    |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 客户端       | [`src/lib/ws-remote/ws-remote.svelte.ts`](../src/lib/ws-remote/ws-remote.svelte.ts)（连接/重连/协议/串行队列/状态推送），挂于 `+layout.svelte`（hash 解析 + 自动连接）与 `+page.svelte`（宿主桥）             |
+| 客户端       | [`src/lib/ws-remote/ws-remote.svelte.ts`](../src/lib/ws-remote/ws-remote.svelte.ts)（连接、重连、协议、串行队列、状态推送），挂于 `+layout.svelte`（hash 解析 + 自动连接）与 `+page.svelte`（宿主桥）         |
 | 连接偏好     | [`src/lib/data/ws-prefs.svelte.ts`](../src/lib/data/ws-prefs.svelte.ts)（localStorage 持久）；设置输入草稿在 `settings-ui.svelte.ts`，UI 在 `settings/sections/connection.svelte`，统一走 `setWsConnection()` |
 | 状态胶囊     | `components/page/home/ws-status-chip.svelte`，与顶栏弹窗共用                                                                                                                                                  |
 | 执行入口     | `executeTool(ctx, name, args)`（[`src/lib/ai/tools/registry.ts`](../src/lib/ai/tools/registry.ts)），与 AI 会话共用注册表，能力天然同步                                                                       |
-| 状态推送     | 顶栏 `phase-tabs.svelte` 内 `$effect` 观察工程/视图/锁定/弹窗变化后调 `pushState()`                                                                                                                           |
+| 状态推送     | 顶栏 `phase-tabs.svelte` 内 `$effect` 观察工程、视图、锁定、弹窗变化后调 `pushState()`                                                                                                                        |
 | 危险操作放行 | `ToolContext.onConfirm` 恒为 `true`；收紧改 `buildCtx()`                                                                                                                                                      |
