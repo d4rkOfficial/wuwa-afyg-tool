@@ -144,7 +144,7 @@
                 bind:value={keyword}
                 placeholder="搜索标题 / 作者 / 角色"
                 aria-label="搜索工坊工程"
-                class="min-w-0 flex-1 bg-transparent text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/35"
+                class="min-w-0 flex-1 bg-transparent text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/35 focus-visible:shadow-none"
             />
         </div>
         <button
