@@ -1,4 +1,4 @@
-import { buildKuroPlans, type KuroPlanDraft } from './kuro-plan'
+import { buildKuroPlans, targetCharactersOf, type KuroPlanDraft } from './kuro-plan'
 import { getCharacterList } from '$lib/api/data-cache'
 import { saveSubstatPlan } from '$lib/data/substat-library.svelte'
 import { getKuroEchoCache, kuroRefreshCooldownLeft, saveKuroEchoCache } from './kuro-echo-cache.svelte'
@@ -10,7 +10,7 @@ import {
     type KuroCharacterEchoes
 } from './kuro.svelte'
 
-/** @desc 方案名：同一角色重复同步会覆盖同一份，不堆积（时间与角色记在 note 里） */
+/** @desc 方案名兜底：正常同步固定用绑定角色的 uid，只在 uid 缺失时用它 */
 export const KURO_PLAN_NAME = '库街区同步'
 
 export interface KuroSyncSkipped {
@@ -20,8 +20,10 @@ export interface KuroSyncSkipped {
     element?: string
 }
 
-/** @desc 同步预览：先算清楚要写什么、跳过什么，交用户确认后再落盘 */
+/** @desc 同步预览：先算清楚要写什么、跳过什么，确认后落盘 */
 export interface KuroSyncPreview {
+    /** @desc 同步来源的绑定角色 uid（鸣潮游戏角色 id）：方案名固定用它，同 uid 再同步即覆盖 */
+    uid: string
     /** @desc 同步来源的绑定角色名 */
     roleName: string
     /** @desc 上游返回的角色总数（用于解释「一个都没同步到」这类结果） */
@@ -35,6 +37,8 @@ export interface KuroSyncPreview {
 export interface KuroSyncResult {
     ok: boolean
     synced: number
+    /** @desc 本次写入用的方案名（绑定角色 uid）；失败时可能为空 */
+    uid?: string
     roleName?: string
     skipped: KuroSyncSkipped[]
     unmatchedNames: string[]
@@ -100,6 +104,7 @@ export async function previewSubstatPlansFromKuro(opts: { refresh?: boolean } = 
 
         const { plans, skipped, unmatchedNames } = buildKuroPlans(characters, await knownCharacterNames())
         const preview: KuroSyncPreview = {
+            uid: role.roleId,
             roleName: role.nickname ?? role.roleId,
             upstreamCount: characters.length,
             plans,
@@ -128,56 +133,46 @@ export async function previewSubstatPlansFromKuro(opts: { refresh?: boolean } = 
     }
 }
 
-/** @desc 一条写入选择：upstreamName 定位预览里的角色（工程内的角色名可能带形态，如漂泊者的属性） */
-export interface KuroPlanPick {
-    upstreamName: string
-    character: string
-}
-
-/** @desc 落盘：把预览里选中的角色写成自定义方案（同名覆盖）
- *  - picks 为空表示「全部写入」（AI/工具链）；给了 picks 就只写列表里的
- *  - 需要指定形态（漂泊者）但没给名字的角色记入 skipped，不静默写成错形态 */
-export async function applyKuroSync(
-    preview: KuroSyncPreview,
-    opts: { planName?: string; picks?: KuroPlanPick[] } = {}
-): Promise<KuroSyncResult> {
-    const planName = (opts.planName ?? KURO_PLAN_NAME).trim() || KURO_PLAN_NAME
-    const picked = opts.picks ? new Map(opts.picks.map((p) => [p.upstreamName, p.character])) : null
+/** @desc 落盘：把预览里的角色写成自定义方案
+ *  - 方案名固定为绑定角色的 uid（同 uid 再同步即覆盖，不堆积）
+ *  - 主角（漂泊者）一律展开到六属性形态，不再区分
+ *  - 不再有选择弹窗：调用即全量写入 */
+export async function applyKuroSync(preview: KuroSyncPreview): Promise<KuroSyncResult> {
+    const planName = preview.uid.trim() || KURO_PLAN_NAME
     const skipped: KuroSyncSkipped[] = [...preview.skipped]
-    const targets: KuroPlanDraft[] = []
+    /** @desc 写入目标：[角色名, 槽位]；主角一条展开成多条 */
+    const targets: { character: string; slots: KuroPlanDraft['slots'] }[] = []
     for (const plan of preview.plans) {
-        if (picked && !picked.has(plan.upstreamName)) continue
-        const character = picked ? (picked.get(plan.upstreamName) ?? '') : plan.options?.length ? '' : plan.character
-        if (!character) {
-            skipped.push({ character: plan.upstreamName, reason: '需要先指定角色形态（如漂泊者的属性）' })
-            continue
+        for (const character of targetCharactersOf(plan)) {
+            targets.push({ character, slots: plan.slots })
         }
-        targets.push({ ...plan, character })
     }
     if (targets.length === 0) {
         return {
             ok: false,
             ...empty(),
+            uid: preview.uid,
             roleName: preview.roleName,
             skipped,
             unmatchedNames: preview.unmatchedNames,
-            error: '没有勾选任何角色'
+            error: '没有可写入的角色'
         }
     }
     const stamp = new Date().toLocaleString('zh-CN', { hour12: false })
     let synced = 0
-    for (const plan of targets) {
+    for (const target of targets) {
         const id = await saveSubstatPlan({
-            character: plan.character,
+            character: target.character,
             name: planName,
-            slots: plan.slots,
-            note: `库街区 · ${preview.roleName} · ${stamp}`
+            slots: target.slots,
+            note: `库街区 · uid ${preview.uid} · ${preview.roleName} · ${stamp}`
         })
         if (id) synced++
     }
     return {
         ok: synced > 0,
         synced,
+        uid: planName,
         roleName: preview.roleName,
         skipped,
         unmatchedNames: preview.unmatchedNames,
@@ -185,7 +180,7 @@ export async function applyKuroSync(
     }
 }
 
-/** @desc 一步到位（AI/WS 工具用）：预览 + 全部写入 */
+/** @desc 一步到位（UI 按钮 / AI/WS 工具共用）：预览 + 全量写入，无选择弹窗 */
 export async function syncSubstatPlansFromKuro(): Promise<KuroSyncResult> {
     const res = await previewSubstatPlansFromKuro()
     if (!res.ok || !res.preview) {
@@ -194,9 +189,10 @@ export async function syncSubstatPlansFromKuro(): Promise<KuroSyncResult> {
             ...empty(),
             skipped: res.preview?.skipped ?? [],
             unmatchedNames: res.preview?.unmatchedNames ?? [],
+            uid: res.preview?.uid,
             roleName: res.preview?.roleName,
             error: res.error ?? '预览失败'
         }
     }
-    return applyKuroSync(res.preview, { planName: KURO_PLAN_NAME })
+    return applyKuroSync(res.preview)
 }

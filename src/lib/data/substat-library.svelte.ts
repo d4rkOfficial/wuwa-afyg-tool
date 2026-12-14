@@ -1,8 +1,7 @@
 import { browser } from '$app/environment'
 import { dbGet, dbSet } from './db'
-import { workshopFetch } from '$lib/api/client'
+import { workshopDataFetch } from '$lib/api/client'
 import { getWWVersion } from '$lib/api/client-version'
-import { getShareBase } from './workshop.svelte'
 import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
 import {
     cloneSlots,
@@ -40,7 +39,7 @@ const STANDARD_CACHE_KEY = 'substat-standard-cache'
 interface StandardCacheEntry {
     plan: EchoSlotConfig[]
     source: 'workshop' | 'generated'
-    /** @desc 请求来源工坊地址 */
+    /** @desc 请求来源工坊地址（固定默认工坊） */
     base: string
     version: string
     at: number
@@ -99,25 +98,18 @@ export function getSubstatLibraryError(): string | null {
     return _error
 }
 
-/** @desc 当前分享源已缓存的标准词条数 */
+/** @desc 默认工坊已缓存的标准词条数 */
 export function getStandardCacheCount(): number {
-    const base = getShareBase()
-    return Object.values(_standardCache).filter((entry) => (entry.base ?? DEFAULT_WORKSHOP_BASE) === base).length
+    return Object.values(_standardCache).filter(
+        (entry) => (entry.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE
+    ).length
 }
 
-/** @desc 当前分享源标准词条缓存的最后写入时间 */
+/** @desc 默认工坊标准词条缓存的最后写入时间 */
 export function getStandardCacheLastAt(): number {
-    const base = getShareBase()
     return Object.values(_standardCache)
-        .filter((entry) => (entry.base ?? DEFAULT_WORKSHOP_BASE) === base)
+        .filter((entry) => (entry.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE)
         .reduce((max, entry) => Math.max(max, entry.at), 0)
-}
-
-/** @desc 切换分享源时清掉标准词条缓存；自定义方案保留 */
-export function resetStandardCacheForShare(): void {
-    _standardCache = {}
-    _plans = _plans.filter((plan) => !plan.standard)
-    _error = null
 }
 
 /** @desc 仅供测试：注入某角色的标准方案缓存（生产只从工坊请求） */
@@ -127,7 +119,7 @@ export function __seedStandardPlanForTest(character: string, slots: EchoSlotConf
         [character]: {
             plan: cloneSlots(slots),
             source: 'generated',
-            base: getShareBase(),
+            base: DEFAULT_WORKSHOP_BASE,
             version: getWWVersion(),
             at: Date.now()
         }
@@ -160,11 +152,12 @@ export async function loadSubstatLibrary(): Promise<void> {
 
 function standardPlansFromCache(): SubstatPlan[] {
     const version = getWWVersion()
-    const base = getShareBase()
     return Object.entries(_standardCache)
         .filter(
             ([, entry]) =>
-                (entry.base ?? DEFAULT_WORKSHOP_BASE) === base && entry.version === version && entry.plan?.length === 5
+                (entry.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE &&
+                entry.version === version &&
+                entry.plan?.length === 5
         )
         .map(([character, entry]) => ({
             id: `standard-${character}`,
@@ -279,14 +272,18 @@ const toStandardPlan = (character: string, slots: EchoSlotConfig[], source: 'wor
 export async function ensureStandardPlan(character: string): Promise<SubstatPlan | null> {
     await loadSubstatLibrary()
     const cached = _standardCache[character]
-    if (cached && (cached.base ?? DEFAULT_WORKSHOP_BASE) === getShareBase() && cached.version === getWWVersion()) {
+    if (
+        cached &&
+        (cached.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE &&
+        cached.version === getWWVersion()
+    ) {
         const plan = _plans.find((p) => p.character === character && p.standard)
         return plan ?? toStandardPlan(character, cloneSlots(cached.plan), cached.source)
     }
     _loading = true
     _error = null
     try {
-        const json = await workshopFetch<StandardResponse>(
+        const json = await workshopDataFetch<StandardResponse>(
             `/api/substat-sets?character_name=${encodeURIComponent(character)}`
         )
         const row = json.substatSets?.[0]
@@ -302,7 +299,7 @@ export async function ensureStandardPlan(character: string): Promise<SubstatPlan
             [character]: {
                 plan: cloneSlots(slots),
                 source,
-                base: getShareBase(),
+                base: DEFAULT_WORKSHOP_BASE,
                 version: getWWVersion(),
                 at: Date.now()
             }
@@ -334,7 +331,7 @@ export async function fetchSubstatPlansFromShare(): Promise<FetchSubstatPlansRes
     _error = null
     try {
         await loadSubstatLibrary()
-        const json = await workshopFetch<StandardResponse>('/api/substat-sets')
+        const json = await workshopDataFetch<StandardResponse>('/api/substat-sets')
         const rows = json.substatSets ?? []
         const incoming = new Map<string, EchoSlotConfig[]>()
         for (const row of rows) {
@@ -350,7 +347,7 @@ export async function fetchSubstatPlansFromShare(): Promise<FetchSubstatPlansRes
             nextCache[character] = {
                 plan: cloneSlots(slots),
                 source: 'workshop',
-                base: getShareBase(),
+                base: DEFAULT_WORKSHOP_BASE,
                 version,
                 at: Date.now()
             }

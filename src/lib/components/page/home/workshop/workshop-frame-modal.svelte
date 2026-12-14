@@ -4,7 +4,7 @@
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
     import { mergeClass } from '$lib/utils/component-style'
-    import { getShareBase } from '$lib/data/workshop.svelte'
+    import { getGameWorkshopUrl, getShareBase } from '$lib/data/workshop.svelte'
     import { buildExportFile, getPhaseOrder, getProjects } from '$lib/data/project.svelte'
     import type { Project } from '$lib/types/project'
     import { getDayNightScheme } from '$lib/theme/scheme'
@@ -24,8 +24,16 @@
         onclose: () => void
         /** 工坊内路径（如 /share/xxx），留空则打开工坊首页 */
         path?: string
+        /**
+         * @desc 目标工坊地址。纠错编辑走默认工坊（固定）；工程详情/下载走当前分享源。
+         *  不传时按是否编辑页判定：/edit/ 路径固定默认工坊，其余跟随分享源。
+         */
+        base?: string
     }
-    let { open, onclose, path, class: className, style: styleProp }: Props = $props()
+    let { open, onclose, path, base, class: className, style: styleProp }: Props = $props()
+
+    /** @desc 编辑页（图鉴纠错）固定默认工坊；工程详情/下载跟随当前分享源 */
+    const frameBase = $derived(base ?? (path?.startsWith('/edit/') ? getGameWorkshopUrl() : getShareBase()))
 
     let workshopFrameKey = $state(0)
     let frameEl = $state<HTMLIFrameElement>()
@@ -40,8 +48,8 @@
         prevOpen = isOpen
     })
 
-    /** @desc 工坊 iframe 地址：base + 目标路径（详情页等）+ 白天/黑夜主题 hash */
-    let workshopFrameSrc = $derived(`${getShareBase()}${path ?? ''}#theme=${frameTheme}`)
+    /** @desc 工坊 iframe 地址：目标工坊 base + 路径（详情页 / 编辑页）+ 白天/黑夜主题 hash */
+    let workshopFrameSrc = $derived(`${frameBase}${path ?? ''}#theme=${frameTheme}`)
 
     /** @desc 把工程做成与「导出工程」一致的 JSON 文本，工坊上传页按同一份解析器读 */
     const projectFile = (project: Project) => ({
@@ -104,7 +112,7 @@
                 <Icon icon="mdi:refresh" class="size-5" />
             </button>
             <a
-                href={`${getShareBase()}${path ?? ''}#theme=${frameTheme}`}
+                href={`${frameBase}${path ?? ''}#theme=${frameTheme}`}
                 target="_blank"
                 rel="noreferrer"
                 class="flex size-9 items-center justify-center rounded-(--radius-sm) text-(--theme-modal-text)/50 transition-colors hover:bg-(--theme-modal-text)/10 hover:text-(--theme-modal-text)"

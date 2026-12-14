@@ -1,6 +1,6 @@
 # 工具文档（AI 助手 / WS 远程接管共用）
 
-> 本文档由 [`scripts/generate-tools-doc.mjs`](../scripts/generate-tools-doc.mjs) 从工具源码自动生成，共 **151** 个工具。
+> 本文档由 [`scripts/generate-tools-doc.mjs`](../scripts/generate-tools-doc.mjs) 从工具源码自动生成，共 **150** 个工具。
 > 新增/修改工具后请重跑：`node scripts/generate-tools-doc.mjs`
 
 AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与执行引擎。
@@ -510,12 +510,6 @@ _无参数_
 
 _无参数_
 
-### `open_kuro_sync_preview`
-
-打开「词条集 → 从库街区同步」预览弹窗（会先打开词条集面板，然后载入当前暂存/上游数据），
-
-_无参数_
-
 ### `kuro_login_with_token`
 
 > **危险工具**：执行后不可轻易撤销
@@ -929,7 +923,7 @@ _无参数_
 
 > **危险工具**：执行后不可轻易撤销
 
-从库街区同步当前账号下鸣潮角色「正在装配的声骸」，写成本地自定义词条方案（方案名「库街区同步」，同名覆盖、可重复同步）。
+从库街区同步当前账号下鸣潮角色「正在装配的声骸」，写成本地自定义词条方案。方案名固定为绑定角色的 uid，
 
 _无参数_
 

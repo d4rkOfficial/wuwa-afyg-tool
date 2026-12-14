@@ -41,7 +41,7 @@ export { reloadActiveProjectStores }
 import { checkShare, refreshShareCooldown } from '$lib/data/share.svelte'
 import { loadShortcuts } from '$lib/data/shortcuts.svelte'
 import { isFirstVisit, markVisited } from '$lib/data/first-visit.svelte'
-import { runForcedShareSync } from '$lib/data/workshop-sync.svelte'
+import { runForcedWorkshopDataSync } from '$lib/data/workshop-sync.svelte'
 import { loadWorkshop } from '$lib/data/workshop.svelte'
 import { loadKuroEchoCache } from '$lib/kuro-app/kuro-echo-cache.svelte'
 import { loadKuroPrefs, restoreKuroSession } from '$lib/kuro-app/kuro.svelte'
@@ -143,9 +143,9 @@ export const bootstrapRouteStores = async (): Promise<void> => {
     void restoreKuroSession()
     await ensureVersion()
     syncUpstreamVersionCache()
-    // 先恢复分享源选择，再同步 Buff 集 + 标准词条；同步失败沿用上次缓存。
+    // 恢复分享源选择（只管工程广场 / 分享 / 下载）；Buff 集 + 标准词条固定默认工坊，独立同步。
     await loadWorkshop()
-    void runForcedShareSync()
+    void runForcedWorkshopDataSync()
     loadIcons()
     checkShare()
     // 分享频率限制：恢复上次分享时间戳并启动倒计时（刷新页面后仍然生效）

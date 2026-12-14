@@ -1,8 +1,9 @@
 /**
- * @desc 分享源数据同步：Buff 集 + 标准词条集（数据库已入库部分）。
+ * @desc 默认工坊业务数据同步：Buff 集 + 标准词条集（数据库已入库部分）。
  *
- * 分享源可切换；每次启动或切换分享源后请求一次，成功整体替换本地缓存，
- * 失败保留上次缓存并在连接配置里显示原因。游戏数据不走这里，固定默认工坊。
+ * Buff 集与标准词条和游戏数据一样固定默认工坊，不受分享源切换影响。
+ * 每次启动请求一次，成功整体替换本地缓存，失败保留上次缓存并在连接配置里显示原因。
+ * 分享源切换只影响工程广场 / 分享 / 下载，不触发这里的同步。
  */
 
 import { browser } from '$app/environment'
@@ -123,13 +124,13 @@ export async function runForcedBuffSync(notify = false): Promise<void> {
     await runBuff(notify)
 }
 
-/** @desc 启动 / 切换分享源后同步两类数据 */
-export async function runForcedShareSync(notify = false): Promise<void> {
+/** @desc 启动时同步默认工坊的 Buff 集与标准词条两类数据 */
+export async function runForcedWorkshopDataSync(notify = false): Promise<void> {
     if (!browser) return
     await Promise.all([runBuff(notify), runSubstat(notify)])
 }
 
 /** @desc 连接配置里的「立即同步」 */
 export async function syncWorkshopNow(): Promise<void> {
-    await runForcedShareSync(true)
+    await runForcedWorkshopDataSync(true)
 }

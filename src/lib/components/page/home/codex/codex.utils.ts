@@ -14,6 +14,18 @@ import { buffFolderPath, buffLeafName } from '$lib/buff/name'
 
 export type CodexType = 'character' | 'weapon' | 'echo' | 'echo-set'
 
+/** @desc 图鉴纠错目标：entity=实体 info 编辑页，buff=Buff 集编辑页 */
+export type CodexCorrectionKind = 'entity' | 'buff'
+
+/**
+ * @desc 图鉴纠错跳转的工坊编辑页深链。edit 路由会读取 entity/name 参数并初始选中对应实体；
+ *  buff 集的 echo-set 会在编辑页展开为该名字下的各件数。路径不含工坊域名，由 iframe 组件拼上默认工坊。
+ */
+export function codexCorrectionPath(kind: CodexCorrectionKind, type: CodexType, name: string): string {
+    const page = kind === 'entity' ? '/edit/entity-infos' : '/edit/buff-sets'
+    return `${page}?entity=${encodeURIComponent(type)}&name=${encodeURIComponent(name)}`
+}
+
 export interface EntityItem {
     name: string
     star?: number
