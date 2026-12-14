@@ -248,6 +248,7 @@
                                             src={portraits[item.name]}
                                             alt=""
                                             loading="lazy"
+                                            fallback="/icons/placeholder-character.svg"
                                             class="pointer-events-none absolute -bottom-2 right-0 h-28 w-24 object-contain object-bottom opacity-15 transition-opacity group-hover:opacity-30"
                                         />
                                     {/if}
@@ -259,6 +260,7 @@
                                                 src={icons[item.name]}
                                                 alt=""
                                                 loading="lazy"
+                                                fallback="/icons/placeholder-{tab}.svg"
                                                 class="size-12 object-contain"
                                             />
                                         {:else}

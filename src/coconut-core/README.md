@@ -21,8 +21,8 @@ const result = core.compute(table)
 
 ## 现成配置
 
-不想自己写注册表，就装工具箱导出的那一份（`@d4rkofficial/coconut-config`：作用 / 引用来源 / 乘子 /
-公式 / 面板维度 / 目标侧字段 / 常量，随工具箱发版更新），默认导出就是配置对象：
+不想自己写注册表，就装工具箱导出的那一份（`@d4rkofficial/coconut-config`：作用、引用来源、乘子、
+公式、面板维度、目标侧字段、常量，随工具箱发版更新），默认导出就是配置对象：
 
 ```sh
 npm i https://github.com/d4rkOfficial/wuwa-afyg-tool/releases/latest/download/coconut-config.tgz
@@ -44,17 +44,17 @@ const core = new CoconutCore().init(config)
 | `multipliers`   | `readonly FormulaHandle[]`  | 乘子表，**数组顺序即合法链顺序**                     |
 | `formulas`      | `readonly FormulaDef[]`     | 公式表：基值配方 + 有序乘子链 + 暴击口径             |
 | `panel?`        | `PanelConfig`               | 面板维度、白值取整与合计公式（维度省略则按作用推导） |
-| `targetFields?` | `readonly TargetFieldDef[]` | 目标侧字段及其存储形态（`scalar` / `map` / `text`）  |
+| `targetFields?` | `readonly TargetFieldDef[]` | 目标侧字段及其存储形态（`scalar`、`map`、`text`）    |
 | `constants?`    | `readonly ConstantDef[]`    | 公式里 `const.<id>` 的来源（内核不预设常量名）       |
 | `ratioZone?`    | `ActionId`                  | 「倍率追加」作用的 id（可省略 = 不追加）             |
 
 ## id 类型
 
-| 类型        | 定义               | 覆盖位置                                                                                    |
-| ----------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `ActionId`  | `string \| symbol` | `BuffActionDef.id` / `RefSourceDef.id` / `BuffEffect.applyTo` / `StatRef.refStat` / 乘子 id |
-| `FormulaId` | `string \| symbol` | `FormulaDef.id` / `Damage.formula`                                                          |
-| `BuffId`    | `string`           | `Buff.id` / `GeneralTable.global_buffs` / `Damage.activated_buffs`                          |
+| 类型        | 定义               | 覆盖位置                                                                                |
+| ----------- | ------------------ | --------------------------------------------------------------------------------------- |
+| `ActionId`  | `string \| symbol` | `BuffActionDef.id`、`RefSourceDef.id`、`BuffEffect.applyTo`、`StatRef.refStat`、乘子 id |
+| `FormulaId` | `string \| symbol` | `FormulaDef.id`、`Damage.formula`                                                       |
+| `BuffId`    | `string`           | `Buff.id`、`GeneralTable.global_buffs`、`Damage.activated_buffs`                        |
 
 `inputs` 是取值选择器：作用 id（字符串或 symbol，直接读面板 `zones`）、`target.<字段或作用 id>`（读目标面板）、`const.<id>`（读注册的常量）。
 
@@ -62,16 +62,16 @@ const core = new CoconutCore().init(config)
 
 一个「作用」= Buff 的落点，同时也是面板的一个乘区。
 
-| 字段           | 类型                             | 作用                                                                                                               |
-| -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `id`           | `ActionId`                       | 作用 id，即 `BuffEffect.applyTo` 与公式 `inputs` 里用的名字，也是 `panel.zones` 的键                               |
-| `side`         | `'character' \| 'target'`        | 写入角色面板还是目标面板                                                                                           |
-| `combine`      | `'sum' \| 'multiply'`            | 多次写入如何叠加：`sum` 相加，`multiply` 连乘（每项按 `1 + v/100`）                                                |
-| `panel`        | `{ base?, flat?, pct?, total? }` | 该作用写入面板的哪一维：`base` 写白值，`flat` / `pct` 参与合计公式，`total` 直接覆盖合计                           |
-| `overridable`  | `boolean`                        | 是否接受 `write: 'override'`；为 `false` 时覆盖请求退化为相加                                                      |
-| `init`         | `number`                         | 面板初值                                                                                                           |
-| `initCoeff`    | `number?`                        | 系数基准下的初值；缺省时用 `init`                                                                                  |
-| `targetField?` | `ActionId`                       | 目标侧落点：指向注册的 `TargetFieldDef.field`，写到 `scalars` / `maps` / `text`；未登记的字段退回写 `target.zones` |
+| 字段           | 类型                             | 作用                                                                                                             |
+| -------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`           | `ActionId`                       | 作用 id，即 `BuffEffect.applyTo` 与公式 `inputs` 里用的名字，也是 `panel.zones` 的键                             |
+| `side`         | `'character' \| 'target'`        | 写入角色面板还是目标面板                                                                                         |
+| `combine`      | `'sum' \| 'multiply'`            | 多次写入如何叠加：`sum` 相加，`multiply` 连乘（每项按 `1 + v/100`）                                              |
+| `panel`        | `{ base?, flat?, pct?, total? }` | 该作用写入面板的哪一维：`base` 写白值，`flat`、`pct` 参与合计公式，`total` 直接覆盖合计                          |
+| `overridable`  | `boolean`                        | 是否接受 `write: 'override'`；为 `false` 时覆盖请求退化为相加                                                    |
+| `init`         | `number`                         | 面板初值                                                                                                         |
+| `initCoeff`    | `number?`                        | 系数基准下的初值；缺省时用 `init`                                                                                |
+| `targetField?` | `ActionId`                       | 目标侧落点：指向注册的 `TargetFieldDef.field`，写到 `scalars`、`maps`、`text`；未登记的字段退回写 `target.zones` |
 
 展示名、展示分组、单位、是否内部作用、是否允许条件匹配、引用展示名等**不属于内核**：这些字段由调用方按 id
 另存（工具箱里是 `src/lib/calc/display-meta.ts`）。
@@ -88,12 +88,12 @@ const core = new CoconutCore().init(config)
 
 `defineFormula(spec, compute)` 构造；`spec` 的 `inputs` 决定 `compute` 第一个参数里有哪些键。
 
-| 字段      | 类型                                    | 作用                                                                 |
-| --------- | --------------------------------------- | -------------------------------------------------------------------- |
-| `id`      | `FormulaId`                             | 乘子 id，公式 `chain` 里引用                                         |
-| `inputs`  | `readonly string[]`                     | 取值来源：`target.<字段>` / `const.<键>` / 其余按面板 `zones` 键读取 |
-| `uses?`   | `readonly FormulaHandle[]`              | 把其它乘子当函数复用，注入为 `compute` 参数里的同名函数              |
-| `compute` | `(resolved, ctx: FormulaCtx) => number` | 算乘子值                                                             |
+| 字段      | 类型                                    | 作用                                                               |
+| --------- | --------------------------------------- | ------------------------------------------------------------------ |
+| `id`      | `FormulaId`                             | 乘子 id，公式 `chain` 里引用                                       |
+| `inputs`  | `readonly string[]`                     | 取值来源：`target.<字段>`、`const.<键>`、其余按面板 `zones` 键读取 |
+| `uses?`   | `readonly FormulaHandle[]`              | 把其它乘子当函数复用，注入为 `compute` 参数里的同名函数            |
+| `compute` | `(resolved, ctx: FormulaCtx) => number` | 算乘子值                                                           |
 
 乘子的展示名与展示形态同样不在内核里：调用方按 id 查自己的表（工具箱：`MULTIPLIER_META`）。
 
@@ -137,11 +137,11 @@ const core = new CoconutCore().init(config)
 
 ## `Buff`
 
-| 字段      | 类型                    | 作用                                             |
-| --------- | ----------------------- | ------------------------------------------------ |
-| `id`      | `BuffId`                | Buff id，`global_buffs` / `activated_buffs` 引用 |
-| `effects` | `readonly BuffEffect[]` | 依次应用的落值                                   |
-| `role?`   | `'stat'`                | 标记为基础数值贡献，不计入 `contributions`       |
+| 字段      | 类型                    | 作用                                            |
+| --------- | ----------------------- | ----------------------------------------------- |
+| `id`      | `BuffId`                | Buff id，`global_buffs`、`activated_buffs` 引用 |
+| `effects` | `readonly BuffEffect[]` | 依次应用的落值                                  |
+| `role?`   | `'stat'`                | 标记为基础数值贡献，不计入 `contributions`      |
 
 ## `BuffEffect`
 
@@ -164,20 +164,20 @@ const core = new CoconutCore().init(config)
 | `lowerLimit` | `number`   | 转模结果下限                               |
 | `Upperlimit` | `number`   | 转模结果上限（字段名大写 `U` 是历史拼写）  |
 
-## `Damage` / `DamageEntry`
+## `Damage`、`DamageEntry`
 
-| 字段              | 类型                | 作用                                                           |
-| ----------------- | ------------------- | -------------------------------------------------------------- |
-| `value`           | `string`            | 倍率串，`'250%'` = 2.5；`fixed` 公式下是固定伤害值             |
-| `base?`           | `string`            | 基值取面板哪一维（`atk` / `hp` / `def`），缺省为第一个面板维度 |
-| `hits?`           | `number`            | 段数，缺省 1；倍率描述单段，`extraRatio` 按段数放大            |
-| `activated_buffs` | `readonly BuffId[]` | 这一段生效的 Buff id，条件由调用方判定，内核不做判断           |
-| `element`         | `string`            | 元素                                                           |
-| `formula`         | `FormulaId`         | 公式 id                                                        |
+| 字段              | 类型                | 作用                                                         |
+| ----------------- | ------------------- | ------------------------------------------------------------ |
+| `value`           | `string`            | 倍率串，`'250%'` = 2.5；`fixed` 公式下是固定伤害值           |
+| `base?`           | `string`            | 基值取面板哪一维（`atk`、`hp`、`def`），缺省为第一个面板维度 |
+| `hits?`           | `number`            | 段数，缺省 1；倍率描述单段，`extraRatio` 按段数放大          |
+| `activated_buffs` | `readonly BuffId[]` | 这一段生效的 Buff id，条件由调用方判定，内核不做判断         |
+| `element`         | `string`            | 元素                                                         |
+| `formula`         | `FormulaId`         | 公式 id                                                      |
 
 `DamageEntry`：`{ source: string, damages: Damage[] }`，`source` 原样进结果。
 
-## `CoreResult` / `DamageResult`
+## `CoreResult`、`DamageResult`
 
 | 字段                      | 类型                 | 作用                             |
 | ------------------------- | -------------------- | -------------------------------- |
@@ -203,7 +203,7 @@ const core = new CoconutCore().init(config)
 | `id`    | `ActionId` | 乘子 id      |
 | `value` | `number`   | 该乘子的数值 |
 
-结果里**只有 id 与数值**：展示名与展示形态（`delta` / `factor` / `deltaWhenActive`）由调用方按 id 决定。
+结果里**只有 id 与数值**：展示名与展示形态（`delta`、`factor`、`deltaWhenActive`）由调用方按 id 决定。
 
 ## `BuffContribution`
 
@@ -214,7 +214,7 @@ const core = new CoconutCore().init(config)
 | `deltaExpected` | `number`     | 摘掉它后期望伤害的差值，可能为负 |
 | `share`         | `number`     | `deltaExpected / expected`       |
 
-## `CharacterPanel` / `TargetPanel`
+## `CharacterPanel`、`TargetPanel`
 
 | 类型             | 字段      | 作用                                                 |
 | ---------------- | --------- | ---------------------------------------------------- |

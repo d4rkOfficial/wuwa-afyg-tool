@@ -16,7 +16,7 @@ pnpm run preview    # 预览
 
 构建时通过 `DEPLOY_TARGET` 环境变量切换适配器，同一份代码可部署到多个平台。
 
-| 平台              | 适配器 / 方式                                    | 操作                                   |
+| 平台              | 适配器、方式                                     | 操作                                   |
 | ----------------- | ------------------------------------------------ | -------------------------------------- |
 | Vercel            | 默认，push 到 `main` 自动部署                    | 无需配置                               |
 | Cloudflare Pages  | SvelteKit 预设                                   | 见下方设置表                           |
@@ -42,11 +42,11 @@ node scripts/write-static-manifest.mjs
 tar -czf toolbox.tar.gz -C build .
 ```
 
-| 产物                                     | 内容                       |
-| ---------------------------------------- | -------------------------- |
-| `build/index.html` / `200.html` / `_app` | adapter-static 文件        |
-| `build/manifest.json`                    | version / commit / builtAt |
-| `toolbox.tar.gz`                         | 整个 `build/` 的归档       |
+| 产物                                   | 内容                     |
+| -------------------------------------- | ------------------------ |
+| `build/index.html`、`200.html`、`_app` | adapter-static 文件      |
+| `build/manifest.json`                  | version、commit、builtAt |
+| `toolbox.tar.gz`                       | 整个 `build/` 的归档     |
 
 push `main` 后 workflow 创建 `toolbox-<sha>` Release，上传 `manifest.json` 与 `toolbox.tar.gz`。默认保留最近 3 个 Release，手动运行可用 `keep` 输入调整。
 
@@ -58,7 +58,7 @@ push `main` 后 workflow 创建 `toolbox-<sha>` Release，上传 `manifest.json`
 
 ## 独立静态包（zip 分发）
 
-纯前端产物，游戏数据由浏览器直接向默认工坊（`/api/game/*`，已开放 CORS）读取，工程 / 计算 / 排轴 / 分享全部本地完成。
+纯前端产物，游戏数据由浏览器直接向默认工坊（`/api/game/*`，已开放 CORS）读取，工程、计算、排轴、分享全部本地完成。
 
 ```bash
 pnpm run package:standalone     # 等价于 node scripts/build-standalone.mjs
@@ -68,18 +68,18 @@ pnpm run package:standalone     # 等价于 node scripts/build-standalone.mjs
 
 | 约束     | 说明                                                                              |
 | -------- | --------------------------------------------------------------------------------- |
-| 部署位置 | zip 根即站点根，解压丢到任意静态服务器 / 对象存储，打开 `<域名>/`                 |
+| 部署位置 | zip 根即站点根，解压丢到任意静态服务器、对象存储，打开 `<域名>/`                  |
 | 附带文件 | `使用说明.txt`、`本地预览.cmd` + `serve.mjs`（零依赖本地预览，可选）              |
 | 打开方式 | **必须用 HTTP 服务器**；`file://` 加载 ES module 被浏览器禁止，双击会白屏         |
 | 路径     | 资源走站点根绝对路径（`/_app/...`、`/icons/...`），只能部署在域名根，不能放子路径 |
 
 与常规构建的差别（仅此构建生效，见 [`scripts/build-standalone.mjs`](../scripts/build-standalone.mjs)）：
 
-| 方面     | 有服务端的部署              | 独立静态包（`STANDALONE=1`）                                                |
-| -------- | --------------------------- | --------------------------------------------------------------------------- |
-| 适配器   | adapter-vercel / cloudflare | adapter-static（`fallback: 200.html`）                                      |
-| 路由     | `trailingSlash: 'never'`    | `trailingSlash: 'always'`（目录 + index.html）                              |
-| 数据接口 | 浏览器请求默认工坊          | 浏览器直接请求默认工坊（`localhost:3000` 或线上地址），不使用本站 `/api/**` |
+| 方面     | 有服务端的部署             | 独立静态包（`STANDALONE=1`）                                                |
+| -------- | -------------------------- | --------------------------------------------------------------------------- |
+| 适配器   | adapter-vercel、cloudflare | adapter-static（`fallback: 200.html`）                                      |
+| 路由     | `trailingSlash: 'never'`   | `trailingSlash: 'always'`（目录 + index.html）                              |
+| 数据接口 | 浏览器请求默认工坊         | 浏览器直接请求默认工坊（`localhost:3000` 或线上地址），不使用本站 `/api/**` |
 
 静态包不可用能力（调用时明确提示，不会静默算错）：
 
@@ -89,7 +89,7 @@ pnpm run package:standalone     # 等价于 node scripts/build-standalone.mjs
 | AI 助手「网页抓取」  | 需服务端代理出网                                                      |
 | 工坊站点标题抓取     | 跨域限制，工坊名称显示为地址                                          |
 
-AI 对话可用，只能连**自身支持浏览器跨域**的 OpenAI 兼容端点（本地 Ollama / LM Studio 默认允许）。
+AI 对话可用，只能连**自身支持浏览器跨域**的 OpenAI 兼容端点（本地 Ollama、LM Studio 默认允许）。
 
 ## 完成检查
 

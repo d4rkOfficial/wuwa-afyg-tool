@@ -44,7 +44,7 @@
 
 | 阶段     | 内容                              |
 | -------- | --------------------------------- |
-| **配队** | 角色 / 武器 / 声骸 / 套装         |
+| **配队** | 角色、武器、声骸、套装            |
 | **排轴** | 三轨操作块 + 时间线               |
 | **增益** | 工程 Buff 与乘区                  |
 | **拉表** | 每段伤害绑定 Buff                 |
@@ -53,18 +53,18 @@
 
 ## 一切皆 Buff
 
-**一切的拉表 = 伤害 + 乘区**，而**具体 Buff 影响具体乘区**。所有影响伤害的东西（面板 / 武器 / 声骸 / 敌人配置 / 公式固有乘区）都编译成 **Buff 落值**，作用表与乘子链按版本登记在 [`src/coconut-config/`](src/coconut-config)。
+**一切的拉表 = 伤害 + 乘区**，而**具体 Buff 影响具体乘区**。所有影响伤害的东西（面板、武器、声骸、敌人配置、公式固有乘区）都编译成 **Buff 落值**，作用表与乘子链按版本登记在 [`src/coconut-config/`](src/coconut-config)。
 
 顶层引擎的 **Buff 带条件**，带来**两点好处**：
 
-| 场景                      | 效果                                    |
-| ------------------------- | --------------------------------------- |
-| **改共鸣链 / 武器精炼阶** | **Buff 副作用与伤害计算随条件自动改动** |
-| **拉表配 Buff**           | **被条件门槛拦截，降低拉假表的可能**    |
+| 场景                     | 效果                                    |
+| ------------------------ | --------------------------------------- |
+| **改共鸣链、武器精炼阶** | **Buff 副作用与伤害计算随条件自动改动** |
+| **拉表配 Buff**          | **被条件门槛拦截，降低拉假表的可能**    |
 
 ## 底层计算引擎
 
-椰果工具箱底层计算引擎为 [CoconutCore](docs/coconut-core.md) 。是**纯函数伤害计算引擎**，面板 / 乘区 / 公式均可**自行注册**，适合所有战斗二游的**伤害计算与 Buff 贡献溯源**。自愿放弃版权，随意使用、二次开发、发布，无需标注出处。
+椰果工具箱底层计算引擎为 [CoconutCore](docs/coconut-core.md) 。是**纯函数伤害计算引擎**，面板、乘区、公式均可**自行注册**，适合所有战斗二游的**伤害计算与 Buff 贡献溯源**。自愿放弃版权，随意使用、二次开发、发布，无需标注出处。
 
 ```sh
 npm i https://github.com/d4rkOfficial/wuwa-afyg-tool/releases/download/core-v0.1.0/d4rkofficial-coconut-core-0.1.0.tgz
@@ -72,20 +72,20 @@ npm i https://github.com/d4rkOfficial/wuwa-afyg-tool/releases/download/core-v0.1
 
 ## 文档
 
-| 文档                                                                                     | 内容                                                                     |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [docs/deployment.md](docs/deployment.md)                                                 | 本地开发、构建预览、Vercel / Cloudflare Pages / GitHub Release、完成检查 |
-| [docs/coconut-core.md](docs/coconut-core.md)                                             | 计算引擎 CoconutCore：安装、注册、输入输出与计算说明                     |
-| [docs/adding-calculation-feature.md](docs/adding-calculation-feature.md)                 | 新增计算特性（作用 / 乘子 / 公式 / 系数）的步骤、测试与闸门清单          |
-| [docs/buff-engine.md](docs/buff-engine.md)                                               | 一切皆 Buff、乘区算子、条件系统、引用转模                                |
-| [docs/agent-harness.md](docs/agent-harness.md)                                           | AI 助手：回合结构、上下文装配、变化队列、自定义 Skill                    |
-| [docs/workshop-data.md](docs/workshop-data.md)                                           | 游戏数据固定源、可切换分享源与本地缓存                                   |
-| [docs/damage-types.md](docs/damage-types.md)                                             | 伤害类型来源与只读约束                                                   |
-| [docs/tools.md](docs/tools.md)                                                           | AI 助手与 WS 远程接管共用的工具清单（按源码自动生成）                    |
-| [docs/fast-calc.md](docs/fast-calc.md)                                                   | 简表 fast-calc：导入工程、编辑词条/敌怪、乘区溯源与 postMessage 协议     |
-| [docs/workshop-frame.md](docs/workshop-frame.md)                                         | 工坊 iframe：上传页从工具箱取工程的 postMessage 协议                     |
-| [docs/ws-remote.md](docs/ws-remote.md)                                                   | WS 远程接管：工具分类表与接入方式                                        |
-| [工坊 API 文档](https://github.com/d4rkOfficial/wuwa-afyg-share/blob/master/docs/api.md) | 工坊对外接口（含「接入工具箱必须实现的最小集」）                         |
+| 文档                                                                                     | 内容                                                                   |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [docs/deployment.md](docs/deployment.md)                                                 | 本地开发、构建预览、Vercel、Cloudflare Pages、GitHub Release、完成检查 |
+| [docs/coconut-core.md](docs/coconut-core.md)                                             | 计算引擎 CoconutCore：安装、注册、输入输出与计算说明                   |
+| [docs/adding-calculation-feature.md](docs/adding-calculation-feature.md)                 | 新增计算特性（作用、乘子、公式、系数）的步骤、测试与闸门清单           |
+| [docs/buff-engine.md](docs/buff-engine.md)                                               | 一切皆 Buff、乘区算子、条件系统、引用转模                              |
+| [docs/agent-harness.md](docs/agent-harness.md)                                           | AI 助手：回合结构、上下文装配、变化队列、自定义 Skill                  |
+| [docs/workshop-data.md](docs/workshop-data.md)                                           | 游戏数据固定源、可切换分享源与本地缓存                                 |
+| [docs/damage-types.md](docs/damage-types.md)                                             | 伤害类型来源与只读约束                                                 |
+| [docs/tools.md](docs/tools.md)                                                           | AI 助手与 WS 远程接管共用的工具清单（按源码自动生成）                  |
+| [docs/fast-calc.md](docs/fast-calc.md)                                                   | 简表 fast-calc：导入工程、编辑词条、敌怪、乘区溯源与 postMessage 协议  |
+| [docs/workshop-frame.md](docs/workshop-frame.md)                                         | 工坊 iframe：上传页从工具箱取工程的 postMessage 协议                   |
+| [docs/ws-remote.md](docs/ws-remote.md)                                                   | WS 远程接管：工具分类表与接入方式                                      |
+| [工坊 API 文档](https://github.com/d4rkOfficial/wuwa-afyg-share/blob/master/docs/api.md) | 工坊对外接口（含「接入工具箱必须实现的最小集」）                       |
 
 ## 测试
 

@@ -133,11 +133,22 @@
     const elementColor = (element: string | undefined): string =>
         element ? (ELEMENT_COLORS[element] ?? 'var(--theme-muted-text)') : 'var(--theme-muted-text)'
 
+    /** @desc 缺失图像时的本地占位图（按实体类型选，均为 static 内置资源） */
+    const iconFallback = (): string => {
+        if (type === 'weapon') return '/icons/placeholder-weapon.svg'
+        if (type === 'echo-set') return '/icons/placeholder-echo-set.svg'
+        if (type === 'echo') return '/icons/placeholder-echo.svg'
+        return '/icons/placeholder-character.svg'
+    }
+
     const accent = $derived(getAccent())
     const themeMode = $derived(getThemeMode() === 'light' ? ('light' as const) : ('dark' as const))
+    // 黑白主体下 tag 也保持有色：mono 列会走灰阶导致 tag 失去区分度，
+    // 这里在调用层把 mono 换成彩色列兜底（tagColorOf 对非 mono 列按上游色相取色，与传入列无关）。
+    const tagColumn = $derived(accent.column === 'mono' ? 'blue' : accent.column)
     const tagColorOfRaw = (raw: string): string =>
         raw
-            ? tagColorOf(raw, accent.column, accent.row, themeMode, (hex) => hexToOklch(hex).h)
+            ? tagColorOf(raw, tagColumn, accent.row, themeMode, (hex) => hexToOklch(hex).h)
             : 'var(--theme-accent-text)'
 
     const numberText = (value: number): string =>
@@ -147,9 +158,13 @@
 <Modal open layer="nested" noScroll class="w-[min(112rem,97vw)] {className}" style={styleProp} {onclose}>
     {#snippet title()}
         <span class="flex min-w-0 items-center gap-3">
-            {#if icon}
-                <CachedImage src={icon} alt="" class="size-9 shrink-0 object-contain" loading="lazy" />
-            {/if}
+            <CachedImage
+                src={icon}
+                alt=""
+                class="size-9 shrink-0 object-contain"
+                loading="lazy"
+                fallback={iconFallback()}
+            />
             <span class="one-line text-lg font-black leading-tight tracking-tight">{name}</span>
             {#if oncorrect}
                 <span class="flex shrink-0 items-center gap-1.5">
@@ -193,20 +208,18 @@
                 {@const char = info as CharacterInfo}
                 {@const inherentSkills = char.inherentSkills ?? []}
                 <header class="bento flex flex-wrap items-start gap-5 p-4">
-                    {#if portrait}
-                        <div
-                            class="bento-flat relative h-64 w-44 shrink-0 overflow-hidden rounded-2xl"
-                            style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);"
-                        >
-                            <CachedImage
-                                src={portrait}
-                                alt={name}
-                                class="h-full w-full object-contain object-bottom drop-shadow-xl"
-                                loading="lazy"
-                                fallback="/icons/placeholder-character.svg"
-                            />
-                        </div>
-                    {/if}
+                    <div
+                        class="bento-flat relative h-64 w-44 shrink-0 overflow-hidden rounded-2xl"
+                        style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);"
+                    >
+                        <CachedImage
+                            src={portrait}
+                            alt={name}
+                            class="h-full w-full object-contain object-bottom drop-shadow-xl"
+                            loading="lazy"
+                            fallback="/icons/placeholder-character.svg"
+                        />
+                    </div>
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-3xl font-black tracking-tight" style="color: {elementColor(char.element)};">
@@ -445,7 +458,13 @@
                         class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     >
-                        {#if icon}<CachedImage src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
+                        <CachedImage
+                            src={icon}
+                            alt={name}
+                            class="size-20 object-contain"
+                            loading="lazy"
+                            fallback={iconFallback()}
+                        />
                     </div>
                     <div>
                         <h2 class="text-3xl font-black tracking-tight">{name}</h2>
@@ -515,7 +534,13 @@
                         class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     >
-                        {#if icon}<CachedImage src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
+                        <CachedImage
+                            src={icon}
+                            alt={name}
+                            class="size-20 object-contain"
+                            loading="lazy"
+                            fallback={iconFallback()}
+                        />
                     </div>
                     <div>
                         <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
@@ -606,7 +631,13 @@
                         class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
                         style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                     >
-                        {#if icon}<CachedImage src={icon} alt="" class="size-20 object-contain" loading="lazy" />{/if}
+                        <CachedImage
+                            src={icon}
+                            alt={name}
+                            class="size-20 object-contain"
+                            loading="lazy"
+                            fallback={iconFallback()}
+                        />
                     </div>
                     <div>
                         <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
