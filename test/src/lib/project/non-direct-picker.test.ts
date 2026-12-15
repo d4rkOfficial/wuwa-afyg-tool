@@ -12,10 +12,15 @@ import {
     init,
     openNonDirectPicker,
     applyNonDirectEntries,
+    applySkillHits,
+    setSkillPickerBlockId,
+    setNonDirectPickerBlockId,
     updateNonDirectPickerEffect,
     setNonDirectPickerBurstLayers,
     setNonDirectPickerResponders,
     setNonDirectPickerTuneTrigger,
+    getNonDirectPickerTriggerHits,
+    updateNonDirectPickerTriggerHits,
     getTimelineState
 } from '$lib/project/timeline.store.svelte'
 import type { CharSlot } from '$lib/types/project'
@@ -112,5 +117,66 @@ describe('非直伤弹窗：触发者即开关', () => {
         setNonDirectPickerBurstLayers({ burst: 3 })
         applyNonDirectEntries()
         assert.deepEqual(entriesOf('e'), [], '没有电磁效应时爆发无处挂靠')
+    })
+
+    it('处决/响应可像普通伤害一样设段数：>1 段写入 hits，缺省 1 段不写字段', () => {
+        openPicker('hits')
+        setNonDirectPickerTuneTrigger('乙')
+        setNonDirectPickerResponders({ 震谐响应: ['甲'] })
+        assert.equal(getNonDirectPickerTriggerHits('谐度破坏'), 1, '缺省 1 段')
+        updateNonDirectPickerTriggerHits('谐度破坏', 3)
+        updateNonDirectPickerTriggerHits('震谐响应', 2)
+        assert.equal(getNonDirectPickerTriggerHits('谐度破坏'), 3)
+        applyNonDirectEntries()
+        const entries = entriesOf('hits')
+        assert.deepEqual(entries, [
+            { name: '谐度破坏', category: '处决', layers: 0, responders: ['乙'], hits: 3 },
+            { name: '震谐响应', category: '响应', layers: 0, responders: ['甲'], hits: 2 }
+        ])
+    })
+
+    it('段数被钳制在 1..99，避免 0 段或异常大段数', () => {
+        openPicker('clamp')
+        setNonDirectPickerTuneTrigger('乙')
+        updateNonDirectPickerTriggerHits('谐度破坏', 0)
+        assert.equal(getNonDirectPickerTriggerHits('谐度破坏'), 1, '下限 1')
+        updateNonDirectPickerTriggerHits('谐度破坏', 500)
+        assert.equal(getNonDirectPickerTriggerHits('谐度破坏'), 99, '上限 99')
+    })
+})
+
+/**
+ * 统一伤害配置弹窗的原子写入回归：
+ * 旧实现里 applyDamageConfig 先 applyNonDirectEntries（内部会把「两边都空」的块 filter 删除），
+ * 而此时只选了直伤的用户数据还在 _skillPickerSelected 临时态、尚未写入块 → 块被误删 →
+ * 随后 applySkillHits map 不到块 → 表现为「新建块绑直伤保存后没绑上」。
+ * 修复：两侧都用 deferFinalize，等直伤也落盘后统一收尾。这里直接覆盖延迟收尾不删块的核心机制。
+ */
+describe('统一伤害配置：延迟收尾不误删块（绑定失败回归）', () => {
+    it('先写空非直伤再写直伤：延迟收尾阶段块不被删除', () => {
+        init(makeTimeline('atomic'), () => {}, TEAM, false)
+        openNonDirectPicker('op', 'nd-op-atomic')
+        setSkillPickerBlockId('nd-db-atomic')
+        // 模拟 applyDamageConfig 的调用序列（两侧均延迟收尾）
+        applyNonDirectEntries(true, true)
+        applySkillHits(true, true)
+        const blocks = getTimelineState().damageBlocks.filter((d) => d.id === 'nd-db-atomic')
+        assert.equal(blocks.length, 1, '延迟收尾不应删除块，否则后续直伤写入丢失导致绑定失败')
+        setNonDirectPickerBlockId(null)
+        setSkillPickerBlockId(null)
+    })
+
+    it('延迟收尾下选了效应：数据真实写入同一块且块保留', () => {
+        init(makeTimeline('atomic2'), () => {}, TEAM, false)
+        openNonDirectPicker('op', 'nd-op-atomic2')
+        setSkillPickerBlockId('nd-db-atomic2')
+        updateNonDirectPickerEffect('光噪效应', { layers: 3 })
+        applyNonDirectEntries(true, true)
+        applySkillHits(true, true)
+        const d = getTimelineState().damageBlocks.find((x) => x.id === 'nd-db-atomic2')
+        assert.ok(d, '块应存在')
+        assert.deepEqual(d!.nonDirectEntries, [{ name: '光噪效应', category: '效应', layers: 3, hits: 1 }])
+        setNonDirectPickerBlockId(null)
+        setSkillPickerBlockId(null)
     })
 })

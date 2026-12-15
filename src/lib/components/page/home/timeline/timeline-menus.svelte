@@ -1,6 +1,7 @@
 <script lang="ts">
     import Icon from '@iconify/svelte'
     import Button from '$lib/components/ui/button.svelte'
+    import Avatar from '$lib/components/ui/avatar.svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import { MOTION_MS, popOut, slideParams } from '$lib/utils/motion'
     import {
@@ -15,6 +16,8 @@
         getOpBlocks,
         getDamageBlocks,
         getRefLines,
+        getTeamCharNames,
+        getCharIconMap,
         getUiBtnIcons,
         canAddBefore,
         canAddAfter,
@@ -50,6 +53,9 @@
     import { getKeyMapEntries, getDefaultBlockKey } from '$lib/data/keymap.svelte'
 
     let confirmMultiAction = $state<'delete' | 'reset' | null>(null)
+
+    // 伤害绑定四个入口：三个角色 + 效应（去重、过滤空槽）
+    const bindChars = $derived([...new Set(getTeamCharNames())].filter(Boolean))
 
     // 简化右键菜单（仅作用于操作块菜单与参考线菜单；多选/空白轨道菜单不受影响）
     const simplifyContextMenu = $derived(getSimplifyContextMenu())
@@ -133,16 +139,39 @@
         <Icon icon="mdi:link-variant" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         伤害绑定
     </div>
-    {@const hasBinding = getDamageBlocks().some(
-        (d) => d.sourceId === id && d.trackIndex === 3 && (d.skillHits.length > 0 || d.nonDirectEntries.length > 0)
+    {#each bindChars as char (char)}
+        {@const hasCharBinding = getDamageBlocks().some(
+            (d) => d.sourceId === id && d.trackIndex === 3 && d.skillHits.some((h) => h.character === char)
+        )}
+        <button
+            data-press="none"
+            onclick={() => void openDamageConfig(sourceType, id, char)}
+            class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
+        >
+            <Avatar src={getCharIconMap()[char]} alt={char} size="xs" class={hasCharBinding ? '' : 'opacity-60'} />
+            <span class="min-w-0 flex-1">直伤（{char}）</span>
+            {#if hasCharBinding}
+                <Icon icon="mdi:pencil" class="size-3.5 shrink-0 opacity-60" />
+            {/if}
+        </button>
+    {/each}
+    {@const hasEffectBinding = getDamageBlocks().some(
+        (d) => d.sourceId === id && d.trackIndex === 3 && d.nonDirectEntries.some((e) => e.category === '效应')
     )}
     <button
         data-press="none"
-        onclick={() => void openDamageConfig(sourceType, id)}
+        onclick={() => void openDamageConfig(sourceType, id, '效应')}
         class="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-(--theme-context-menu-text) hover:bg-(--theme-context-menu-bg-focused) transition-colors whitespace-nowrap"
     >
-        <Icon icon={hasBinding ? 'mdi:pencil' : 'mdi:link-variant'} class="size-4 shrink-0" />
-        {hasBinding ? '编辑伤害绑定' : '绑定伤害'}
+        <span
+            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--theme-input-bg) text-(--theme-accent-text)"
+        >
+            <Icon icon="mdi:flare" class="size-4" />
+        </span>
+        <span class="min-w-0 flex-1">效应伤害</span>
+        {#if hasEffectBinding}
+            <Icon icon="mdi:pencil" class="size-3.5 shrink-0 opacity-60" />
+        {/if}
     </button>
     {#if !simplifyContextMenu && getDamageBlocks().some((d) => d.sourceId === id && d.trackIndex === 3)}
         <div class="border-t mt-1 mb-0" style="border-color: var(--theme-divider-border);"></div>
