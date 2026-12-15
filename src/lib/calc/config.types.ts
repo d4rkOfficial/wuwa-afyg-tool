@@ -15,6 +15,8 @@ export interface EnemyConfig {
     type: 'BOSS' | '精英怪' | '小怪'
     level: number
     defense: number
+    /** @desc 敌人防御等级 1..6；缺省按 2（1 倍）兼容旧工程 */
+    defenseLevel?: number
     defenseLocked?: boolean
     resistances: Record<string, number>
     dmgReduction: number
