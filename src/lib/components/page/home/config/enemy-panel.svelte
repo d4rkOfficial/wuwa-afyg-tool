@@ -14,8 +14,11 @@
         getElementIcons().then((v) => (elementIcons = v))
     })
 
-    function computeDefense(lv: number): number {
-        return enemyDefenseForLevel(lv)
+    // 旧工程可能没有 defenseLevel 字段，兜底为 2（1 倍）
+    let defenseLevel = $derived(config.enemy.defenseLevel ?? 2)
+
+    function computeDefense(lv: number, defLv = defenseLevel): number {
+        return enemyDefenseForLevel(lv, defLv)
     }
 
     function handleTypeChange(type: 'BOSS' | '精英怪' | '小怪') {
@@ -25,12 +28,21 @@
     }
 
     const LEVEL_PRESETS = [70, 80, 90, 100, 110, 120]
+    /** @desc 防御等级 1..6，对应公式 max(defenseLevel - 1, 0) 倍 */
+    const DEFENSE_LEVELS = [1, 2, 3, 4, 5, 6]
 
     function handleLevelChange(lv: number) {
         const clamped = Math.min(150, Math.max(0, lv))
         updateEnemy('level', clamped)
         if (!config.enemy.defenseLocked) {
             updateEnemy('defense', computeDefense(clamped))
+        }
+    }
+
+    function handleDefenseLevelChange(defLv: number) {
+        updateEnemy('defenseLevel', defLv)
+        if (!config.enemy.defenseLocked) {
+            updateEnemy('defense', computeDefense(config.enemy.level, defLv))
         }
     }
 
@@ -134,21 +146,38 @@
                         type="number"
                         value={config.enemy.defense}
                         min="0"
-                        max="5000"
+                        max="10000"
                         aria-label="防御"
                         oninput={(e) => {
                             updateEnemy(
                                 'defense',
-                                Math.min(5000, Math.max(0, parseInt((e.target as HTMLInputElement).value) || 0))
+                                Math.min(10000, Math.max(0, parseInt((e.target as HTMLInputElement).value) || 0))
                             )
                             updateEnemy('defenseLocked', true)
                         }}
                         disabled={config.enemy.defenseLocked}
                         class="w-24 bg-transparent text-xl font-black tabular-nums text-(--theme-card-text) outline-none disabled:opacity-50"
                     />
-                    {#if config.enemy.defenseLocked}
-                        <Icon icon="mdi:lock-outline" class="ml-auto size-4 shrink-0 text-(--theme-card-text)/30" />
-                    {/if}
+                    <div class="ml-auto flex flex-wrap items-center justify-end gap-1">
+                        {#each DEFENSE_LEVELS as dl (dl)}
+                            <button
+                                type="button"
+                                data-press=""
+                                onclick={() => handleDefenseLevelChange(dl)}
+                                disabled={config.enemy.defenseLocked}
+                                title="防御等级 L{dl}"
+                                class={mergeClass([
+                                    'h-8 min-w-9 rounded-lg border px-1.5 text-xs font-black tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-30',
+                                    defenseLevel === dl
+                                        ? 'border-(--theme-accent-bg) bg-[color-mix(in_srgb,var(--theme-accent-bg)_12%,transparent)] text-(--theme-accent-text)'
+                                        : 'border-(--theme-card-border) bg-(--theme-input-bg) text-(--theme-card-text)/50 hover:border-(--theme-accent-bg) hover:text-(--theme-card-text)'
+                                ])}>L{dl}</button
+                            >
+                        {/each}
+                        {#if config.enemy.defenseLocked}
+                            <Icon icon="mdi:lock-outline" class="ml-0.5 size-4 shrink-0 text-(--theme-card-text)/30" />
+                        {/if}
+                    </div>
                 </div>
             </div>
         </div>
@@ -189,12 +218,6 @@
                     class="relative overflow-hidden rounded-xl border p-3 transition-colors"
                     style="--card-color: {color}; background: linear-gradient(135deg, color-mix(in srgb, {color} 14%, transparent) 0%, transparent 65%), radial-gradient(ellipse at 85% 8%, color-mix(in srgb, {color} 12%, transparent) 0%, transparent 55%); border-color: color-mix(in srgb, {color} 18%, transparent);"
                 >
-                    <span
-                        aria-hidden="true"
-                        class="pointer-events-none absolute -right-1 bottom-0 select-none text-6xl font-black leading-none opacity-10 tabular-nums"
-                        style="color: {color};">{val}<span class="text-xl">%</span></span
-                    >
-
                     <div class="relative z-1 flex items-center gap-2">
                         <span
                             class="flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-black"
@@ -211,7 +234,7 @@
 
                     <div class="relative z-1 mt-2.5 flex items-center gap-1.5">
                         <div
-                            class="flex min-w-0 flex-1 items-center rounded-lg border border-(--theme-card-border) bg-(--theme-input-bg) px-2 py-1 transition-colors focus-within:border-(--card-color)"
+                            class="flex min-w-0 flex-1 items-center rounded-lg border border-(--theme-card-border) bg-(--theme-input-bg) px-2.5 py-1.5 transition-colors focus-within:border-(--card-color)"
                         >
                             <input
                                 type="number"
@@ -227,10 +250,10 @@
                                             Math.max(-100, parseInt((e.target as HTMLInputElement).value) || 0)
                                         )
                                     )}
-                                class="w-full min-w-0 bg-transparent text-base font-black text-left tabular-nums outline-none"
+                                class="w-full min-w-0 bg-transparent text-2xl font-black text-left tabular-nums outline-none"
                                 style="color: {color};"
                             />
-                            <span class="shrink-0 pl-1 text-xs text-(--theme-card-text)/30">%</span>
+                            <span class="shrink-0 pl-1 text-sm text-(--theme-card-text)/30">%</span>
                         </div>
                         <div class="flex shrink-0 items-center gap-1">
                             <button
