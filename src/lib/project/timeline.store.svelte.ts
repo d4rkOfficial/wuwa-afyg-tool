@@ -851,11 +851,17 @@ let _nonDirectPickerResponders = $state<Record<string, string[]>>({})
 let _nonDirectPickerBurstLayers = $state<Record<string, number>>({})
 let _nonDirectPickerTuneTrigger = $state<string | null>(null)
 /**
+ * @desc 处决/响应的段数（按配置名：谐度破坏 / 震谐响应 / 骇破响应 / 恒谐响应）。
+ * 现在处决/响应也像普通伤害一样可设 hits，写入 NonDirectEntry.hits，计算层按段数结算。
+ */
+let _nonDirectPickerTriggerHits = $state<Record<string, number>>({})
+/**
  * @desc 统一「伤害配置弹窗」：把原直伤 / 非直伤两个弹窗合并为一个，右上角胶囊 tab 为三个角色 + 效应。
  * tab 值取角色名或 'effect'；底层仍复用 skillPicker / nonDirectPicker 两套状态，计算管线不变。
  */
 let _damageConfigOpen = $state(false)
-let _damageConfigTab = $state('effect')
+/** @desc 效应 tab 值统一用中文「效应」，与胶囊 tab / UI 判断一致（旧代码用英文 'effect' 导致参考线默认进效应不生效） */
+let _damageConfigTab = $state('效应')
 const _skillCache = $state<Record<string, SkillPickerGroup[]>>({})
 const _echoSkillCache = $state<Record<string, { values: [string, string, string][] }>>({})
 let _customSkillHits = $state<Record<string, CustomHit[]>>({})
@@ -1037,6 +1043,17 @@ export function getNonDirectPickerTuneTrigger() {
 export function setNonDirectPickerTuneTrigger(v: string | null) {
     _nonDirectPickerTuneTrigger = v
 }
+/** @desc 处决/响应段数：读某配置名（缺省 1 段）与整体更新 */
+export function getNonDirectPickerTriggerHits(name: string): number {
+    return _nonDirectPickerTriggerHits[name] ?? 1
+}
+export function updateNonDirectPickerTriggerHits(name: string, hits: number) {
+    _nonDirectPickerTriggerHits = {
+        ..._nonDirectPickerTriggerHits,
+        [name]: Math.min(MAX_TRIGGER_HITS, Math.max(1, hits))
+    }
+}
+const MAX_TRIGGER_HITS = 99
 
 // ── Derived ──
 export function getSkillPickerOrder() {
@@ -2525,7 +2542,7 @@ export async function openSkillPicker(blockId: string) {
     }
 }
 
-export function applySkillHits(silent = false) {
+export function applySkillHits(silent = false, deferFinalize = false) {
     if (!_skillPickerBlockId) return
     const hits: SkillHit[] = []
     for (const sel of _skillPickerSelected) {
@@ -2562,9 +2579,13 @@ export function applySkillHits(silent = false) {
             }
         }
     }
-    _damageBlocks = _damageBlocks
-        .map((d) => (d.id === _skillPickerBlockId ? { ...d, skillHits: hits } : d))
-        .filter((d) => !(d.id === _skillPickerBlockId && d.skillHits.length === 0 && d.nonDirectEntries.length === 0))
+    _damageBlocks = _damageBlocks.map((d) => (d.id === _skillPickerBlockId ? { ...d, skillHits: hits } : d))
+    // 统一伤害配置弹窗会先写非直伤再写直伤：延迟删空块/清状态直到两边都写入完成，
+    // 否则先写的一侧若为空会把「另一侧已选但尚未写入」的块误删（表现为绑定失败）。
+    if (deferFinalize) return
+    _damageBlocks = _damageBlocks.filter(
+        (d) => !(d.id === _skillPickerBlockId && d.skillHits.length === 0 && d.nonDirectEntries.length === 0)
+    )
     _skillPickerBlockId = null
     _skillPickerIsRef = false
     save()
@@ -2689,6 +2710,12 @@ export function openNonDirectPicker(sourceType: 'op' | 'ref', blockId: string) {
     _nonDirectPickerResponders = Object.fromEntries(
         block.nonDirectEntries.filter((e) => e.category === '响应').map((e) => [e.name, e.responders ?? []])
     )
+    // 处决/响应段数回填：缺省 1 段
+    _nonDirectPickerTriggerHits = Object.fromEntries(
+        block.nonDirectEntries
+            .filter((e) => e.category === '处决' || e.category === '响应')
+            .map((e) => [e.name, e.hits ?? 1])
+    )
     const existingTune = block.nonDirectEntries.find((e) => e.name === SKILL_TYPE_TUNE_BREAK)
     /**
      * @desc 处决的触发者**只来自已有配置**：这个字段同时是「处决是否启用」的唯一表达
@@ -2700,7 +2727,7 @@ export function openNonDirectPicker(sourceType: 'op' | 'ref', blockId: string) {
     _nonDirectPickerBurstLayers = burstEntry ? { burst: burstEntry.layers } : {}
 }
 
-export function applyNonDirectEntries(silent = false) {
+export function applyNonDirectEntries(silent = false, deferFinalize = false) {
     if (!_nonDirectPickerBlockId) return
     // 按 NON_DIRECT_CONFIGS 的固定顺序产出（与历史一致）：处决 → 响应 → 效应 → 电磁爆发
     const entries: NonDirectEntry[] = []
@@ -2709,11 +2736,26 @@ export function applyNonDirectEntries(silent = false) {
             const responders = _nonDirectPickerResponders[cfg.name] ?? []
             // 没指定触发者的响应**不写入**：写进去也会在拉表侧建不出条目（响应伤害按触发者逐条展开）
             if (responders.length > 0) {
-                entries.push({ name: cfg.name, category: '响应', layers: 0, responders: [...responders] })
+                const hits = Math.max(1, _nonDirectPickerTriggerHits[cfg.name] ?? 1)
+                // 缺省 1 段不写 hits 字段，保持既有数据形状（计算层 ?? 1 兜底）
+                entries.push({
+                    name: cfg.name,
+                    category: '响应',
+                    layers: 0,
+                    responders: [...responders],
+                    ...(hits > 1 ? { hits } : {})
+                })
             }
         } else if (cfg.name === SKILL_TYPE_TUNE_BREAK) {
             if (_nonDirectPickerTuneTrigger) {
-                entries.push({ name: cfg.name, category: '处决', layers: 0, responders: [_nonDirectPickerTuneTrigger] })
+                const hits = Math.max(1, _nonDirectPickerTriggerHits[cfg.name] ?? 1)
+                entries.push({
+                    name: cfg.name,
+                    category: '处决',
+                    layers: 0,
+                    responders: [_nonDirectPickerTuneTrigger],
+                    ...(hits > 1 ? { hits } : {})
+                })
             }
         } else {
             const effect = _nonDirectPickerEffects[cfg.name]
@@ -2726,11 +2768,12 @@ export function applyNonDirectEntries(silent = false) {
     if (burstLayers > 0 && entries.some((e) => e.name === '电磁效应')) {
         entries.push({ name: '电磁爆发', category: '效应', layers: burstLayers })
     }
-    _damageBlocks = _damageBlocks
-        .map((d) => (d.id === _nonDirectPickerBlockId ? { ...d, nonDirectEntries: entries } : d))
-        .filter(
-            (d) => !(d.id === _nonDirectPickerBlockId && d.skillHits.length === 0 && d.nonDirectEntries.length === 0)
-        )
+    _damageBlocks = _damageBlocks.map((d) => (d.id === _nonDirectPickerBlockId ? { ...d, nonDirectEntries: entries } : d))
+    // 延迟删空块/清状态直到两边都写入完成（见 applySkillHits 的同名参数注释）
+    if (deferFinalize) return
+    _damageBlocks = _damageBlocks.filter(
+        (d) => !(d.id === _nonDirectPickerBlockId && d.skillHits.length === 0 && d.nonDirectEntries.length === 0)
+    )
     _nonDirectPickerBlockId = null
     save()
     if (!silent) addToast('已应用非直伤配置', 'success')
@@ -2749,9 +2792,10 @@ export function setDamageConfigTab(tab: string) {
 
 /**
  * @desc 打开统一伤害配置弹窗。`sourceType` 决定默认 tab：参考线 → 效应，操作块 → 该块轨道对应角色。
+ * `initialTab` 可覆盖默认 tab（右键菜单四个入口按角色/效应直接跳转）。
  * 同时初始化直伤与非直伤两套状态，保证一个弹窗内切 tab 时两边数据都在。
  */
-export async function openDamageConfig(sourceType: 'op' | 'ref', blockId: string) {
+export async function openDamageConfig(sourceType: 'op' | 'ref', blockId: string, initialTab?: string) {
     if (!assertUnlocked()) return
     if (sourceType === 'ref') {
         await openRefSkillPicker(blockId)
@@ -2767,7 +2811,12 @@ export async function openDamageConfig(sourceType: 'op' | 'ref', blockId: string
         return
     }
     _damageConfigTab =
-        sourceType === 'ref' ? 'effect' : (_team[_opBlocks.find((b) => b.id === blockId)?.trackIndex ?? 0]?.character ?? '')
+        initialTab ??
+        (sourceType === 'ref' ? '效应' : (_team[_opBlocks.find((b) => b.id === blockId)?.trackIndex ?? 0]?.character ?? ''))
+    // 右键菜单按角色入口跳转时，直伤选择器的角色也要跟着切，避免 tab 与技能表错位
+    if (_damageConfigTab !== '效应' && _damageConfigTab !== _skillPickerCharacter) {
+        await switchSkillPickerTab(_damageConfigTab)
+    }
     _damageConfigOpen = true
 }
 
@@ -2779,11 +2828,22 @@ export function closeDamageConfig() {
     _damageConfigOpen = false
 }
 
-/** @desc 确认：先写非直伤再写直伤（都静默），统一弹一次提示并关闭。 */
+/** @desc 确认：先写非直伤再写直伤（都延迟收尾），两边都落盘后统一删空块/清状态/提示并关闭。 */
 export function applyDamageConfig() {
     if (!_damageConfigOpen) return
-    if (_nonDirectPickerBlockId) applyNonDirectEntries(true)
-    if (_skillPickerBlockId) applySkillHits(true)
+    const blockId = _nonDirectPickerBlockId ?? _skillPickerBlockId
+    // 关键：两侧都用 deferFinalize，避免先写的一侧为空就删掉「另一侧已选但尚未写入」的块
+    if (_nonDirectPickerBlockId) applyNonDirectEntries(true, true)
+    if (_skillPickerBlockId) applySkillHits(true, true)
+    // 两边写入完成后，统一删除仍然全空的块（都不选时保持旧的清理行为）
+    if (blockId) {
+        _damageBlocks = _damageBlocks.filter(
+            (d) => !(d.id === blockId && d.skillHits.length === 0 && d.nonDirectEntries.length === 0)
+        )
+    }
+    _nonDirectPickerBlockId = null
+    _skillPickerBlockId = null
+    _skillPickerIsRef = false
     _damageConfigOpen = false
     save()
     addToast('已应用伤害配置', 'success')
@@ -2894,10 +2954,11 @@ export function buildDamageListFrom(source: DamageListSource) {
             for (const nd of otherNDs) {
                 if (nd.category === '处决') {
                     const tuneChar = nd.responders?.[0] ?? sourceChar
+                    const ndHits = Math.max(1, nd.hits ?? 1)
                     entries.push({
                         character: tuneChar,
                         name: '谐度破坏',
-                        value: '1600%',
+                        value: '1600%' + (ndHits > 1 ? `*${ndHits}` : ''),
                         baseType: '偏谐系数',
                         pos,
                         x,
@@ -2925,10 +2986,11 @@ export function buildDamageListFrom(source: DamageListSource) {
                                 }
                             }
                             if (!respBase) respBase = '偏谐系数'
+                            const ndHits = Math.max(1, nd.hits ?? 1)
                             entries.push({
                                 character: r,
                                 name: nd.name,
-                                value: respValue,
+                                value: respValue + (ndHits > 1 ? `*${ndHits}` : ''),
                                 baseType: respBase,
                                 pos,
                                 x,

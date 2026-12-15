@@ -520,6 +520,8 @@ export function buildDamageEntriesFromTimeline(
         }
 
         for (const nd of db.nonDirectEntries) {
+            // 处决/响应段数（缺省 1）：与效应/直伤一致，倍率串在条目生成时乘上段数
+            const ndHits = Math.max(1, nd.hits ?? 1)
             if (nd.category === '响应') {
                 for (const responder of nd.responders ?? []) {
                     let ratio = 0
@@ -549,12 +551,12 @@ export function buildDamageEntriesFromTimeline(
                             hitName: nd.name,
                             displayName: nd.name,
                             formula: responseFormulaOf(nd.name),
-                            ratioValue: ratio,
+                            ratioValue: ratio * ndHits,
                             ratioUnit: '%',
                             damageBaseType: '偏谐系数',
                             damageElement: element,
                             sourceTimelineBlockId: db.sourceId,
-                            hits: 1,
+                            hits: ndHits,
                             damageTypes: ['处决']
                         },
                         pos,
@@ -572,12 +574,12 @@ export function buildDamageEntriesFromTimeline(
                         hitName: '谐度破坏',
                         displayName: '谐度破坏',
                         formula: 'tuneBreak',
-                        ratioValue: 1600,
+                        ratioValue: 1600 * ndHits,
                         ratioUnit: '%',
                         damageBaseType: '偏谐系数',
                         damageElement: '物理',
                         sourceTimelineBlockId: db.sourceId,
-                        hits: 1,
+                        hits: ndHits,
                         damageTypes: ['处决']
                     },
                     pos,

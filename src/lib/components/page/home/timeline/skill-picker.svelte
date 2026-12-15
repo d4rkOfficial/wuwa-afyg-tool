@@ -12,6 +12,7 @@
         getTeamCharNames,
         getSkillPickerOrder,
         getCharIconMap,
+        getCharElementMap,
         getCustomSkillHits,
         addCustomHit,
         removeCustomHit,
@@ -32,12 +33,15 @@
         setNonDirectPickerBurstLayers,
         getNonDirectPickerTuneTrigger,
         setNonDirectPickerTuneTrigger,
+        getNonDirectPickerTriggerHits,
+        updateNonDirectPickerTriggerHits,
         charHasResponseSkill,
         isSkillCacheReady,
         ensureSkillCache,
         elementColor
     } from '$lib/project/timeline.store.svelte'
     import { parseRatioHits } from '$lib/timeline/skill-segments'
+    import { isResponseHit } from '$lib/timeline/response'
     import { customHitRatio } from '$lib/timeline/custom-hit'
     import {
         DAMAGE_TYPES,
@@ -45,7 +49,8 @@
         ELEMENTS,
         PCT_UNITS,
         NON_DIRECT_CONFIGS,
-        NON_DIRECT_ELEMENT
+        NON_DIRECT_ELEMENT,
+        SKILL_TYPE_TUNE_BREAK
     } from '$lib/consts/game-terms'
     import type { CustomHit } from '$lib/calc/timeline.types'
     import { addToast } from '$lib/data/toast.svelte'
@@ -278,8 +283,6 @@
     })
     const triggerConfigs = NON_DIRECT_CONFIGS.filter((c) => c.category === '处决' || c.category === '响应')
     const effectConfigs = NON_DIRECT_CONFIGS.filter((c) => c.category === '效应')
-    const candidatesOf = (name: string, category: string): string[] =>
-        category === '处决' || !skillsReady ? teamNames : teamNames.filter((n) => charHasResponseSkill(n, name))
     const chosenOf = (name: string, category: string): string[] => {
         if (category === '处决') {
             const trigger = getNonDirectPickerTuneTrigger()
@@ -296,8 +299,6 @@
         const next = list.includes(char) ? list.filter((n) => n !== char) : [...list, char]
         setNonDirectPickerResponders({ ...getNonDirectPickerResponders(), [name]: next })
     }
-    const rowColorOf = (chosen: string[]): string =>
-        chosen[0] ? elementColor(chosen[0]) : 'var(--theme-divider-border)'
     const effectValueOf = (name: string) => getNonDirectPickerEffects()[name] ?? { layers: 0, hits: 1 }
     const setHits = (name: string, hits: number) =>
         updateNonDirectPickerEffect(name, { hits: Math.min(MAX_HITS, Math.max(1, hits)) })
@@ -309,6 +310,30 @@
         if (tab !== '效应') switchSkillPickerTab(tab)
     }
     const activeTab = $derived(getDamageConfigTab())
+
+    // ── 处决 / 响应：改成与直伤同款的卡片交互（点击选中 + ×N 段数），计算仍走 nonDirectEntries ──
+    const responseConfigs = $derived(triggerConfigs.filter((c) => c.category === '响应'))
+    /** @desc 当前角色 tab 下可绑定的响应配置（该角色拥有该响应技能；缓存未就绪时不隐藏以免闪断） */
+    const availableResponses = $derived(
+        responseConfigs.filter((c) => !skillsReady || charHasResponseSkill(activeTab, c.name))
+    )
+    const triggerHitsOf = (name: string) => getNonDirectPickerTriggerHits(name)
+    const setTriggerHits = (name: string, hits: number) =>
+        updateNonDirectPickerTriggerHits(name, Math.min(MAX_HITS, Math.max(1, hits)))
+    const isTriggerSelected = (name: string, category: string): boolean =>
+        chosenOf(name, category).includes(activeTab)
+
+    /** @desc 命中行是否属于任一偏谐响应（震谐/骇破/恒谐） */
+    const isAnyResponseHit = (hitName: string): boolean =>
+        responseConfigs.some((c) => isResponseHit(hitName, c.name))
+
+    /** @desc 普通技能分组：排除谐度破坏（改为独立栏目单卡片）与响应命中（改为响应卡片区） */
+    const normalGroups = $derived(
+        getSkillPickerGroups()
+            .filter((g) => g.type !== SKILL_TYPE_TUNE_BREAK)
+            .map((g) => ({ ...g, hits: g.hits.filter((h) => !isAnyResponseHit(h.name)) }))
+            .filter((g) => g.hits.length > 0)
+    )
 </script>
 
 <!-- escapable={false}：Esc 由宿主（timeline.svelte 的 window 监听）处理为「保存并关闭」，
@@ -468,13 +493,13 @@
         <div class="flex items-center justify-center py-8">
             <span class="text-xs text-(--theme-modal-text)/50">加载中…</span>
         </div>
-    {:else if getSkillPickerGroups().length === 0}
+    {:else if normalGroups.length === 0 && availableResponses.length === 0}
         <div class="flex items-center justify-center py-8">
             <span class="text-xs text-(--theme-modal-text)/50">无可用倍率数据</span>
         </div>
     {:else}
         <div class="space-y-1">
-            {#each getSkillPickerGroups() as group, gi (gi)}
+            {#each normalGroups as group, gi (gi)}
                 <div
                     class="flex items-center gap-1.5 px-2 pt-2 pb-1 text-xs font-black tracking-tight text-(--theme-modal-text)/50"
                 >
@@ -485,11 +510,6 @@
                     />
                     <span>
                         {group.type} ({group.hits.length})
-                        {#if group.type === '谐度破坏'}
-                            <span class="text-(--theme-modal-text)/50 font-normal normal-case"
-                                >(请在下方「处决/响应绑定」中配置 · 1600% 伤害倍率)</span
-                            >
-                        {/if}
                     </span>
                     {#if group.type === '自定义'}
                         <button
@@ -643,52 +663,144 @@
             {/each}
         </div>
 
-        <!-- 处决 / 响应绑定：放回到角色直伤 tab，按当前角色绑定（写入 nonDirectEntries，计算口径不变） -->
+        <!-- 谐度破坏：独立栏目 + 单卡片，像普通伤害一样点击选中并设段数（写入 nonDirectEntries·处决，计算口径不变） -->
         <section class="bento mt-3 p-3">
-            <SectionTitle>处决 / 响应绑定 · {activeTab}</SectionTitle>
-            <div class="flex flex-col gap-1">
-                {#each triggerConfigs as cfg (cfg.name)}
-                    {@const chosen = chosenOf(cfg.name, cfg.category)}
-                    {@const isTuneBreak = cfg.category === '处决'}
-                    {@const can =
-                        isTuneBreak || !skillsReady || charHasResponseSkill(activeTab, cfg.name)}
-                    {@const selected = chosen.includes(activeTab)}
-                    {#if can || selected}
-                        <button
-                            type="button"
-                            class="flex min-h-11 items-center gap-2 rounded-sm px-2 py-1 text-xs transition-colors {selected
-                                ? 'font-black text-(--theme-modal-text)'
-                                : 'text-(--theme-modal-text)/55 hover:bg-(--theme-modal-text)/10'}"
-                            style={selected
-                                ? `background: color-mix(in srgb, ${elementColor(activeTab)} 20%, transparent);`
-                                : '--sf-base: var(--theme-input-bg);'}
-                            data-sf="widget"
-                            data-sf-flat
-                            title={selected ? `点击取消 ${activeTab} 的${cfg.name}绑定` : `点击绑定 ${activeTab} 触发${cfg.name}`}
-                            onclick={() => toggleTrigger(cfg.name, cfg.category, activeTab)}
+            <div class="mb-1 flex items-center gap-1.5 px-2 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
+                <Icon icon="mdi:format-list-bulleted" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+                <span>谐度破坏 (1)</span>
+            </div>
+            <div class="grid grid-cols-1 items-start gap-1.5 md:grid-cols-2 lg:grid-cols-3">
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div
+                    tabindex="0"
+                    role="button"
+                    class={[
+                        'relative flex min-h-20 flex-col gap-1.5 rounded-xl border bg-(--theme-card-bg) px-4 py-2.5 text-xs shadow-sm transition-colors',
+                        isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')
+                            ? 'border-(--theme-accent-bg) bg-(--theme-accent-bg)/12 text-(--theme-modal-text)'
+                            : 'border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5',
+                        'cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-(--theme-accent-bg)'
+                    ].join(' ')}
+                    title={isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决') ? `点击取消 ${activeTab} 的谐度破坏绑定` : `点击绑定 ${activeTab} 触发谐度破坏`}
+                    onclick={() => toggleTrigger(SKILL_TYPE_TUNE_BREAK, '处决', activeTab)}
+                    onkeydown={(e) => {
+                        if (e.target !== e.currentTarget) return
+                        if (e.key !== 'Enter' && e.key !== ' ') return
+                        e.preventDefault()
+                        toggleTrigger(SKILL_TYPE_TUNE_BREAK, '处决', activeTab)
+                    }}
+                >
+                    <div class="flex min-w-0 flex-wrap items-center gap-1.5 pr-8">
+                        <Avatar src={getCharIconMap()[activeTab]} alt={activeTab} size="xs" class={isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决') ? '' : 'opacity-50'} />
+                        <span class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)">谐度破坏</span>
+                        <span
+                            class="rounded-full px-2 py-0.5 text-xs tabular-nums"
+                            style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
+                            >1600% 伤害倍率</span
                         >
-                            <Avatar
-                                src={getCharIconMap()[activeTab]}
-                                alt={activeTab}
-                                size="xs"
-                                class={selected ? '' : 'opacity-50'}
-                            />
-                            <span class="min-w-0 flex-1 truncate text-left">{cfg.name}</span>
-                            {#if isTuneBreak}
-                                <span
-                                    class="shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums"
-                                    style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
-                                    >1600% 伤害倍率</span
-                                >
-                            {/if}
-                            {#if selected}
-                                <Icon icon="mdi:check" class="size-4 shrink-0 text-(--theme-accent-text)" />
-                            {/if}
-                        </button>
-                    {/if}
-                {/each}
+                    </div>
+                    <div class="text-xs text-(--theme-modal-text)/45">偏谐系数 · 物理</div>
+                    <div class="mt-1 flex flex-wrap items-center justify-end gap-2">
+                        {#if isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')}
+                            <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()}>
+                                <span class="text-xs text-(--theme-modal-text)/50">×</span>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max={MAX_HITS}
+                                    value={triggerHitsOf(SKILL_TYPE_TUNE_BREAK)}
+                                    oninput={(e) => {
+                                        const v = parseInt((e.target as HTMLInputElement).value)
+                                        setTriggerHits(SKILL_TYPE_TUNE_BREAK, isNaN(v) ? 1 : v)
+                                    }}
+                                    class="h-7 w-10 rounded-lg border bg-(--theme-modal-bg)/60 text-center text-xs tabular-nums text-(--theme-modal-text) outline-none"
+                                    style="border-color: var(--theme-divider-border);"
+                                />
+                            </span>
+                        {/if}
+                    </div>
+                    <div
+                        class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border text-xs font-bold {isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')
+                            ? 'border-transparent bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                            : 'border-(--theme-divider-border) text-(--theme-modal-text)/35'}"
+                    >
+                        {#if isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')}<Icon icon="mdi:check" class="size-3.5" />{/if}
+                    </div>
+                </div>
             </div>
         </section>
+
+        <!-- 响应：可点击卡片，像普通伤害一样选中并设段数（写入 nonDirectEntries·响应，计算口径不变） -->
+        {#if availableResponses.length > 0}
+            <section class="bento mt-3 p-3">
+                <div class="mb-1 flex items-center gap-1.5 px-2 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
+                    <Icon icon="mdi:format-list-bulleted" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+                    <span>响应 ({availableResponses.length})</span>
+                </div>
+                <div class="grid grid-cols-1 items-start gap-1.5 md:grid-cols-2 lg:grid-cols-3">
+                    {#each availableResponses as cfg (cfg.name)}
+                        {@const respSelected = chosenOf(cfg.name, '响应').includes(activeTab)}
+                        {@const el = NON_DIRECT_ELEMENT[cfg.name] ?? getCharElementMap()[activeTab] ?? '偏谐系数'}
+                        <!-- svelte-ignore a11y_click_events_have_key_events -->
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                        <div
+                            tabindex="0"
+                            role="button"
+                            class={[
+                                'relative flex min-h-20 flex-col gap-1.5 rounded-xl border bg-(--theme-card-bg) px-4 py-2.5 text-xs shadow-sm transition-colors',
+                                respSelected
+                                    ? 'border-(--theme-accent-bg) bg-(--theme-accent-bg)/12 text-(--theme-modal-text)'
+                                    : 'border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5',
+                                'cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-(--theme-accent-bg)'
+                            ].join(' ')}
+                            title={respSelected ? `点击取消 ${activeTab} 的${cfg.name}绑定` : `点击绑定 ${activeTab} 触发${cfg.name}`}
+                            onclick={() => toggleTrigger(cfg.name, '响应', activeTab)}
+                            onkeydown={(e) => {
+                                if (e.target !== e.currentTarget) return
+                                if (e.key !== 'Enter' && e.key !== ' ') return
+                                e.preventDefault()
+                                toggleTrigger(cfg.name, '响应', activeTab)
+                            }}
+                        >
+                            <div class="flex min-w-0 flex-wrap items-center gap-1.5 pr-8">
+                                <Avatar src={getCharIconMap()[activeTab]} alt={activeTab} size="xs" class={respSelected ? '' : 'opacity-50'} />
+                                <span class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)">{cfg.name}</span>
+                            </div>
+                            <div class="text-xs text-(--theme-modal-text)/45">偏谐系数 · {el}</div>
+                            <div class="mt-1 flex flex-wrap items-center justify-end gap-2">
+                                {#if respSelected}
+                                    <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()}>
+                                        <span class="text-xs text-(--theme-modal-text)/50">×</span>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max={MAX_HITS}
+                                            value={triggerHitsOf(cfg.name)}
+                                            oninput={(e) => {
+                                                const v = parseInt((e.target as HTMLInputElement).value)
+                                                setTriggerHits(cfg.name, isNaN(v) ? 1 : v)
+                                            }}
+                                            class="h-7 w-10 rounded-lg border bg-(--theme-modal-bg)/60 text-center text-xs tabular-nums text-(--theme-modal-text) outline-none"
+                                            style="border-color: var(--theme-divider-border);"
+                                        />
+                                    </span>
+                                {/if}
+                            </div>
+                            <div
+                                class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border text-xs font-bold {respSelected
+                                    ? 'border-transparent bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
+                                    : 'border-(--theme-divider-border) text-(--theme-modal-text)/35'}"
+                            >
+                                {#if respSelected}<Icon icon="mdi:check" class="size-3.5" />{/if}
+                            </div>
+                        </div>
+                    {/each}
+                </div>
+            </section>
+        {/if}
     {/if}
     {#snippet footer()}
         <div class="mt-4 flex items-center justify-between gap-2">
