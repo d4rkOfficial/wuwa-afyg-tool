@@ -1,5 +1,6 @@
 <script lang="ts">
     import CachedImage from '$lib/components/ui/cached-image.svelte'
+    import { tick } from 'svelte'
     import {
         getSkillPickerLoading,
         getSkillPickerCharacter,
@@ -304,11 +305,34 @@
 
     /** @desc 胶囊 tab：三个角色 + 效应；切到角色 tab 时同步直伤选择器的角色 */
     const CAPSULE_TABS = $derived([...teamNames, '效应'])
+    const activeTab = $derived(getDamageConfigTab())
+
+    /** @desc 胶囊动画：测量当前 tab 的位置/宽度，驱动滑动指示器（同 ui/tabs.svelte 的弹簧过渡） */
+    let capsuleRoot: HTMLDivElement | undefined = $state()
+    let capsuleMetrics = $state({ left: 0, width: 0 })
+    const measureCapsule = () => {
+        const buttons = capsuleRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+        const active = buttons?.[Math.max(0, CAPSULE_TABS.indexOf(activeTab))]
+        if (!active) return
+        capsuleMetrics = { left: active.offsetLeft, width: active.offsetWidth }
+    }
+    $effect(() => {
+        // 依赖 tab 数量与当前选中项；DOM 更新后再量
+        CAPSULE_TABS.length
+        activeTab
+        void tick().then(measureCapsule)
+    })
+    $effect(() => {
+        if (!capsuleRoot) return
+        const observer = new ResizeObserver(measureCapsule)
+        observer.observe(capsuleRoot)
+        return () => observer.disconnect()
+    })
+
     function switchCapsule(tab: string) {
         setDamageConfigTab(tab)
         if (tab !== '效应') switchSkillPickerTab(tab)
     }
-    const activeTab = $derived(getDamageConfigTab())
 </script>
 
 <!-- escapable={false}：Esc 由宿主（timeline.svelte 的 window 监听）处理为「保存并关闭」，
@@ -325,49 +349,52 @@
     {#snippet title()}
         <Icon icon="mdi:sword-cross" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
         <span class="font-black tracking-tight">伤害配置</span>
-        <div class="theme-scrollbar mr-4 ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto">
-            {#each CAPSULE_TABS as tab (tab)}
-                {@const active = activeTab === tab}
-                {@const isEffect = tab === '效应'}
-                <button
-                    class="relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-1.5 pr-2.5 transition-all duration-200 {active
-                        ? 'scale-105 text-(--theme-accent-text)'
-                        : 'text-(--theme-modal-text)/55 hover:bg-(--theme-modal-text)/8'}"
-                    style="box-shadow: 0 0 0 {active ? 1 : 1}px {active
-                        ? 'var(--theme-accent-bg)'
-                        : 'var(--theme-divider-border)'}; background: {active
-                        ? 'color-mix(in srgb, var(--theme-accent-bg) 14%, transparent)'
-                        : 'transparent'};"
-                    onclick={() => switchCapsule(tab)}
-                    title={tab}
-                >
-                    {#if isEffect}
-                        <span
-                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-bg)/80"
-                        >
-                            <Icon icon="mdi:flare" class="size-4" />
-                        </span>
-                        <span class="one-line text-sm font-medium">效应</span>
-                    {:else if getCharIconMap()[tab]}
-                        <CachedImage
-                            src={getCharIconMap()[tab]}
-                            alt={tab}
-                            draggable="false"
-                            fallback="/icons/placeholder-character.svg"
-                            class="size-6 shrink-0 rounded-full object-cover object-top"
-                        />
-                        <span class="one-line text-sm font-medium">{tab}</span>
-                    {:else}
-                        <span
-                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--theme-modal-bg)/80 text-xs font-medium text-(--theme-modal-text)/60"
-                            >{tab[0]}</span
-                        >
-                        <span class="one-line text-sm font-medium">{tab}</span>
-                    {/if}
-                </button>
-            {/each}
-        </div>
     {/snippet}
+
+    <!-- 角色 / 效应胶囊 tab：与 app 顶部工具栏同款（外框胶囊 + 滑动指示器动画），独立成行避免边框被标题栏裁切 -->
+    <div
+        bind:this={capsuleRoot}
+        role="tablist"
+        class="relative mb-3 flex w-full items-center gap-1 overflow-x-auto rounded-full border border-(--theme-card-border) bg-(--theme-input-bg) p-1 hide-scrollbar"
+    >
+        {#if CAPSULE_TABS.length > 0}
+            <span
+                aria-hidden="true"
+                class="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full transition-[transform,width,background-color] duration-(--motion-tab) ease-(--ease-spring) motion-reduce:transition-none"
+                style="width: {capsuleMetrics.width}px; transform: translateX({capsuleMetrics.left}px); background: var(--theme-accent-bg);"
+            ></span>
+        {/if}
+        {#each CAPSULE_TABS as tab (tab)}
+            {@const active = activeTab === tab}
+            {@const isEffect = tab === '效应'}
+            <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                class="relative z-1 flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors duration-(--motion-fast) ease-(--ease-out) motion-reduce:transition-none {active
+                    ? 'font-medium text-(--theme-accent-text-on-bg)'
+                    : 'text-(--theme-modal-text)/55 hover:text-(--theme-modal-text)'}"
+                onclick={() => switchCapsule(tab)}
+                title={tab}
+            >
+                {#if isEffect}
+                    <Icon icon="mdi:flare" class="size-4 shrink-0" />
+                    <span class="one-line">效应</span>
+                {:else if getCharIconMap()[tab]}
+                    <CachedImage
+                        src={getCharIconMap()[tab]}
+                        alt={tab}
+                        draggable="false"
+                        fallback="/icons/placeholder-character.svg"
+                        class="size-6 shrink-0 rounded-full object-cover object-top"
+                    />
+                    <span class="one-line">{tab}</span>
+                {:else}
+                    <span class="one-line">{tab}</span>
+                {/if}
+            </button>
+        {/each}
+    </div>
 
     {#if activeTab === '效应'}
         <!-- 效应结算：原「配置非直伤」弹窗的效应部分，计算管线不变 -->
@@ -711,14 +738,6 @@
                 {/if}
             </div>
             <div class="flex items-center gap-2">
-                <Button
-                    variant="text"
-                    compact
-                    bare
-                    backgroundImage="color-mix(in srgb, var(--theme-modal-bg) 60%, transparent)"
-                    class="text-(--theme-modal-text)/60 transition-colors hover:bg-(--theme-modal-text)/10"
-                    onclick={closeDamageConfig}>取消</Button
-                >
                 <Button
                     variant="text"
                     compact
