@@ -3,11 +3,7 @@
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
     import Select from '$lib/components/ui/select.svelte'
-    import {
-        getWorkshopInstances,
-        getActiveWorkshopId,
-        setActiveWorkshop
-    } from '$lib/data/workshop.svelte'
+    import { getWorkshopInstances, getActiveWorkshopId, setActiveWorkshop } from '$lib/data/workshop.svelte'
     import {
         getShareState,
         refreshProjects,

@@ -9,6 +9,10 @@ import { init as initTimeline } from '$lib/project/timeline.store.svelte'
 import type { TimelineData } from '$lib/calc/timeline.types'
 import { conditionProfileFromTeam } from '$src/migration'
 import { getActiveProject, updateCalculation } from './project.svelte'
+import { getCalcState, rebindGlobalBuffs } from '$lib/project/calculation.store.svelte'
+import { getConfig } from '$lib/project/config.store.svelte'
+import { updateConfig } from './project.svelte'
+import type { PhaseKey } from '$lib/types/project'
 
 /** @desc 重载当前工程全部阶段数据（不改变视图状态）；切工程 / 链阶变动 / 刷新结果共用 */
 export const reloadActiveProjectStores = (): void => {
@@ -40,4 +44,15 @@ export const reloadActiveProjectStores = (): void => {
     }
     // 恢复工程携带的链/阶配置（链阶真源是工程 team 槽位，此处同步到条件系统的读入口）
     setConditionProfile(conditionProfileFromTeam(p.team))
+}
+
+/** @desc 阶段锁定后的 store 侧收尾：时间线重绑全局 buff 并把内存态写回工程，配置把内存态写回工程 */
+export const syncPhaseLockSideEffects = (phase: PhaseKey): void => {
+    if (phase === 'timeline' || phase === 'buff' || phase === 'calculation') {
+        if (phase === 'timeline') rebindGlobalBuffs()
+        updateCalculation(getCalcState())
+    }
+    if (phase === 'config') {
+        updateConfig(getConfig())
+    }
 }

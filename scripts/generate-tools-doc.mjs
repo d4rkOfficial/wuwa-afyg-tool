@@ -12,32 +12,26 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 const TOOLS_DIR = path.join(ROOT, 'src/lib/ai/tools')
-const GENERATE_FILE = path.join(ROOT, 'src/lib/ai/generate/tools.ts')
 const OUT = path.join(ROOT, 'docs/tools.md')
 /** @desc `--out <path>`：只为「改前/改后 diff」留出口；不带参数时写入 docs/tools.md */
 const outArgIdx = process.argv.indexOf('--out')
 const OUT_PATH = outArgIdx === -1 ? OUT : path.resolve(ROOT, process.argv[outArgIdx + 1])
 
-const DOMAIN_LABELS = {
-    'project.ts': '工程',
-    'team.ts': '队伍',
-    'timeline.ts': '排轴',
-    'calculation.ts': '拉表',
-    'config.ts': '配装',
-    'result.ts': '结果',
-    'buff-set.ts': 'Buff 集',
-    'buff-generate.ts': 'Buff 生成',
-    'panels.ts': '面板',
-    'view.ts': '视图',
-    'settings.ts': '设置',
-    'ai-session.ts': 'AI 助手自身（上下文 / 用量 / 运行情况）',
-    'ask-user.ts': 'AI 助手 · 交互',
-    // 联网抓取（web_fetch）：同样声明 requires，只属于内置 AI 助手
-    'web-fetch.ts': 'AI 助手 · 联网',
-    'skills.ts': '技能卡',
-    'kuro.ts': '库街区',
-    'substat-library.ts': '词条集（方案）'
-}
+// 六类工具：顺序与 src/lib/ai/tools/tool-groups.ts 保持一致
+const TOOL_CATEGORIES = [
+    {
+        label: '当前工程操作',
+        names: ['phase', 'team', 'config', 'timeline', 'timeline_damage', 'buff', 'table', 'result']
+    },
+    { label: '笔记与代码沙箱', names: ['note', 'sandbox'] },
+    {
+        label: 'Agent 相关',
+        names: ['set_summary', 'set_goal', 'manage_memory', 'subagent', 'ask_user', 'ask_table']
+    },
+    { label: '工坊', names: ['workshop_projects', 'workshop_game', 'workshop_data'] },
+    { label: '绘制', names: ['draw'] },
+    { label: '工程管理、词条集与设置', names: ['manage_projects', 'manage_substat', 'manage_settings', 'skill'] }
+]
 
 /** @desc 依次尝试 extractor，取第一个非空结果（用于「引用本地常量」的取值回退） */
 function firstNonEmpty(...extractors) {
@@ -572,37 +566,6 @@ function extractDefineToolBlocks(src) {
     return tools
 }
 
-function extractGenerateTools(src) {
-    const start = src.indexOf('export const GENERATE_TOOLS')
-    if (start === -1) return []
-    // 必须从 `=` 之后取第一个 `[`：声明里是 `GENERATE_TOOLS: ToolDefinition[] = [`
-    // 直接取第一个 `[` 会命中类型注解 `ToolDefinition[]` 的空数组，导致整段抽不出来。
-    const eqIdx = src.indexOf('=', start)
-    if (eqIdx === -1) return []
-    const arrOpen = src.indexOf('[', eqIdx)
-    if (arrOpen === -1) return []
-    const { end, body: arrText } = skipBalanced(src, arrOpen)
-    if (end === -1) return []
-    const tools = []
-    const re = /name:\s*'([^']+)'/g
-    let m
-    while ((m = re.exec(arrText))) {
-        const name = m[1]
-        // 向上找所属 function 对象的起始（最近的一个 function: { 且包含该 name）
-        const fnIdx = arrText.lastIndexOf('function: {', m.index)
-        if (fnIdx === -1) continue
-        const fnOpen = arrText.indexOf('{', fnIdx)
-        const { body } = skipBalanced(arrText, fnOpen)
-        tools.push({
-            name,
-            description: pickString(body, 'description', src),
-            dangerous: false,
-            params: extractParams(body, src)
-        })
-    }
-    return tools
-}
-
 function escapeMd(s) {
     return String(s ?? '')
         .replace(/\|/g, '\\|')
@@ -620,9 +583,8 @@ function paramTable(params) {
 
 /** @desc 汇总全项目工具定义 → 返回文档正文（Prettier 之前的原始 Markdown）与统计信息 */
 function buildDoc() {
-    const groups = []
+    const allTools = []
     let total = 0
-    const dangerous = []
 
     for (const file of fs.readdirSync(TOOLS_DIR).filter(
         (f) =>
@@ -638,18 +600,18 @@ function buildDoc() {
         const src = fs.readFileSync(path.join(TOOLS_DIR, file), 'utf8')
         const tools = extractDefineToolBlocks(src)
         if (!tools.length) continue
-        const label = DOMAIN_LABELS[file] ?? file.replace('.ts', '')
-        groups.push({ label, file, tools })
+        allTools.push(...tools)
         total += tools.length
-        for (const t of tools) if (t.dangerous) dangerous.push(t.name)
     }
 
-    const genSrc = fs.readFileSync(GENERATE_FILE, 'utf8')
-    const genTools = extractGenerateTools(genSrc)
-    if (genTools.length) {
-        groups.push({ label: 'Buff 生成辅助', file: 'generate/tools.ts', tools: genTools })
-        total += genTools.length
-    }
+    const byName = new Map(allTools.map((t) => [t.name, t]))
+    const groups = TOOL_CATEGORIES.map((cat) => ({
+        label: cat.label,
+        tools: cat.names.map((name) => byName.get(name)).filter(Boolean)
+    })).filter((g) => g.tools.length > 0)
+    const categorized = new Set(TOOL_CATEGORIES.flatMap((c) => c.names))
+    const rest = allTools.filter((t) => !categorized.has(t.name))
+    if (rest.length > 0) groups.push({ label: '其它工具', tools: rest })
 
     const lines = []
     lines.push('# 工具文档（AI 助手 / WS 远程接管共用）')
@@ -661,18 +623,11 @@ function buildDoc() {
     lines.push('')
     lines.push('AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与执行引擎。')
     lines.push('')
-    lines.push('| 通道     | 危险工具                         | 宿主能力依赖工具                       |')
-    lines.push('| -------- | -------------------------------- | -------------------------------------- |')
-    lines.push('| AI 助手  | 受「危险操作权限」策略约束       | 可用 `ask_user` / `web_fetch`          |')
-    lines.push('| WS 远程  | 直接放行                         | 无提问界面 / 网络代理，两工具不可见    |')
+    lines.push('工具按六类组织：当前工程操作、笔记与代码沙箱、Agent 相关、工坊、绘制、工程管理/词条集/设置。')
     lines.push('')
-    lines.push('声明 `requires` 的工具依赖**宿主能力**：能力缺失时既不进工具清单，直接 exec 也被拒。')
-    lines.push('')
-    lines.push('## 危险工具')
-    lines.push('')
-    lines.push('| # | 工具 |')
-    lines.push('| - | ---- |')
-    lines.push(dangerous.length ? dangerous.map((d, i) => `| ${i + 1} | \`${d}\` |`).join('\n') : '| — | _无_ |')
+    lines.push(
+        '声明 `requires` 的工具依赖宿主能力（askUser / drawHtml / runSubagent）：能力缺失时既不进工具清单，直接执行也被拒。'
+    )
     lines.push('')
 
     for (const g of groups) {
@@ -681,8 +636,6 @@ function buildDoc() {
         for (const t of g.tools) {
             lines.push(`### \`${t.name}\``)
             lines.push('')
-            if (t.dangerous) lines.push('> **危险工具**：执行后不可轻易撤销')
-            lines.push('')
             lines.push(escapeMd(t.description))
             lines.push('')
             lines.push(paramTable(t.params))
@@ -690,31 +643,10 @@ function buildDoc() {
         }
     }
 
-    lines.push('## 附录：AI 不可修改的设置')
-    lines.push('')
-    lines.push('| 类别 | 设置 | 可用工具 / 说明 |')
-    lines.push('| ---- | ---- | --------------- |')
-    lines.push('| 不可修改 | 自定义主题创建 / 删除 | 设置 → 外观主题；`set_setting` 报错提示手动调整 |')
-    lines.push('| 不可修改 | 背景图本地文件上传 | AI 仅可设远程 URL / data:image / 清除 |')
-    lines.push('| 专用工具 | 按键图标 | `get_keymap` / `set_keymap_entry` |')
-    lines.push('| 专用工具 | 界面快捷键 | `get_shortcuts` / `set_shortcut` |')
-    lines.push('| 专用工具 | 归档管理 | `archive_project` / `unarchive_project` / `delete_project` |')
-    lines.push('| 专用工具 | 缓存清理 | `set_setting` key=`clear_cache`（或 `get_cache_counts` 只读） |')
-    lines.push('| 专用工具 | 助手设置（开关 / 危险权限 / 人设） | `set_setting` |')
-    lines.push('| 专用工具 | AI 配置文件 | `get_ai_profiles` / `manage_ai_profile` |')
-    lines.push('| 专用工具 | 工坊实例 | `get_settings_state` / `manage_workshop` |')
-    lines.push('| 专用工具 | AI 上下文分段 / 用量 / 运行 | `get_ai_context_state` / `set_ai_context_segment` 等 |')
-    lines.push('')
-    lines.push(
-        '> 完整 key 白名单以 `set_setting` 的工具描述为准（`get_settings_state` 回传 `modifiableKeys` 实时清单）。'
-    )
-    lines.push('')
-
     return {
         content: lines.join('\n'),
         total,
-        groupCount: groups.length,
-        dangerousCount: dangerous.length
+        groupCount: groups.length
     }
 }
 
@@ -876,4 +808,4 @@ if (process.argv.includes('--check')) {
 }
 
 fs.writeFileSync(OUT_PATH, content, 'utf8')
-console.log(`已生成 ${OUT_PATH}：${BUILD.total} 个工具（${BUILD.groupCount} 组），危险 ${BUILD.dangerousCount} 个`)
+console.log(`已生成 ${OUT_PATH}：${BUILD.total} 个工具（${BUILD.groupCount} 组）`)

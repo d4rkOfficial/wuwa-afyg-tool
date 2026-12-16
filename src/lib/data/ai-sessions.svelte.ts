@@ -1,8 +1,9 @@
 /**
- * @desc AI 聊天会话：本地持久化多会话，切换会话时恢复历史消息。
+ * @desc AI 聊天会话：本地持久化多会话，切换会话时恢复模型历史消息与交互展示。
  * 会话是「对话上下文」的唯一来源；组件卸载 / 返回工具箱后不会丢。
  */
 import { dbGet, dbSet } from '$lib/data/db'
+import type { ChatInteraction } from '$lib/ai/chat-types'
 
 export interface AiChatSession {
     id: string
@@ -10,7 +11,7 @@ export interface AiChatSession {
     createdAt: number
     updatedAt: number
     messages: unknown[]
-    display: unknown[]
+    interactions: ChatInteraction[]
 }
 
 const KEY = 'ai-chat-sessions'
@@ -33,7 +34,7 @@ const normalize = (raw: unknown): AiChatSession[] => {
         })
         .map((s) => ({
             ...s,
-            display: Array.isArray(s.display) ? s.display : [],
+            interactions: Array.isArray(s.interactions) ? s.interactions : [],
             createdAt: Number(s.createdAt) || Date.now(),
             updatedAt: Number(s.updatedAt) || Date.now()
         }))
@@ -65,7 +66,7 @@ export async function loadAiChatSessions(): Promise<void> {
             createdAt: Date.now(),
             updatedAt: Date.now(),
             messages: [],
-            display: []
+            interactions: []
         }
         _sessions = [first]
         _activeId = first.id
@@ -83,7 +84,7 @@ export function createAiSession(): AiChatSession {
         createdAt: Date.now(),
         updatedAt: Date.now(),
         messages: [],
-        display: []
+        interactions: []
     }
     _sessions = [session, ..._sessions].slice(0, MAX_SESSIONS)
     _activeId = session.id
@@ -110,7 +111,7 @@ export function deleteAiSession(id: string): void {
 }
 
 /** @desc 保存当前会话。标题取首条用户消息，避免会话列表全是「新对话」。 */
-export function saveActiveAiSession(messages: unknown[], display: unknown[]): void {
+export function saveActiveAiSession(messages: unknown[], interactions: ChatInteraction[]): void {
     if (!_loaded) return
     const session = _sessions.find((s) => s.id === _activeId)
     if (!session) return
@@ -119,7 +120,7 @@ export function saveActiveAiSession(messages: unknown[], display: unknown[]): vo
     )
     const title = firstUser?.content?.trim().replace(/\s+/g, ' ').slice(0, 36) || session.title || '新对话'
     _sessions = _sessions.map((s) =>
-        s.id === _activeId ? { ...s, title, messages, display, updatedAt: Date.now() } : s
+        s.id === _activeId ? { ...s, title, messages, interactions, updatedAt: Date.now() } : s
     )
     persist()
 }

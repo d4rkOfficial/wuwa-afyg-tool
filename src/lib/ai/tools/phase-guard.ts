@@ -7,9 +7,10 @@
  */
 import { getActiveProject, isPhaseReadonly } from '$lib/data/project.svelte'
 
-export type GuardedPhase = 'timeline' | 'buff' | 'calculation' | 'config'
+export type GuardedPhase = 'team' | 'timeline' | 'buff' | 'calculation' | 'config'
 
 const PHASE_LABELS: Record<GuardedPhase, string> = {
+    team: '编队',
     timeline: '排轴',
     buff: '增益',
     calculation: '拉表',
@@ -20,6 +21,6 @@ export const assertPhaseEditable = (phase: GuardedPhase): void => {
     const project = getActiveProject()
     if (!project) throw new Error('当前没有活动工程')
     if (isPhaseReadonly(project, phase)) {
-        throw new Error(`${PHASE_LABELS[phase]}环节已锁定，请先解锁后再写入`)
+        throw new Error(`${PHASE_LABELS[phase]}环节已锁定；可用 phase(action="prev") 回到该阶段解锁后再写入`)
     }
 }

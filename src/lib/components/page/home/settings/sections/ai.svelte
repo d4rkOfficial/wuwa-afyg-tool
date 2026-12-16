@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * @desc 设置 → AI 助手「权限 / 提示词」+「启用 / 接入配置」。
+     * @desc 设置 → AI 助手「配置文件」与「工作细节」两个栏目。
      * 外壳里 `ai` 与 `ai-conn` 两个栏目键共用同一个分支与同一个根节点（内部再按 `tab` 细分），
      * 按「一个 tab 一个组件」的口径，这两个键就是一份，故合并为本组件；`tab` 由外壳以 prop 传入
      * （理由见 `Props.tab` 的注释：避免与外壳的分支判断形成两个真相源）。
@@ -11,15 +11,11 @@
      *     外壳的弹窗读并回写 null / false。
      *   - `doDeleteAiProfile`：外壳确认弹窗的 onconfirm 与本组件「关闭二次确认时直接删除」路径共用，只保留一份。
      *
-     * 「启用 AI 助手」是 `ui/tabs` 的两段文字 tab（启用｜禁用）。
-     * 「危险操作权限」**刻意保留**单选卡片列表：三个取值各带一句说明（用户要看着三条说明才能选），
-     * 换成两行分段 tab 会把说明折叠掉，属于信息损失，不是一致性收益。
      */
     import Icon from '@iconify/svelte'
     import SectionTitle from '$lib/components/ui/section-title.svelte'
     import FieldLabel from '$lib/components/ui/field-label.svelte'
     import { addToast } from '$lib/data/toast.svelte'
-    import { getGenPrefs, updateGenPrefs, type DangerMode } from '$lib/data/ai-prefs.svelte'
     import {
         createBlankAiProfile,
         getActiveProfileId,
@@ -36,9 +32,9 @@
         type SettingsTab
     } from '$lib/components/page/home/settings/settings-ui.svelte'
     import SkillSection from '$lib/components/page/home/settings/skill-section.svelte'
+    import AiWorkspacePanel from '$lib/components/page/home/settings/ai-workspace-panel.svelte'
     import { mergeClass } from '$lib/utils/component-style'
     import type { ComponentsProps } from '$lib/types'
-    import { DANGER_MODE_OPTIONS } from '$lib/components/page/home/settings/utils'
 
     interface Props extends ComponentsProps {
         /**
@@ -57,18 +53,6 @@
 
     const aiProfiles = $derived(getAiProfiles())
     const aiActiveId = $derived(getActiveProfileId())
-
-    async function setDangerMode(mode: DangerMode) {
-        await updateGenPrefs({ dangerMode: mode })
-        addToast(
-            mode === 'ask'
-                ? '已设为：危险操作每次都询问'
-                : mode === 'ask_once'
-                  ? '已设为：批量只询问一次'
-                  : '已设为：无条件信任（请谨慎使用）',
-            'success'
-        )
-    }
 
     async function handleSelectAiProfile(id: string) {
         const ok = await setActiveProfile(id)
@@ -94,56 +78,25 @@
     }
 </script>
 
-<!-- AI 助手设置（权限 / 提示词 与 接入配置 分页） -->
+<!-- AI 助手设置（配置文件 与 工作细节 分页） -->
 <div class={mergeClass([className])} style={styleProp}>
     <SectionTitle>
         <Icon
-            icon={tab === 'ai-conn' ? 'mdi:connection' : 'mdi:shield-account-outline'}
+            icon={tab === 'ai-conn' ? 'mdi:connection' : 'mdi:robot-outline'}
             class="size-5 shrink-0"
             style="color: var(--theme-accent-text);"
         />
-        {tab === 'ai-conn' ? '接入配置' : '权限 / 提示词'}
+        {tab === 'ai-conn' ? '配置文件' : '工作细节'}
     </SectionTitle>
     <div class="flex flex-col gap-2">
         <div class="grid grid-cols-1 gap-2 xl:grid-cols-2 xl:gap-x-4">
-            {#if tab === 'ai'}
-                <!-- 危险操作权限（独立设置，立即保存） -->
-                <div class="bento-flat px-4 py-3">
-                    <FieldLabel label="危险操作权限" hint="AI 删除工程、清空数据等操作前的确认方式" />
-                    <div class="mt-2 flex flex-col gap-1">
-                        {#each DANGER_MODE_OPTIONS as opt (opt.value)}
-                            {@const active = getGenPrefs().dangerMode === opt.value}
-                            <button
-                                onclick={() => setDangerMode(opt.value)}
-                                class={[
-                                    'flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors',
-                                    active ? 'border-(--theme-accent-bg)' : 'hover:bg-(--theme-modal-text)/5'
-                                ].join(' ')}
-                                style={active
-                                    ? 'background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent);'
-                                    : 'border-color: var(--theme-divider-border);'}
-                            >
-                                <Icon
-                                    icon={active ? 'mdi:radiobox-marked' : 'mdi:radiobox-blank'}
-                                    class={active
-                                        ? 'size-3.5 shrink-0 text-(--theme-accent-text)'
-                                        : 'size-3.5 shrink-0 text-(--theme-modal-text)/30'}
-                                />
-                                <span class="min-w-0 flex-1 one-line text-sm text-(--theme-modal-text)"
-                                    >{opt.label}</span
-                                >
-                            </button>
-                        {/each}
-                    </div>
-                </div>
-            {/if}
             {#if tab === 'ai-conn'}
-                <!-- AI 配置文件：大宽卡，信息层级从「名称 → 模型 → 地址」展开 -->
+                <!-- 提供商配置文件：按提供商接入，模型列表在聊天框弹窗中按提供商折叠选择 -->
                 <div class="bento flex flex-col gap-3 p-4 xl:col-span-2" style="--i: 0">
                     <div class="flex items-center justify-between gap-3">
                         <span class="flex items-center gap-2 text-base font-black tracking-tight">
                             <Icon icon="mdi:connection" class="size-5" style="color: var(--theme-accent-text);" />
-                            AI 配置文件
+                            提供商配置文件
                         </span>
                         <button
                             onclick={handleAddAiProfile}
@@ -192,9 +145,15 @@
                                             {/if}
                                         </span>
                                         <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                                            <span class="break-all text-(--theme-modal-text)/70">{p.model}</span>
-                                            <span class="text-(--theme-modal-text)/25">·</span>
-                                            <span class="break-all text-(--theme-modal-text)/40">{p.baseUrl}</span>
+                                            <span class="break-all text-(--theme-modal-text)/70">
+                                                {p.models.length > 0
+                                                    ? `${p.models.length} 个模型：${p.models.slice(0, 3).join('、')}${p.models.length > 3 ? ' 等' : ''}`
+                                                    : '尚未扫描模型'}
+                                            </span>
+                                            {#if p.baseUrl}
+                                                <span class="text-(--theme-modal-text)/25">·</span>
+                                                <span class="break-all text-(--theme-modal-text)/40">{p.baseUrl}</span>
+                                            {/if}
                                         </span>
                                     </span>
                                 </button>
@@ -224,11 +183,14 @@
                 </div>
             {/if}
             {#if tab === 'ai'}
+                <div class="bento-flat px-4 py-3 xl:col-span-2">
+                    <FieldLabel label="工作细节" hint="人设提示词、技能卡、笔记与代码沙箱等 Agent 行为配置" />
+                </div>
                 <!-- 提示词设置 -->
                 <div class="bento-flat px-4 py-3">
                     <FieldLabel
                         label="提示词设置"
-                        hint="人设提示词与模型配置分开保存；Buff 命名规则与黑话词典是内置技能"
+                        hint="人设提示词与模型配置分开保存；内置技能为 grill with docs 与 draw presentation"
                     />
                     <div class="mt-2 flex flex-col gap-1">
                         <div class="flex items-center gap-2 rounded-xl bg-(--theme-input-bg) px-3 py-2">
@@ -253,6 +215,15 @@
         {#if tab === 'ai'}
             <div class="bento-flat mt-2 px-4 py-3">
                 <SkillSection />
+            </div>
+            <div class="bento-flat mt-2 px-4 py-3">
+                <FieldLabel
+                    label="笔记与代码沙箱"
+                    hint="助手默认使用临时笔记与临时沙箱；持久化内容需经你同意并保存在本机"
+                />
+                <div class="mt-2">
+                    <AiWorkspacePanel />
+                </div>
             </div>
         {/if}
     </div>

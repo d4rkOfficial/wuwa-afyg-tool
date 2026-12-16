@@ -1,14 +1,18 @@
-// AI 助手配置（持久化到 IndexedDB）：多个命名配置文件（Profile），每个含独立的服务地址/模型/API Key/思考强度，一键切换
+// AI 助手提供商配置文件（持久化到 IndexedDB）：每个提供商含独立的服务地址、API Key、自定义请求头与可用模型列表
 import { browser } from '$app/environment'
 import { dbGet, dbSet } from '$lib/data/db'
 import { coerceThinkingLevel, type ThinkingLevel } from './thinking'
+import { DEFAULT_OPENCODE_HEADERS, normalizeRequestHeaders } from './provider-headers'
 
 export interface AiProfile {
     id: string
     label: string
     baseUrl: string
-    model: string
     apiKey: string
+    /** @desc 自定义请求头；默认含 OpenCode 会话头（值为空时按请求自动生成会话编号） */
+    headers: Record<string, string>
+    /** @desc 通过扫描 /models 或手动添加得到的可用模型列表 */
+    models: string[]
     /**
      * @desc 思考强度**持久化默认**（档位定义与协议映射见 `./thinking`）。
      * 助手弹窗可作会话级覆盖，但覆盖不写回这里 —— 见 `./session-overrides.svelte`。
@@ -48,6 +52,24 @@ export interface AiProfile {
      */
     directRequest: boolean
 }
+
+/** @desc 归一化模型列表：去空白、去重、保序；非数组/空值返回空列表 */
+export const coerceModels = (value: unknown): string[] => {
+    const list = Array.isArray(value) ? value : typeof value === 'string' && value.trim() ? [value] : []
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const item of list) {
+        if (typeof item !== 'string') continue
+        const name = item.trim()
+        if (!name || seen.has(name)) continue
+        seen.add(name)
+        out.push(name)
+    }
+    return out
+}
+
+/** @desc 归一化自定义请求头对象 */
+export const coerceProviderHeaders = (value: unknown): Record<string, string> => normalizeRequestHeaders(value)
 
 /** @desc 上下文窗口默认值（token）：256k，覆盖当前主流模型的常见窗口 */
 export const DEFAULT_CONTEXT_WINDOW = 256_000
@@ -113,8 +135,9 @@ const DEFAULT_PROFILES: AiProfile[] = [
         id: 'default',
         label: '默认配置',
         baseUrl: '',
-        model: '',
         apiKey: '',
+        headers: { ...DEFAULT_OPENCODE_HEADERS },
+        models: [],
         reasoningEffort: 'medium',
         contextWindow: DEFAULT_CONTEXT_WINDOW,
         maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
@@ -135,8 +158,9 @@ export const createBlankAiProfile = (): AiProfile => ({
     id: '',
     label: '新配置',
     baseUrl: '',
-    model: '',
     apiKey: '',
+    headers: { ...DEFAULT_OPENCODE_HEADERS },
+    models: [],
     reasoningEffort: 'medium',
     contextWindow: DEFAULT_CONTEXT_WINDOW,
     maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
@@ -268,13 +292,21 @@ export async function loadAiConfig(): Promise<void> {
     if (stored?.data && Array.isArray(stored.data.profiles) && stored.data.profiles.length > 0) {
         const profiles: AiProfile[] = []
         for (const p of stored.data.profiles) {
-            if (!p || typeof p.baseUrl !== 'string' || typeof p.model !== 'string') continue
+            if (!p || typeof p.baseUrl !== 'string') continue
+            const legacy = p as AiProfile & { model?: unknown }
+            const models =
+                Array.isArray(p.models) && p.models.length > 0
+                    ? coerceModels(p.models)
+                    : typeof legacy.model === 'string'
+                      ? coerceModels(legacy.model)
+                      : []
             profiles.push({
                 id: p.id || crypto.randomUUID(),
-                label: p.label || p.model,
+                label: p.label || models[0] || '配置',
                 baseUrl: p.baseUrl,
-                model: p.model,
                 apiKey: await decryptApiKey(p.apiKey ?? ''),
+                headers: p.headers ? coerceProviderHeaders(p.headers) : { ...DEFAULT_OPENCODE_HEADERS },
+                models,
                 // 归一化交给 `thinking.ts`：非法/缺失回落 medium，与新增 `off` 档前的读盘容错一致
                 reasoningEffort: coerceThinkingLevel(p.reasoningEffort),
                 contextWindow: coerceContextWindow(p.contextWindow),
@@ -300,14 +332,24 @@ export async function setActiveProfile(id: string): Promise<boolean> {
     return true
 }
 
-export async function addProfile(label: string, patch: Partial<AiProfile> = {}): Promise<AiProfile> {
+export async function addProfile(
+    label: string,
+    patch: Partial<AiProfile> & { model?: string } = {}
+): Promise<AiProfile> {
     const base = activeProfile()
+    const models =
+        patch.models !== undefined
+            ? coerceModels(patch.models)
+            : patch.model !== undefined
+              ? coerceModels(patch.model)
+              : []
     const profile: AiProfile = {
         id: `profile-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         label: label.trim() || '自定义',
         baseUrl: patch.baseUrl ?? base.baseUrl,
-        model: patch.model ?? base.model,
         apiKey: patch.apiKey ?? '',
+        headers: patch.headers !== undefined ? coerceProviderHeaders(patch.headers) : { ...DEFAULT_OPENCODE_HEADERS },
+        models,
         reasoningEffort: patch.reasoningEffort ?? base.reasoningEffort,
         contextWindow: patch.contextWindow ?? base.contextWindow,
         maxOutputTokens: patch.maxOutputTokens ?? base.maxOutputTokens,
@@ -337,10 +379,15 @@ export async function deleteProfile(id: string): Promise<boolean> {
     return true
 }
 
-export async function updateProfile(id: string, patch: Partial<AiProfile>): Promise<boolean> {
+export async function updateProfile(id: string, patch: Partial<AiProfile> & { model?: string }): Promise<boolean> {
     const profile = findProfile(id)
     if (!profile) return false
-    Object.assign(profile, patch)
+    const { model, ...rest } = patch
+    const next: Partial<AiProfile> = { ...rest }
+    if (rest.headers !== undefined) next.headers = coerceProviderHeaders(rest.headers)
+    if (rest.models !== undefined) next.models = coerceModels(rest.models)
+    else if (model !== undefined) next.models = coerceModels(model)
+    Object.assign(profile, next)
     await persist()
     return true
 }

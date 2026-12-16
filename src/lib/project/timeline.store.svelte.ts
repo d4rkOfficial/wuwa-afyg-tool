@@ -2768,7 +2768,9 @@ export function applyNonDirectEntries(silent = false, deferFinalize = false) {
     if (burstLayers > 0 && entries.some((e) => e.name === '电磁效应')) {
         entries.push({ name: '电磁爆发', category: '效应', layers: burstLayers })
     }
-    _damageBlocks = _damageBlocks.map((d) => (d.id === _nonDirectPickerBlockId ? { ...d, nonDirectEntries: entries } : d))
+    _damageBlocks = _damageBlocks.map((d) =>
+        d.id === _nonDirectPickerBlockId ? { ...d, nonDirectEntries: entries } : d
+    )
     // 延迟删空块/清状态直到两边都写入完成（见 applySkillHits 的同名参数注释）
     if (deferFinalize) return
     _damageBlocks = _damageBlocks.filter(
@@ -2812,7 +2814,9 @@ export async function openDamageConfig(sourceType: 'op' | 'ref', blockId: string
     }
     _damageConfigTab =
         initialTab ??
-        (sourceType === 'ref' ? '效应' : (_team[_opBlocks.find((b) => b.id === blockId)?.trackIndex ?? 0]?.character ?? ''))
+        (sourceType === 'ref'
+            ? '效应'
+            : (_team[_opBlocks.find((b) => b.id === blockId)?.trackIndex ?? 0]?.character ?? ''))
     // 右键菜单按角色入口跳转时，直伤选择器的角色也要跟着切，避免 tab 与技能表错位
     if (_damageConfigTab !== '效应' && _damageConfigTab !== _skillPickerCharacter) {
         await switchSkillPickerTab(_damageConfigTab)

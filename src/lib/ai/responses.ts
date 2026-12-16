@@ -1,6 +1,7 @@
 // DeepSeek Responses API 流式客户端：原生服务端 web_search + 函数工具（仅 DeepSeek 官方 / deepseek-v4-flash 支持）
 // 协议差异：POST /responses、items 消息结构、reasoning.effort、max_output_tokens、SSE 事件带 type 字段、无 [DONE]
 import { AiClientError } from './client'
+import { buildRequestHeaders } from './provider-headers'
 
 const TIMEOUT_MS = 240000
 const MAX_OUTPUT_TOKENS = 65536
@@ -55,6 +56,10 @@ export interface ResponsesStreamOptions {
     signal?: AbortSignal
     /** @desc 单次请求的最大输出 token（缺省用内置默认值） */
     maxOutputTokens?: number
+    /** @desc 提供商自定义请求头 */
+    headers?: Record<string, string>
+    /** @desc 会话编号（用于 OpenCode 会话头自动生成） */
+    sessionId?: string
     onDelta?: (delta: { content?: string; reasoning?: string }) => void
     onSearch?: (status: 'searching' | 'completed', query?: string) => void
 }
@@ -116,7 +121,11 @@ export async function responsesStream(options: ResponsesStreamOptions): Promise<
     try {
         res = await fetch(`${base}/responses`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+            headers: buildRequestHeaders(base, options.headers, {
+                apiKey,
+                sessionId: options.sessionId,
+                includeUserAgent: false
+            }),
             body: JSON.stringify(body),
             signal: abort
         })

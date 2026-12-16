@@ -9,7 +9,6 @@
     import type { CharSlot, ResultAnalysisData } from '$lib/types/project'
     import type { AlgorithmId, AlgorithmInfo } from '$lib/substat/types'
     import Icon from '@iconify/svelte'
-    import { openPanel } from '$lib/ai/panels.svelte'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
     import { mergeClass } from '$lib/utils/component-style'
@@ -47,6 +46,7 @@
         comparisonEligible?: boolean
         comparisonReason?: string | null
         oncompare?: () => void
+        onCharDetail?: () => void
         onSelectAlgorithm: (id: AlgorithmId) => void
         onUpdateResultAnalysis: (data: ResultAnalysisData) => void
         initialTab?: 'overview' | 'contribution'
@@ -71,6 +71,7 @@
         comparisonEligible = false,
         comparisonReason = null,
         oncompare,
+        onCharDetail,
         onSelectAlgorithm,
         onUpdateResultAnalysis,
         initialTab = 'overview',
@@ -510,7 +511,7 @@
         <span class="hidden md:inline">{comparisonEligible ? '对比' : '本工程不支持对比'}</span>
     </button>
     <button
-        onclick={() => openPanel('character-detail', true)}
+        onclick={() => onCharDetail?.()}
         class="rounded-full p-1.5 transition-colors hover:opacity-70"
         style="color: var(--theme-accent-text);"
         title="打开角色详情配置"

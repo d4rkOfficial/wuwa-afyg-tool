@@ -6,9 +6,9 @@
  * 这里按**人读时间轴的方式**渲染成紧凑文本：
  *
  * - 排轴：按 `pos` 把操作块 / 参考线 / 绑定的伤害串成**一条时间线**；倍率**默认不展开**
- *   （属于「按需查询」的大头，用 `get_timeline_damage_list` 单独查）。
+ *   （属于「按需查询」的大头，用 `timeline_damage(action="damage_list")` 单独查）。
  * - 拉表：按条目在时间轴上的顺序逐条列出（归属 / 属性 / 类型 / 已绑 Buff 名）；
- *   乘区数值与引用明细按需另查（`get_buff_conf_detail` / `get_damage_entry_buff_sources`）。
+ *   乘区数值与引用明细按需另查（`buff(action="detail")` / `table(action="buff_sources")`）。
  *
  * 工具侧只负责取数，措辞与排版集中在这里，避免同一阶段在不同工具里两种口径。
  */
@@ -234,7 +234,7 @@ export const renderTimelineDigest = (input: TimelineDigestInput): string => {
         `${input.locked ? '已锁定' : '未锁定'}）；按排轴顺序，方括号里的 5 位 token 是**短索引**（增删改用它；` +
         `它是 id 的投影，移动/删除都不会变）；` +
         `排轴位置不代表秒数，参考线时间优先取分析记点，无有效记点时自动推导；` +
-        `倍率用 get_timeline_damage_list 按需查`
+        `倍率用 timeline_damage(action="damage_list") 按需查`
     if (data.items.length === 0) return `${header}\n（时间线为空）`
     const lines = data.items.flatMap((item) => {
         if (item.kind === 'refLine') {
@@ -298,7 +298,7 @@ export interface CalculationDigestInput {
     damageTypesOf: (entryId: string) => readonly string[]
     /** @desc 条目 id → 该条目在时间轴上的像素位置（无位置传 undefined） */
     posOf: (entry: DamageEntry) => number | undefined
-    /** @desc 是否在行尾附上稳定条目 id（与 get_result_summary 的 entryId 对齐；默认不附） */
+    /** @desc 是否在行尾附上稳定条目 id（与 result(action="summary") 的 entryId 对齐；默认不附） */
     includeIds?: boolean
 }
 
@@ -311,8 +311,8 @@ const entryKind = (e: DamageEntry): string => {
 
 /**
  * @desc 渲染拉表：按条目在时间轴上的顺序逐条给出「**序号** / 归属 / 名称 / 属性 / 伤害类型 / 已绑 Buff 名」。
- * 不列倍率、不列乘区数值 —— 前者用 `get_timeline_damage_list`，后者用 `get_buff_conf_detail`
- * 与 `get_damage_entry_buff_sources` 按需查；序号与 `$lib/ai/refs` 的 `resolveDamageEntry` 同源。
+ * 不列倍率、不列乘区数值 —— 前者用 `timeline_damage(action="damage_list")`，后者用 `buff(action="detail")`
+ * 与 `table(action="buff_sources")` 按需查；序号与 `$lib/ai/refs` 的 `resolveDamageEntry` 同源。
  */
 export const renderCalculationDigest = (input: CalculationDigestInput): string => {
     const rows = input.entries.map((entry, order) => ({ entry, order, pos: input.posOf(entry) }))
@@ -320,7 +320,7 @@ export const renderCalculationDigest = (input: CalculationDigestInput): string =
     rows.sort((a, b) => (a.pos ?? Number.POSITIVE_INFINITY) - (b.pos ?? Number.POSITIVE_INFINITY) || a.order - b.order)
     const header =
         `拉表（${rows.length} 条伤害条目，按时间轴顺序，行首就是**序号**，工具参数填这个数字）；` +
-        `已附倍率；乘区明细与引用用 get_buff_conf_detail / get_damage_entry_buff_sources 按需查`
+        `已附倍率；乘区明细与引用用 buff(action="detail") / table(action="buff_sources") 按需查`
     if (rows.length === 0) return `${header}\n（还没有任何伤害条目：先到排轴绑定伤害）`
     const lines = rows.map(({ entry }, i) => {
         const kind = entryKind(entry)
@@ -366,7 +366,7 @@ export const scopeLabel = (scope: 'all' | number[]): string => {
 export const renderBuffConfList = (items: readonly BuffConfDigestItem[]): string => {
     const header =
         `工程 Buff 配置清单（${items.length} 条，行首就是**序号**，工具参数填这个数字）；` +
-        `乘区明细用 get_buff_conf_detail，绑定关系见 get_damage_entries`
+        `乘区明细用 buff(action="detail")，绑定关系见 table(action="entries")`
     if (items.length === 0) return `${header}\n（还没有任何 工程 Buff 配置）`
     const lines = items.map((b, i) => {
         const tags = [b.global ? '全局' : ''].filter(Boolean)

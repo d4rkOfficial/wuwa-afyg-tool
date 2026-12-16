@@ -2,7 +2,6 @@
 import { browser, version } from '$app/environment'
 import { availableTools, executeTool } from '$lib/ai/tools'
 import { runInWindow } from '$lib/ai/sandbox/window-runner'
-import { getPanelsState } from '$lib/ai/panels.svelte'
 import { getActiveProject, updateCalculation } from '$lib/data/project.svelte'
 import { getCalcState, notifyCalcUpdate } from '$lib/project/calculation.store.svelte'
 import { addToast } from '$lib/data/toast.svelte'
@@ -149,7 +148,7 @@ function openSocket(url: string): void {
                 type: 'hello',
                 app: 'wuwa-afyg',
                 version,
-                // 只上报本上下文**真正可用**的工具：需要交互界面或宿主网络能力的（如 ask_user / web_fetch）
+                // 只上报本上下文**真正可用**的工具：需要交互界面能力的（如 ask_user、ask_table、draw、subagent）
                 // 在远程接管通道里既不该出现在清单里，直接 exec 也会被 executeTool 的能力校验拒掉
                 tools: availableTools(wsCtx()),
                 state: buildState(getView())
@@ -225,20 +224,16 @@ async function drain(): Promise<void> {
 
 /** @desc 与 AI 同源的工具执行上下文：危险操作无条件放行；视图/计算态回写走宿主桥。
  *  **刻意不提供 `askUser` 与 `webFetch`** —— 远程接管没有交互界面，也不该借用宿主的网络位置出网抓取，
- *  故需要这两种能力的工具（`ask_user` / `web_fetch`）在此上下文不可用
+ *  故需要交互与绘制能力的工具在此上下文不可用
  *  （`availableTools` 不上清单、`executeTool` 直接拒绝）。 */
 function wsCtx() {
     return {
-        onConfirm: async () => true,
         requestView: _host.requestView,
         notifyCalc: () => {
             notifyCalcUpdate()
             updateCalculation(getCalcState())
         },
-        onGenerateProgress: (text: string) => {
-            _socket?.send(JSON.stringify({ type: 'progress', text }))
-        },
-        // run_js：远程接管走**真 window** 路径（不设沙箱、不注入工具）—— 见 run-js.ts 的说明
+        // 代码沙箱：远程接管走**真 window** 路径（不设沙箱、不注入工具）
         windowRun: runInWindow
     }
 }
@@ -259,8 +254,7 @@ function buildState(view: string) {
                   calculation: p.phases.calculation?.locked === true,
                   config: p.phases.config?.locked === true
               }
-            : null,
-        panels: getPanelsState()
+            : null
     }
 }
 

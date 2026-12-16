@@ -147,9 +147,7 @@
     // 这里在调用层把 mono 换成彩色列兜底（tagColorOf 对非 mono 列按上游色相取色，与传入列无关）。
     const tagColumn = $derived(accent.column === 'mono' ? 'blue' : accent.column)
     const tagColorOfRaw = (raw: string): string =>
-        raw
-            ? tagColorOf(raw, tagColumn, accent.row, themeMode, (hex) => hexToOklch(hex).h)
-            : 'var(--theme-accent-text)'
+        raw ? tagColorOf(raw, tagColumn, accent.row, themeMode, (hex) => hexToOklch(hex).h) : 'var(--theme-accent-text)'
 
     const numberText = (value: number): string =>
         Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '')

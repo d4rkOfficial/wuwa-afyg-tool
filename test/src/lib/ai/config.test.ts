@@ -8,6 +8,8 @@ import {
     coerceContextWindow,
     coerceDirectRequest,
     coerceMaxOutputTokens,
+    coerceModels,
+    coerceProviderHeaders,
     coerceMaxToolRounds
 } from '$lib/ai/config.svelte'
 
@@ -66,4 +68,16 @@ test('coerceDirectRequest：缺失时默认浏览器直连，显式 false 保留
     for (const bad of ['true', 1, {}]) {
         assert.equal(coerceDirectRequest(bad), false, `${String(bad)} 应回落 false`)
     }
+})
+
+test('coerceModels / coerceProviderHeaders：模型去重、请求头过滤非法头名', () => {
+    assert.deepEqual(coerceModels([' a ', 'a', '', 1, 'b']), ['a', 'b'])
+    assert.deepEqual(coerceModels('single'), ['single'])
+    assert.deepEqual(coerceModels(undefined), [])
+    const headers = coerceProviderHeaders({
+        'x-opencode-session': '',
+        ' X-Custom ': 'v\r\nInjected',
+        'bad name': 'x'
+    })
+    assert.deepEqual(headers, { 'x-opencode-session': '', 'X-Custom': 'v Injected' })
 })

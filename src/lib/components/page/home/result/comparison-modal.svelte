@@ -971,11 +971,11 @@
                                             style="color: var(--theme-modal-text); background: {activeRange === 'total'
                                                 ? 'color-mix(in srgb, var(--theme-accent-bg) 8%, transparent)'
                                                 : rowGray(
-                                                      rangeSegments.length,
-                                                      typeof activeRange === 'number'
-                                                          ? activeRange
-                                                          : rangeSegments.length
-                                                  )
+                                                        rangeSegments.length,
+                                                        typeof activeRange === 'number'
+                                                            ? activeRange
+                                                            : rangeSegments.length
+                                                    )
                                                   ? 'color-mix(in srgb, var(--theme-modal-text) 4%, transparent)'
                                                   : 'transparent'};"
                                             onclick={() => (selectedRange = 'total')}

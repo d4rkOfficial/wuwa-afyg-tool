@@ -1,5 +1,5 @@
 /**
- * @desc `run_js` 的沙箱 Worker。
+ * @desc 代码沙箱的沙箱 Worker。
  *
  * ## 安全模型（本文件存在的全部理由）
  * 同 realm 的 `new Function('window', body)` **不是**沙箱：
@@ -14,8 +14,8 @@
  * 而解密用的 AES 密钥由源码里的常量派生 —— 不删它，脚本就能把 Key 读出来解密。
  *
  * ## 工具调用怎么走
- * 脚本调工具 → 本 Worker postMessage 回页面 → 页面用**真正的 `executeTool`** 执行（危险工具照样
- * 弹确认、`requires` 能力校验照样生效）→ 结果 postMessage 回来。脚本**绕不过**权限确认。
+ * 脚本调工具 → 本 Worker postMessage 回页面 → 页面用**真正的 `executeTool`** 执行
+ * （能力门控、阶段守卫照样生效）→ 结果 postMessage 回来。
  *
  * ## 残余风险（已知并接受）
  * 动态 `import()` 是语法而不是全局属性，删不掉；但它加载的模块也运行在这个**已被掏空**的 realm 里，
@@ -209,8 +209,7 @@ const execute = async (source: string, toolNames: readonly string[]): Promise<Ru
     }
 
     // 形参顺序与下面实参顺序必须逐项对应。
-    // web_fetch 与其它工具一样按**工具名原样**注入（裸调用 web_fetch({ url, ... }) 即可），
-    // 不另加驼峰别名；它仍走 executeTool / requires 能力门控，不是浏览器的真 fetch。
+    // 所有工具都按**工具名原样**注入，仍走 executeTool 与 requires 能力门控。
     const paramNames = ['window', 'globalThis', 'self', 'console', 'tools', ...SHADOWED_HOST_NAMES, ...injectable]
     const paramValues = [
         globalScope,

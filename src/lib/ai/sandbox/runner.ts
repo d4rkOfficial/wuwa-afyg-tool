@@ -1,5 +1,5 @@
 /**
- * @desc `run_js` 的**沙箱路径**（内置 AI 助手专用）：把脚本丢进持久 Worker 执行。
+ * @desc 代码沙箱的**沙箱路径**（内置 AI 助手专用）：把脚本丢进持久 Worker 执行。
  *
  * 这里只做四件事：复用/创建 Worker、把工具调用桥回宿主、管超时强杀、串行化多次调用。
  *
@@ -9,7 +9,7 @@
  * `terminate()`，下一次调用自动重建（此时全局状态丢失是预期行为）。
  *
  * 工具调用必须由调用方（工具层）用**真正的 `executeTool`** 实现 `invoke` ——
- * 于是危险工具照样弹确认、`requires` 能力校验照样生效，脚本绕不过去。
+ * 于是能力门控与阶段守卫照样生效。
  */
 import {
     RUN_JS_TIMEOUT_MS,
@@ -29,13 +29,17 @@ interface ActiveRun {
 let worker: Worker | null = null
 /** @desc 当前正在执行的调用（同一时刻只有一个，队列串行化） */
 let active: ActiveRun | null = null
-/** @desc 调用队列：run_js 可能被并行调用，Worker 同一时刻只能跑一个脚本 */
+/** @desc 调用队列：sandbox 可能被并行调用，Worker 同一时刻只能跑一个脚本 */
 let queue: Promise<unknown> = Promise.resolve()
+
+/** @desc 当前 Worker 已经加载过的片段源码（Worker 重建时清空） */
+let appliedPrelude = new Set<string>()
 
 const terminateWorker = (): void => {
     if (!worker) return
     worker.terminate()
     worker = null
+    appliedPrelude = new Set<string>()
 }
 
 /**
@@ -87,7 +91,7 @@ const ensureWorker = (): Worker => {
 }
 
 const runOnce = async (request: Parameters<RunScriptFn>[0]): Promise<RunScriptPayload> => {
-    const { source, toolNames = [], invoke } = request
+    const { source, toolNames = [], invoke, prelude = [] } = request
     if (typeof Worker === 'undefined') {
         return { ok: false, error: '当前环境不支持 Worker，无法执行脚本', logs: [] }
     }
@@ -101,6 +105,11 @@ const runOnce = async (request: Parameters<RunScriptFn>[0]): Promise<RunScriptPa
     } catch (e) {
         return { ok: false, error: `无法创建沙箱 Worker：${e instanceof Error ? e.message : String(e)}`, logs: [] }
     }
+
+    // 只把当前 Worker 尚未加载过的片段拼到本次脚本前面（Worker 复用后不重复执行旧片段）
+    const freshPrelude = prelude.filter((item) => item.trim() && !appliedPrelude.has(item))
+    const fullSource = freshPrelude.length > 0 ? `${freshPrelude.join('\n')}\n${source}` : source
+    for (const item of freshPrelude) appliedPrelude.add(item)
 
     return await new Promise<RunScriptPayload>((resolve) => {
         const timer = setTimeout(
@@ -117,7 +126,7 @@ const runOnce = async (request: Parameters<RunScriptFn>[0]): Promise<RunScriptPa
         )
         active = { resolve, invoke, timer }
         try {
-            target.postMessage({ type: 'run', source, toolNames: [...toolNames] } satisfies HostToSandbox)
+            target.postMessage({ type: 'run', source: fullSource, toolNames: [...toolNames] } satisfies HostToSandbox)
         } catch (e) {
             settle({ ok: false, error: `无法启动脚本：${e instanceof Error ? e.message : String(e)}`, logs: [] }, true)
         }

@@ -344,12 +344,10 @@
     const triggerHitsOf = (name: string) => getNonDirectPickerTriggerHits(name)
     const setTriggerHits = (name: string, hits: number) =>
         updateNonDirectPickerTriggerHits(name, Math.min(MAX_HITS, Math.max(1, hits)))
-    const isTriggerSelected = (name: string, category: string): boolean =>
-        chosenOf(name, category).includes(activeTab)
+    const isTriggerSelected = (name: string, category: string): boolean => chosenOf(name, category).includes(activeTab)
 
     /** @desc 命中行是否属于任一偏谐响应（震谐/骇破/恒谐） */
-    const isAnyResponseHit = (hitName: string): boolean =>
-        responseConfigs.some((c) => isResponseHit(hitName, c.name))
+    const isAnyResponseHit = (hitName: string): boolean => responseConfigs.some((c) => isResponseHit(hitName, c.name))
 
     /** @desc 普通技能分组：排除谐度破坏（改为独立栏目单卡片）与响应命中（改为响应卡片区） */
     const normalGroups = $derived(
@@ -692,8 +690,14 @@
 
         <!-- 谐度破坏：独立栏目 + 单卡片，像普通伤害一样点击选中并设段数（写入 nonDirectEntries·处决，计算口径不变） -->
         <section class="bento mt-3 p-3">
-            <div class="mb-1 flex items-center gap-1.5 px-2 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
-                <Icon icon="mdi:format-list-bulleted" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+            <div
+                class="mb-1 flex items-center gap-1.5 px-2 text-xs font-black tracking-tight text-(--theme-modal-text)/50"
+            >
+                <Icon
+                    icon="mdi:format-list-bulleted"
+                    class="size-4 shrink-0"
+                    style="color: var(--theme-accent-text);"
+                />
                 <span>谐度破坏 (1)</span>
             </div>
             <div class="grid grid-cols-1 items-start gap-1.5 md:grid-cols-2 lg:grid-cols-3">
@@ -710,7 +714,9 @@
                             : 'border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5',
                         'cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-(--theme-accent-bg)'
                     ].join(' ')}
-                    title={isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决') ? `点击取消 ${activeTab} 的谐度破坏绑定` : `点击绑定 ${activeTab} 触发谐度破坏`}
+                    title={isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')
+                        ? `点击取消 ${activeTab} 的谐度破坏绑定`
+                        : `点击绑定 ${activeTab} 触发谐度破坏`}
                     onclick={() => toggleTrigger(SKILL_TYPE_TUNE_BREAK, '处决', activeTab)}
                     onkeydown={(e) => {
                         if (e.target !== e.currentTarget) return
@@ -720,8 +726,14 @@
                     }}
                 >
                     <div class="flex min-w-0 flex-wrap items-center gap-1.5 pr-8">
-                        <Avatar src={getCharIconMap()[activeTab]} alt={activeTab} size="xs" class={isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决') ? '' : 'opacity-50'} />
-                        <span class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)">谐度破坏</span>
+                        <Avatar
+                            src={getCharIconMap()[activeTab]}
+                            alt={activeTab}
+                            size="xs"
+                            class={isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决') ? '' : 'opacity-50'}
+                        />
+                        <span class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)">谐度破坏</span
+                        >
                         <span
                             class="rounded-full px-2 py-0.5 text-xs tabular-nums"
                             style="background: color-mix(in srgb, var(--theme-accent-bg) 12%, transparent); color: var(--theme-accent-text);"
@@ -749,11 +761,17 @@
                         {/if}
                     </div>
                     <div
-                        class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border text-xs font-bold {isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')
+                        class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border text-xs font-bold {isTriggerSelected(
+                            SKILL_TYPE_TUNE_BREAK,
+                            '处决'
+                        )
                             ? 'border-transparent bg-(--theme-accent-bg) text-(--theme-accent-text-on-bg)'
                             : 'border-(--theme-divider-border) text-(--theme-modal-text)/35'}"
                     >
-                        {#if isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')}<Icon icon="mdi:check" class="size-3.5" />{/if}
+                        {#if isTriggerSelected(SKILL_TYPE_TUNE_BREAK, '处决')}<Icon
+                                icon="mdi:check"
+                                class="size-3.5"
+                            />{/if}
                     </div>
                 </div>
             </div>
@@ -762,8 +780,14 @@
         <!-- 响应：可点击卡片，像普通伤害一样选中并设段数（写入 nonDirectEntries·响应，计算口径不变） -->
         {#if availableResponses.length > 0}
             <section class="bento mt-3 p-3">
-                <div class="mb-1 flex items-center gap-1.5 px-2 text-xs font-black tracking-tight text-(--theme-modal-text)/50">
-                    <Icon icon="mdi:format-list-bulleted" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+                <div
+                    class="mb-1 flex items-center gap-1.5 px-2 text-xs font-black tracking-tight text-(--theme-modal-text)/50"
+                >
+                    <Icon
+                        icon="mdi:format-list-bulleted"
+                        class="size-4 shrink-0"
+                        style="color: var(--theme-accent-text);"
+                    />
                     <span>响应 ({availableResponses.length})</span>
                 </div>
                 <div class="grid grid-cols-1 items-start gap-1.5 md:grid-cols-2 lg:grid-cols-3">
@@ -783,7 +807,9 @@
                                     : 'border-(--theme-divider-border) text-(--theme-modal-text)/60 hover:bg-(--theme-modal-text)/5',
                                 'cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-(--theme-accent-bg)'
                             ].join(' ')}
-                            title={respSelected ? `点击取消 ${activeTab} 的${cfg.name}绑定` : `点击绑定 ${activeTab} 触发${cfg.name}`}
+                            title={respSelected
+                                ? `点击取消 ${activeTab} 的${cfg.name}绑定`
+                                : `点击绑定 ${activeTab} 触发${cfg.name}`}
                             onclick={() => toggleTrigger(cfg.name, '响应', activeTab)}
                             onkeydown={(e) => {
                                 if (e.target !== e.currentTarget) return
@@ -793,8 +819,15 @@
                             }}
                         >
                             <div class="flex min-w-0 flex-wrap items-center gap-1.5 pr-8">
-                                <Avatar src={getCharIconMap()[activeTab]} alt={activeTab} size="xs" class={respSelected ? '' : 'opacity-50'} />
-                                <span class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)">{cfg.name}</span>
+                                <Avatar
+                                    src={getCharIconMap()[activeTab]}
+                                    alt={activeTab}
+                                    size="xs"
+                                    class={respSelected ? '' : 'opacity-50'}
+                                />
+                                <span class="min-w-0 break-words text-sm font-semibold text-(--theme-modal-text)"
+                                    >{cfg.name}</span
+                                >
                             </div>
                             <div class="text-xs text-(--theme-modal-text)/45">偏谐系数 · {el}</div>
                             <div class="mt-1 flex flex-wrap items-center justify-end gap-2">

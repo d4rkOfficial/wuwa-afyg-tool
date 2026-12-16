@@ -44,16 +44,17 @@
         requestKuroSettings,
         waitForKuroLogin
     } from '$lib/kuro-app/kuro.svelte'
-    import { openPanel } from '$lib/ai/panels.svelte'
     import { ELEMENT_ORDER } from '$lib/consts/game-terms'
     import { compareRoverStarName, groupInOrder } from '$lib/utils/grouping'
     import { syncSubstatPlansFromKuro } from '$lib/kuro-app/kuro-sync.svelte'
     import { mergeComponentsStyle } from '$lib/utils/component-style'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
 
-    interface Props extends ComponentsProps {}
+    interface Props extends ComponentsProps {
+        onsettings?: () => void
+    }
 
-    let { backgroundImage, textColor, class: className, style: styleProp }: Props = $props()
+    let { onsettings, backgroundImage, textColor, class: className, style: styleProp }: Props = $props()
 
     let mergedStyle = $derived(mergeComponentsStyle({ backgroundImage, textColor, style: styleProp }))
 
@@ -268,7 +269,7 @@
             }
             if (!isKuroLoggedIn()) {
                 requestKuroSettings()
-                openPanel('settings', true)
+                onsettings?.()
                 addToast('请先在「设置 → 连接配置 → 库街区账号」登录，登录完成后会自动继续同步', 'info')
                 const loggedIn = await waitForKuroLogin()
                 if (!loggedIn) {

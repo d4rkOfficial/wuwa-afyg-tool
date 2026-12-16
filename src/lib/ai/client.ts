@@ -1,11 +1,13 @@
 // AI 流式客户端（OpenAI 兼容的 chat/completions；无 CORS 的端点自动走站点 /api/ai/stream 转发代理）
 // 不绑定服务商：baseUrl / model 来自 AI 配置，这里只提供默认值。
 import { toChatContentParts } from './image-parts'
+import type { DocumentAttachment } from './documents'
 import {
-    buildProviderHeaders,
+    buildRequestHeaders,
     createOpenCodeSessionId,
     isOpenCodeBaseUrl,
-    normalizeOpenCodeSessionId
+    normalizeOpenCodeSessionId,
+    normalizeRequestHeaders
 } from './provider-headers'
 
 /** @desc 默认服务地址 / 模型（可在 AI 配置里改成任意 OpenAI 兼容端点与模型） */
@@ -27,7 +29,13 @@ export const toChatWireMessages = (messages: readonly ChatMessage[]): unknown[] 
     messages.map((message) => {
         // webSearchCalls / ephemeral 与 images 一样是**内部字段**，不属于 Chat Completions 的协议形状，
         // 发出去只会让严格校验的服务商报 400。
-        const { images, webSearchCalls: _webSearchCalls, ephemeral: _ephemeral, ...rest } = message
+        const {
+            images,
+            documents: _documents,
+            webSearchCalls: _webSearchCalls,
+            ephemeral: _ephemeral,
+            ...rest
+        } = message
         if (!images || images.length === 0) return rest
         return { ...rest, content: toChatContentParts(rest.content ?? '', images) }
     })
@@ -53,6 +61,8 @@ export interface ChatMessage {
      * 转换逻辑与两条协议的形状差异集中在 `image-parts.ts`。
      */
     images?: string[]
+    /** @desc 用户消息附带的文本文档（正文已拼进 content；此字段供界面与历史识别） */
+    documents?: DocumentAttachment[]
     /**
      * @desc **仅本回合内有效**的临时消息（长任务模式自动追加的「继续推进」提示）。
      *
@@ -131,6 +141,8 @@ export interface StreamOptions {
     baseUrl?: string
     sessionId?: string
     model?: string
+    /** @desc 提供商自定义请求头（值为空的 x-opencode-session 自动补会话编号） */
+    headers?: Record<string, string>
     signal?: AbortSignal
     /**
      * @desc 浏览器直连（`true` = 不经站点 /api/ai/stream 转发）。
@@ -194,23 +206,30 @@ export async function chatCompletionStream(
         : AbortSignal.timeout(TIMEOUT_MS)
 
     let res: Response
+    const customHeaders = normalizeRequestHeaders(options.headers)
     try {
         if (needsProxy(base, options.direct)) {
             // 无 CORS 的端点：经站点 /api/ai/stream 转发（同源，绕过浏览器预检）
             res = await fetch('/api/ai/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ baseUrl: base, apiKey, body, sessionId }),
+                body: JSON.stringify({
+                    baseUrl: base,
+                    apiKey,
+                    body,
+                    sessionId,
+                    ...(Object.keys(customHeaders).length > 0 ? { headers: customHeaders } : {})
+                }),
                 signal
             })
         } else {
             res = await fetch(`${base}/chat/completions`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${apiKey}`,
-                    ...buildProviderHeaders(base, { sessionId, includeUserAgent: false })
-                },
+                headers: buildRequestHeaders(base, customHeaders, {
+                    apiKey,
+                    sessionId,
+                    includeUserAgent: false
+                }),
                 body: JSON.stringify(body),
                 // 直连时浏览器自动跳转可将自定义请求头带到其他域名。
                 redirect: sessionId ? 'error' : undefined,

@@ -1,6 +1,5 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte'
-    import { registerPanel, unregisterPanel } from '$lib/ai/panels.svelte'
     import {
         getProjects,
         getActiveId,
@@ -122,7 +121,7 @@
     /** @desc 图鉴弹窗（实体 info + 相关 Buff，只读） */
     let showCodex = $state(false)
     let showSettings = $state(false)
-    /** @desc 独立「配置同步」弹窗（入口在设置标题栏；也可由 AI/WS 的 open_panel 打开） */
+    /** @desc 独立「配置同步」弹窗（入口在设置标题栏） */
     let showConfigSync = $state(false)
     /** @desc 独立「排轴页按键图标」编辑弹窗（入口在 交互相关 → 界面显示） */
     let showKeymapEditor = $state(false)
@@ -320,33 +319,7 @@
         setProfileChangeListener(() => {
             void updateConditionProfile()
         })
-        const panels: Array<[string, string, () => boolean, (v: boolean) => void]> = [
-            ['quick-lookup', '速查', () => sidebarLookupOpen, (v) => (sidebarLookupOpen = v)],
-            ['codex', '图鉴', () => showCodex, (v) => (showCodex = v)],
-            ['substat-library', '快速词条方案', () => getSubstatLibraryOpen(), (v) => setSubstatLibraryOpen(v)],
-            ['settings', '设置', () => showSettings, (v) => (showSettings = v)],
-            ['config-sync', '配置同步', () => showConfigSync, (v) => (showConfigSync = v)],
-            ['keymap-editor', '排轴页按键图标', () => showKeymapEditor, (v) => (showKeymapEditor = v)],
-            ['workshop', '工坊', () => showWorkshop, (v) => (showWorkshop = v)],
-            [
-                'workshop-frame',
-                '工坊页',
-                () => showWorkshopFrame,
-                (v) => {
-                    if (v) workshopFramePath = ''
-                    showWorkshopFrame = v
-                }
-            ],
-            ['character-detail', '角色详情配置', () => showCharDetail, (v) => (showCharDetail = v)],
-            ['new-project', '新建工程', () => showNewModal, (v) => (showNewModal = v)],
-            ['rename-project', '重命名工程', () => renameModal, (v) => (renameModal = v)],
-            ['clone-project', '克隆工程', () => cloneModal, (v) => (cloneModal = v)],
-            ['delete-project', '删除工程', () => deleteModal, (v) => (deleteModal = v)]
-        ]
-        for (const [name, label, get, set] of panels) registerPanel(name, label, get, set)
-        return () => {
-            for (const [name] of panels) unregisterPanel(name)
-        }
+        // 设置/弹窗导航能力已移除，AI 不再直接开关具体弹窗
     })
 
     onMount(async () => {
@@ -858,6 +831,7 @@
                                             refreshKey={resultRefreshKey}
                                             view={resultView}
                                             onViewChange={(view) => (resultView = view)}
+                                            onCharDetail={() => (showCharDetail = true)}
                                         />
                                     </div>
                                 {:else if activePhase === 'team'}
@@ -990,7 +964,7 @@
     }}
 />
 
-<SubstatLibraryModal />
+<SubstatLibraryModal onsettings={() => (showSettings = true)} />
 
 {#if activeProject}
     <CharacterDetailModal

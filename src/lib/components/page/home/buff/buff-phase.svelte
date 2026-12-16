@@ -70,7 +70,6 @@
     import { getCharIconMap } from '$lib/project/timeline.store.svelte'
     import { getCharacterPortraits, getWeaponIcons, getEchoIcons, getEchoSetIcons } from '$lib/api/data-cache'
     import { addToast } from '$lib/data/toast.svelte'
-    import { registerPanel, unregisterPanel } from '$lib/ai/panels.svelte'
     import ChatContextMenu from '$lib/components/layout/context-menu.svelte'
     import BuffGrid, { type BuffGridItem } from './buff-grid.svelte'
     import BuffEditorModal from './buff-editor-modal.svelte'
@@ -1216,12 +1215,6 @@
     }
 
     onMount(() => {
-        registerPanel(
-            'buff-conf-import',
-            '导入 Buff 集',
-            () => showImport,
-            (value) => (showImport = value)
-        )
         void readBuffClipboard().then((snapshot) => {
             if (!snapshot) return
             hasClipboard = true
@@ -1230,7 +1223,6 @@
         window.addEventListener('keydown', onKeydown)
         return () => {
             window.removeEventListener('keydown', onKeydown)
-            unregisterPanel('buff-conf-import')
             pruneEmptyBuffFolders()
             persistNow()
         }

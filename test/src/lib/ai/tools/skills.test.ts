@@ -1,74 +1,65 @@
-// 通用技能卡 CRUD 工具回归：AI 自创 / 修改 / 删除自定义技能；内置技能只读约束由数据层保证
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { executeTool } from '$lib/ai/tools/registry'
-import '$lib/ai/tools/skills'
+import '$lib/ai/tools'
 
-interface ToolResult<T = unknown> {
+interface Result<T = unknown> {
     ok: boolean
     data?: T
     error?: string
 }
 
-const call = async <T = unknown>(name: string, args: Record<string, unknown>): Promise<ToolResult<T>> =>
-    JSON.parse(await executeTool({}, name, args)) as ToolResult<T>
+const call = async <T = unknown>(action: string, args: Record<string, unknown> = {}): Promise<Result<T>> =>
+    JSON.parse(await executeTool({}, 'skill', { action, ...args })) as Result<T>
 
-test('create_skill / get_skill / update_skill / delete_skill：完整的自定义技能生命周期', async () => {
-    const created = await call<{ created: boolean; skill: { name: string; body: string; mode: string } }>(
-        'create_skill',
-        { name: '__skill_test__', description: '初始描述', body: '初始正文', mode: 'active' }
-    )
-    assert.equal(created.ok, true)
-    assert.equal(created.data?.skill.name, '__skill_test__')
-    assert.equal(created.data?.skill.body, '初始正文')
+test('内置技能只有 grill with docs 与 draw presentation', async () => {
+    const list = await call<{ skills: Array<{ name: string; builtin: boolean; mode: string }> }>('list')
+    assert.equal(list.ok, true)
+    const builtins = (list.data?.skills ?? []).filter((s) => s.builtin).map((s) => s.name)
+    assert.deepEqual(builtins, ['grill with docs', 'draw presentation'])
+    const got = await call<{ body: string }>('use', { name: 'draw presentation' })
+    assert.equal(got.ok, true)
+    assert.match(got.data?.body ?? '', /draw/)
+    const noSlang = await call('get', { name: '黑话词典' })
+    assert.equal((noSlang.data as { ok: boolean }).ok, false)
+})
 
-    const got = await call<{ ok: boolean; skill: { body: string; mode: string } }>('get_skill', {
-        name: '__skill_test__'
+test('自定义技能完整生命周期；重名/缺正文/非法 mode 被拒；内置不可删', async () => {
+    const created = await call<{ created: boolean; skill: { name: string; body: string; mode: string } }>('create', {
+        name: '__skill_test__',
+        description: '初始描述',
+        body: '初始正文',
+        mode: 'active'
     })
-    assert.equal(got.data?.skill.body, '初始正文')
+    assert.equal(created.ok, true)
+    assert.equal(created.data?.skill.body, '初始正文')
+    const dup = await call('create', { name: '__skill_test__', body: 'x' })
+    assert.equal(dup.ok, false)
+    const noBody = await call('create', { name: '__skill_no_body__', body: '   ' })
+    assert.equal(noBody.ok, false)
+    const badMode = await call('update', { name: '__skill_test__', mode: 'weird' })
+    assert.equal(badMode.ok, false)
+    assert.match(badMode.error ?? '', /active 或 passive/)
 
-    const updated = await call<{ updated: boolean; skill: { body: string; mode: string; enabled: boolean } }>(
-        'update_skill',
-        { name: '__skill_test__', body: '新正文', mode: 'passive', enabled: false }
-    )
-    assert.equal(updated.data?.updated, true)
+    const updated = await call<{ skill: { body: string; mode: string; enabled: boolean } }>('update', {
+        name: '__skill_test__',
+        body: '新正文',
+        mode: 'passive',
+        enabled: false
+    })
+    assert.equal(updated.ok, true)
     assert.equal(updated.data?.skill.body, '新正文')
     assert.equal(updated.data?.skill.mode, 'passive')
     assert.equal(updated.data?.skill.enabled, false)
 
-    const deleted = await call<{ deleted: boolean }>('delete_skill', { name: '__skill_test__' })
-    assert.equal(deleted.data?.deleted, true)
-    const missing = await call<{ ok: boolean }>('get_skill', { name: '__skill_test__' })
-    assert.equal(missing.ok, true, 'handler 返回的业务失败仍会被 executeTool 包成 ok:true')
-    assert.equal(missing.data?.ok, false)
-})
+    const deleted = await call<{ deleted: boolean }>('delete', { name: '__skill_test__' })
+    assert.equal(deleted.ok, true)
+    const missing = await call('get', { name: '__skill_test__' })
+    assert.equal((missing.data as { ok: boolean }).ok, false)
 
-test('create_skill：重名 / 缺正文被拒，不会创建半成品', async () => {
-    await call('create_skill', { name: '__skill_dup__', body: 'x' })
-    const dup = await call('create_skill', { name: '__skill_dup__', body: 'y' })
-    assert.equal(dup.ok, false)
-    const noBody = await call('create_skill', { name: '__skill_no_body__', body: '   ' })
-    assert.equal(noBody.ok, false)
-    await call('delete_skill', { name: '__skill_dup__' })
-})
-
-test('update_skill：未知技能 / 非法 mode 报可读错误', async () => {
-    const missing = await call('update_skill', { name: '__not_exists__', body: 'x' })
-    assert.equal(missing.ok, false)
-    assert.match(missing.error ?? '', /未找到技能/)
-
-    await call('create_skill', { name: '__skill_mode__', body: 'x' })
-    const bad = await call('update_skill', { name: '__skill_mode__', mode: 'weird' })
-    assert.equal(bad.ok, false)
-    assert.match(bad.error ?? '', /active 或 passive/)
-    await call('delete_skill', { name: '__skill_mode__' })
-})
-
-test('命名规则专用工具不注册：调用报「未知工具」', async () => {
-    const legacySet = await call('set_naming_rule', { rule: 'x' })
-    const legacyGet = await call('get_naming_rule', {})
-    assert.equal(legacySet.ok, false)
-    assert.equal(legacyGet.ok, false)
-    assert.match(legacySet.error ?? '', /未知工具/)
-    assert.match(legacyGet.error ?? '', /未知工具/)
+    const delBuiltin = await call('delete', { name: 'grill with docs' })
+    assert.equal(delBuiltin.ok, false)
+    assert.match(delBuiltin.error ?? '', /内置技能不可删除/)
+    const renameBuiltin = await call('update', { name: 'grill with docs', newName: 'x' })
+    assert.equal(renameBuiltin.ok, false)
 })

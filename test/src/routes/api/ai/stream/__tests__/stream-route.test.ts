@@ -8,6 +8,7 @@ const BODY = { model: 'example', stream: true, messages: [{ role: 'user', conten
 const OUTPUT = 'data: {"choices":[{"delta":{"content":"测试"}}]}\n\ndata: [DONE]\n\n'
 const BASE_HEADERS = { authorization: 'Bearer key', 'content-type': 'application/json' }
 const OPEN_CODE_HEADERS = { ...BASE_HEADERS, 'user-agent': 'wuwa-afyg-tool/0.0.1' }
+const CUSTOM_HEADERS = { 'x-unrelated': 'value' }
 
 const proxyRequest = (baseUrl: string, sessionId?: unknown): Request =>
     new Request('http://localhost/api/ai/stream', {
@@ -40,6 +41,7 @@ it('代理向 Zen 转发指定编号和应用标识，并返回上游 SSE 正文
     assert.equal(requests[0].redirect, 'manual')
     assert.deepEqual(Object.fromEntries(requests[0].headers), {
         ...OPEN_CODE_HEADERS,
+        ...CUSTOM_HEADERS,
         'x-opencode-session': 'ses_client'
     })
     assert.deepEqual(await requests[0].json(), BODY)
@@ -71,10 +73,11 @@ it('代理丢弃含换行的编号，两跳 OpenCode 请求共用新编号，跨
     for (const index of [0, 1, 3]) {
         assert.deepEqual(Object.fromEntries(requests[index].headers), {
             ...OPEN_CODE_HEADERS,
+            ...CUSTOM_HEADERS,
             'x-opencode-session': sessionId
         })
     }
-    assert.deepEqual(Object.fromEntries(requests[2].headers), BASE_HEADERS)
+    assert.deepEqual(Object.fromEntries(requests[2].headers), { ...BASE_HEADERS, ...CUSTOM_HEADERS })
 })
 
 it('非 OpenCode 代理只发送原有请求头，并保留上游错误状态与正文', async (t) => {
@@ -85,7 +88,7 @@ it('非 OpenCode 代理只发送原有请求头，并保留上游错误状态与
     assert.equal(res.status, 401)
     assert.deepEqual(await res.json(), upstreamError)
     assert.equal(requests.length, 1)
-    assert.deepEqual(Object.fromEntries(requests[0].headers), BASE_HEADERS)
+    assert.deepEqual(Object.fromEntries(requests[0].headers), { ...BASE_HEADERS, ...CUSTOM_HEADERS })
 })
 
 it('生产路由在发起请求前拒绝明文 HTTP 目标', async (t) => {

@@ -43,7 +43,6 @@
     } from '$lib/components/page/home/result/analysis/analysis-cache.utils'
     import { tick, untrack, onMount } from 'svelte'
     import type { ComponentsProps } from '$lib/types'
-    import { registerPanel, unregisterPanel } from '$lib/ai/panels.svelte'
     import { slide } from 'svelte/transition'
     import { MOTION_MS, slideParams } from '$lib/utils/motion'
     import Icon from '@iconify/svelte'
@@ -70,6 +69,7 @@
         refreshKey?: number
         view?: 'overview' | 'check' | 'contribution' | 'compare'
         onViewChange?: (view: 'overview' | 'check' | 'contribution' | 'compare') => void
+        onCharDetail?: () => void
     }
 
     let {
@@ -79,6 +79,7 @@
         refreshKey = 0,
         view = 'check',
         onViewChange,
+        onCharDetail,
         class: className,
         style: styleProp
     }: Props = $props()
@@ -552,18 +553,7 @@
     let multiEntryExpand = $derived(getMultiEntryExpand())
 
     onMount(() => {
-        registerPanel(
-            'data-analysis',
-            '数据分析',
-            () => showDataAnalysis,
-            (v) => {
-                showDataAnalysis = v
-                // 由 AI / 快捷键打开与点按钮打开必须同口径：打开即跑一次分析（输入没变时秒开，见 scheduleAnalysis）
-                if (v) scheduleAnalysis()
-            }
-        )
         return () => {
-            unregisterPanel('data-analysis')
             analysisRunner.dispose()
         }
     })
@@ -621,6 +611,7 @@
                         showComparison = true
                         onViewChange?.('compare')
                     }}
+                    onCharDetail={() => onCharDetail?.()}
                     onSelectAlgorithm={selectAlgorithm}
                     onUpdateResultAnalysis={(data) => updateResultAnalysis(data)}
                     initialTab={dataAnalysisTab}

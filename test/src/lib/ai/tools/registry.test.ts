@@ -1,4 +1,4 @@
-// 工具注册表幂等性单测：HMR 重跑/多入口重复导入同一工具时不得产生同名重复定义
+// 工具注册表与六类新工具的核心契约
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -9,11 +9,8 @@ import {
     isToolAvailable,
     toolRequires
 } from '$lib/ai/tools/registry'
-import type { AskUserRequest } from '$lib/ai/tools/ask-user.types'
-import type { WebFetchRequest } from '$lib/ai/tools/web-fetch.types'
-import '$lib/ai/tools/ask-user'
-import '$lib/ai/tools/web-fetch'
-import '$lib/ai/tools/ai-session'
+import '$lib/ai/tools'
+import type { AskRequest, AskResult } from '$lib/ai/tools/ask-user.types'
 
 test('defineTool 重复注册同名工具时去重，且以后一次定义为准', async () => {
     defineTool('__dup_test', {
@@ -26,336 +23,198 @@ test('defineTool 重复注册同名工具时去重，且以后一次定义为准
         parameters: { type: 'object', properties: { b: { type: 'string' } } },
         handler: () => 'v2'
     })
-
     const names = buildTools().map((t) => t.function.name)
     assert.equal(names.filter((n) => n === '__dup_test').length, 1)
-
-    const def = buildTools().find((t) => t.function.name === '__dup_test')
-    assert.equal(def?.function.description, '第二版')
-
-    const result = await executeTool({}, '__dup_test', { b: 'x' })
-    assert.deepEqual(JSON.parse(result), { ok: true, data: 'v2' })
+    assert.equal(buildTools().find((t) => t.function.name === '__dup_test')?.function.description, '第二版')
+    const result = JSON.parse(await executeTool({}, '__dup_test', { b: 'x' })) as { ok: boolean; data: string }
+    assert.equal(result.ok, true)
+    assert.equal(result.data, 'v2')
 })
 
-// 能力门控（requires）：ask_user 这类「需要宿主交互界面」的工具在缺能力时必须
-// ① 不进可用清单、② 直接调用也被拒、③ 仍留在 buildTools() 的全量清单里（供文档/注册表用）。
-// WS 远程接管正是靠这条把 ask_user 挡在门外（其 ToolContext 刻意不注入 askUser）。
-test('requires 能力门控：缺 askUser 时工具不可见且不可执行，注入后才可用', async () => {
-    defineTool('__cap_probe', {
-        description: '能力门控探针',
-        parameters: { type: 'object', properties: {} },
-        requires: 'askUser',
-        handler: () => 'probe'
-    })
-
-    const names = (ctx: Parameters<typeof availableTools>[0]): string[] =>
-        availableTools(ctx).map((t) => t.function.name)
-
-    // ① 缺能力：不在可用清单里（因为它是**白名单式过滤**，不是留在清单里等运行时报错）
-    assert.equal(names({}).includes('__cap_probe'), false)
-    assert.equal(isToolAvailable({}, '__cap_probe'), false)
-
-    // ② 注入能力后：出现且可用
-    const withCapability = { askUser: async () => ({ submitted: true, answers: [] }) }
-    assert.equal(names(withCapability).includes('__cap_probe'), true)
-    assert.equal(isToolAvailable(withCapability, '__cap_probe'), true)
-
-    // ③ buildTools() 不按能力过滤（文档生成与「注册表全量」场景要靠它）
-    const def = buildTools().find((t) => t.function.name === '__cap_probe')
-    assert.ok(def, 'buildTools() 应当仍包含声明了 requires 的工具')
-    assert.equal(def.function.description, '能力门控探针')
-
-    // ④ 缺能力时直接 executeTool：返回 ok:false 且点明缺少哪个能力（不能静默成功）
-    const denied = JSON.parse(await executeTool({}, '__cap_probe', {})) as { ok: boolean; error: string }
-    assert.equal(denied.ok, false)
-    assert.match(denied.error, /askUser/)
-
-    // ⑤ 能力齐备时正常执行（证明门控只拦缺能力的那一侧）
-    const allowed = JSON.parse(await executeTool(withCapability, '__cap_probe', {})) as { ok: boolean; data: string }
-    assert.deepEqual(allowed, { ok: true, data: 'probe' })
+test('新架构只暴露六类工具，旧工具已移除', () => {
+    const names = new Set(buildTools().map((t) => t.function.name))
+    for (const name of [
+        'phase',
+        'team',
+        'config',
+        'timeline',
+        'timeline_damage',
+        'buff',
+        'table',
+        'result',
+        'note',
+        'sandbox',
+        'set_summary',
+        'set_goal',
+        'manage_memory',
+        'subagent',
+        'ask_user',
+        'ask_table',
+        'workshop_projects',
+        'workshop_game',
+        'workshop_data',
+        'draw',
+        'manage_projects',
+        'manage_substat',
+        'manage_settings',
+        'skill'
+    ]) {
+        assert.equal(names.has(name), true, `缺少新工具：${name}`)
+    }
+    for (const name of [
+        'lock_phase',
+        'unlock_phase',
+        'open_panel',
+        'get_panels_state',
+        'web_fetch',
+        'run_js',
+        'switch_view',
+        'set_active_project',
+        'get_timeline_summary',
+        'generate_buffs',
+        'create_buff_conf'
+    ]) {
+        assert.equal(names.has(name), false, `旧工具不应存在：${name}`)
+        assert.equal(toolRequires(name), undefined)
+    }
+    assert.ok(names.size <= 30, '工具总数应保持精简')
 })
 
-// ask_user 真正的注册形态：工具确实在清单里 = requires 声明生效；handler 的校验/归一/透传见下一条
-test('ask_user 已注册并声明 askUser 能力需求', () => {
+test('能力门控：ask_user / ask_table 需要 askUser，draw 需要 drawHtml，subagent 需要 runSubagent', async () => {
+    assert.equal(toolRequires('ask_user'), 'askUser')
+    assert.equal(toolRequires('ask_table'), 'askUser')
+    assert.equal(toolRequires('draw'), 'drawHtml')
+    assert.equal(toolRequires('subagent'), 'runSubagent')
     assert.equal(isToolAvailable({}, 'ask_user'), false)
-    assert.equal(isToolAvailable({ askUser: async () => ({ submitted: true, answers: [] }) }, 'ask_user'), true)
-})
-
-test('ask_user handler：补全 id、忽略 boolean 的 options、原样透传作答、归一越界 id', async () => {
-    const seen: AskUserRequest[] = []
-    const ctx = {
-        askUser: async (request: AskUserRequest) => {
-            seen.push(request)
-            return {
-                submitted: true,
-                answers: [
-                    { id: 'q1', type: 'boolean' as const, skipped: false, values: ['yes'] },
-                    // 宿主越界作答（本次没问过 q9）：必须被丢弃，不得污染模型上下文
-                    { id: 'q9', type: 'single' as const, skipped: false, values: ['幽灵'] }
-                ]
-            }
-        }
-    }
-
-    const raw = await executeTool(ctx, 'ask_user', {
-        title: '两件事',
-        questions: [
-            // id 缺失 → 补 q1；boolean 给了 options → 忽略（不报错，结果里如实反映）
-            { type: 'boolean', question: '  要不要继续？  ', options: [{ value: 'yes', label: '是' }] },
-            // 重复 id=q1 → 改写保证唯一
-            {
-                id: 'q1',
-                type: 'single',
-                question: '用哪套？',
-                options: [
-                    { value: 'a', label: 'A 方案' },
-                    { value: 'b', label: 'B 方案' }
-                ]
-            }
-        ]
-    })
-    const out = JSON.parse(raw) as {
-        ok: boolean
-        data: {
-            submitted: boolean
-            answers: { id: string; values: string[] }[]
-            questions: { id: string; type: string; question: string; options: string[] }[]
-            answerSummary: string[]
-            notes: string[]
-        }
-    }
-    assert.equal(out.ok, true)
-    assert.equal(out.data.submitted, true)
-
-    // 传给宿主的问题已经过校验/归一：id 补齐唯一、text 已 trim、boolean 的 options 被剥掉
-    assert.deepEqual(
-        seen[0].questions.map((q) => ({ id: q.id, type: q.type, question: q.question, options: q.options })),
-        [
-            { id: 'q1', type: 'boolean', question: '要不要继续？', options: undefined },
-            // 第 3 题 id 与第 1 题冲突 → 归一为「冲突 id + 该题序号」= q1-3
-            { id: 'q1-3', type: 'single', question: '用哪套？', options: seen[0].questions[1].options }
-        ]
-    )
-    assert.equal(seen[0].title, '两件事')
-
-    // 越界作答被丢弃，剩下的是本次提问内的题
-    assert.deepEqual(out.data.answers, [{ id: 'q1', type: 'boolean', skipped: false, values: ['yes'] }])
-    assert.ok(
-        out.data.notes.some((n) => n.includes('q9')),
-        '应记录被丢弃的越界 id'
-    )
-    assert.ok(
-        out.data.notes.some((n) => n.includes('options')),
-        '应记录 boolean 的 options 被忽略'
-    )
-    assert.ok(
-        out.data.notes.some((n) => n.includes('补')),
-        '应记录 id 被补全'
-    )
-    // 逐题摘要：第二题宿主没作答 → 明确标「未作答」，不臆造
-    assert.equal(out.data.answerSummary.length, 2)
-    assert.ok(out.data.answerSummary[1].includes('未作答'))
-})
-
-test('ask_user handler：参数错误抛出可读原因，缺能力时兜底抛错', async () => {
-    const ctx = { askUser: async () => ({ submitted: true, answers: [] }) }
-    const bad = async (args: Record<string, unknown>, expected: RegExp): Promise<void> => {
-        const res = JSON.parse(await executeTool(ctx, 'ask_user', args)) as { ok: boolean; error: string }
-        assert.equal(res.ok, false)
-        assert.match(res.error, expected)
-    }
-
-    await bad({}, /questions/)
-    await bad({ questions: [] }, /至少/)
-    await bad({ questions: [{ type: 'rating', question: '???' }] }, /boolean/)
-    await bad({ questions: [{ type: 'single', question: '选一个' }] }, /options/)
-    await bad(
-        {
-            questions: [
-                {
-                    type: 'single',
-                    question: '选一个',
-                    options: [
-                        { value: 'a', label: 'A' },
-                        { value: 'a', label: '重复' }
-                    ]
-                }
-            ]
-        },
-        /重复/
-    )
-    await bad({ questions: [{ type: 'multi', question: '选', options: [{ value: 'a' }] }] }, /label/)
-    await bad(
-        {
-            questions: Array.from({ length: 21 }, (_, i) => ({ type: 'boolean', question: `问题 ${i}` }))
-        },
-        /上限/
-    )
-
-    // 兜底：handler 被别的路径直接调用、宿主未注入能力时，也要有明确报错
-    const noCap = JSON.parse(
-        await executeTool({}, 'ask_user', { questions: [{ type: 'boolean', question: 'x' }] })
-    ) as {
-        ok: boolean
-        error: string
-    }
-    assert.equal(noCap.ok, false)
-    assert.match(noCap.error, /askUser/)
-})
-
-// ── web_fetch：AI 独享 / WS 禁止调用 ──────────────────────────────────────────
-// `wsCtx()`（$lib/ws-remote/ws-remote.svelte.ts）刻意**不注入 `webFetch`**，
-// 所以 WS 侧必须：① 清单里没有它、② 直接 exec 也被拒。这里用一个「字段与 wsCtx() 同形」的上下文钉住这条契约。
-const WS_LIKE_CTX = {
-    onConfirm: async () => true,
-    requestView: () => {},
-    notifyCalc: () => {},
-    onGenerateProgress: () => {}
-}
-
-test('web_fetch 声明 webFetch 能力需求：WS 式上下文不可见、不可执行，注入后才可用', async () => {
-    assert.equal(toolRequires('web_fetch'), 'webFetch')
-
-    // ① 清单：WS 式上下文里没有 web_fetch（白名单式过滤，不是「留着等运行时报错」）
     assert.equal(
-        availableTools(WS_LIKE_CTX).some((t) => t.function.name === 'web_fetch'),
-        false
-    )
-    assert.equal(isToolAvailable(WS_LIKE_CTX, 'web_fetch'), false)
-
-    // ② 直接 exec：明确拒绝并点明缺少哪个能力（不静默成功、不真的出网）
-    const denied = JSON.parse(await executeTool(WS_LIKE_CTX, 'web_fetch', { url: 'https://example.com' })) as {
-        ok: boolean
-        error: string
-    }
-    assert.equal(denied.ok, false)
-    assert.match(denied.error, /webFetch/)
-
-    // ③ 内置 AI 助手注入能力后：进清单、可执行
-    const ctx = {
-        webFetch: async (request: WebFetchRequest) => ({
-            url: request.url,
-            status: 200,
-            contentType: 'text/html',
-            content: '正文',
-            truncated: false
-        })
-    }
-    assert.equal(
-        availableTools(ctx).some((t) => t.function.name === 'web_fetch'),
+        isToolAvailable({ askUser: async () => ({ kind: 'fill', submitted: true, answers: [] }) }, 'ask_user'),
         true
     )
-    assert.equal(isToolAvailable(ctx, 'web_fetch'), true)
-
-    // ④ buildTools() 全量清单仍包含它（文档生成 / 注册表全量场景）
-    assert.ok(buildTools().some((t) => t.function.name === 'web_fetch'))
-
-    // ⑤ 对照：同一份「WS 式上下文」不影响不需要能力的工具（证明门控是**按能力**而不是把清单整体清空）
-    assert.equal(availableTools(WS_LIKE_CTX).length > 0, true)
-})
-
-// ── set_long_task：AI 独享 / WS 禁止调用 ──────────────────────────────────────
-
-test('set_long_task 声明 longTask 能力需求：WS 式上下文不可见、不可执行，注入后可开关', async () => {
-    assert.equal(toolRequires('set_long_task'), 'longTask')
-    assert.equal(isToolAvailable(WS_LIKE_CTX, 'set_long_task'), false)
-
-    const denied = JSON.parse(await executeTool(WS_LIKE_CTX, 'set_long_task', { enabled: true })) as {
+    const names = availableTools({}).map((t) => t.function.name)
+    assert.equal(names.includes('ask_user'), false)
+    assert.equal(names.includes('draw'), false)
+    assert.equal(names.includes('subagent'), false)
+    const denied = JSON.parse(await executeTool({}, 'ask_user', { questions: [{ question: 'x' }] })) as {
         ok: boolean
         error: string
     }
     assert.equal(denied.ok, false)
-    assert.match(denied.error, /longTask/)
-
-    const calls: Array<[boolean, string | undefined]> = []
-    const ctx = {
-        longTask: (active: boolean, note?: string) => {
-            calls.push([active, note])
-        }
-    }
-    assert.equal(isToolAvailable(ctx, 'set_long_task'), true)
-    const on = JSON.parse(await executeTool(ctx, 'set_long_task', { enabled: true, note: '批量配装' })) as {
-        ok: boolean
-    }
-    assert.equal(on.ok, true)
-    assert.deepEqual(calls, [[true, '批量配装']])
-
-    const off = JSON.parse(await executeTool(ctx, 'set_long_task', { enabled: false })) as { ok: boolean }
-    assert.equal(off.ok, true)
-    assert.deepEqual(calls[1], [false, ''])
-
-    // 非布尔 enabled 被拒，而不是把字符串 "false" 当 truthy
-    const bad = JSON.parse(await executeTool(ctx, 'set_long_task', { enabled: 'yes' })) as {
-        ok: boolean
-        error: string
-    }
-    assert.equal(bad.ok, false)
-    assert.match(bad.error, /布尔/)
+    assert.match(denied.error, /askUser/)
+    assert.equal(
+        buildTools().some((t) => t.function.name === 'ask_user'),
+        true
+    )
 })
 
-test('web_fetch handler：入参先归一（补协议 / 去 fragment / 钳制 maxChars）再交给宿主能力', async () => {
-    const seen: WebFetchRequest[] = []
+test('ask_user：只收填空题，补全 id，拒绝是否题/选择题字段，归一宿主作答', async () => {
+    const seen: AskRequest[] = []
     const ctx = {
-        webFetch: async (request: WebFetchRequest) => {
+        askUser: async (request: AskRequest): Promise<AskResult> => {
             seen.push(request)
             return {
-                url: request.url,
-                status: 200,
-                contentType: 'text/html',
-                title: '标题',
-                content: '正文',
-                truncated: false
+                kind: 'fill',
+                submitted: true,
+                answers: [
+                    { id: 'q1', question: '你的配队？', answer: '椿 散华 守岸人', skipped: false },
+                    { id: 'ghost', question: '幽灵', answer: 'x', skipped: false }
+                ]
             }
         }
     }
-    const raw = await executeTool(ctx, 'web_fetch', {
-        url: '  example.com/doc#part  ',
-        format: 'markdown',
-        maxChars: 999999,
-        mainOnly: false
-    })
-    const out = JSON.parse(raw) as { ok: boolean; data: { content: string; title?: string } }
-    assert.equal(out.ok, true)
-    assert.equal(out.data.content, '正文')
-    assert.equal(out.data.title, '标题')
-    // 宿主拿到的是**归一后**的请求：https 补全、fragment 去掉、maxChars 压到硬顶、mainOnly 保留 false，
-    // 且完整 fetch 的字段有确定的默认值（GET / 无自定义头 / 无请求体 / 15s 超时）
-    assert.deepEqual(seen[0], {
-        url: 'https://example.com/doc',
-        format: 'markdown',
-        maxChars: 40000,
-        mainOnly: false,
-        method: 'GET',
-        headers: {},
-        body: '',
-        timeoutMs: 15000
-    })
+    const raw = JSON.parse(
+        await executeTool(ctx, 'ask_user', {
+            title: '确认',
+            questions: [{ question: '你的配队？', placeholder: '角色名' }]
+        })
+    ) as { ok: boolean; data: { answers: Array<{ id: string; answer: string; skipped: boolean }>; submitted: boolean } }
+    assert.equal(raw.ok, true)
+    assert.equal(raw.data.submitted, true)
+    assert.deepEqual(raw.data.answers, [{ id: 'q1', question: '你的配队？', answer: '椿 散华 守岸人', skipped: false }])
+    assert.equal(seen[0].kind, 'fill')
+
+    const bad = JSON.parse(
+        await executeTool(ctx, 'ask_user', { questions: [{ question: '是否继续？', type: 'boolean' }] })
+    ) as { ok: boolean; error: string }
+    assert.equal(bad.ok, false)
+    assert.match(bad.error, /只支持填空题/)
+    const bad2 = JSON.parse(
+        await executeTool(ctx, 'ask_user', { questions: [{ question: '选哪个？', options: ['a', 'b'] }] })
+    ) as { ok: boolean; error: string }
+    assert.equal(bad2.ok, false)
+    assert.match(bad2.error, /不要提供 type/)
 })
 
-test('web_fetch handler：参数错误抛出可读原因，缺能力时同样被拒', async () => {
+test('ask_table：最多 10 行 × 3 列，超限报错；返回列与行', async () => {
+    const seen: AskRequest[] = []
     const ctx = {
-        webFetch: async () => ({
-            url: 'https://x.test/',
-            status: 200,
-            contentType: 'text/html',
-            content: '',
-            truncated: false
-        })
+        askUser: async (request: AskRequest): Promise<AskResult> => {
+            seen.push(request)
+            return {
+                kind: 'table',
+                submitted: true,
+                columns: request.kind === 'table' ? request.columns : [],
+                rows: [['椿', '90', '已填']]
+            }
+        }
     }
-    const bad = async (args: Record<string, unknown>, expected: RegExp): Promise<void> => {
-        const res = JSON.parse(await executeTool(ctx, 'web_fetch', args)) as { ok: boolean; error: string }
-        assert.equal(res.ok, false)
-        assert.match(res.error, expected)
-    }
-    await bad({}, /url/)
-    await bad({ url: '   ' }, /url/)
-    await bad({ url: 'ftp://a.test/x' }, /http/)
-
-    // 宿主能力缺失（= WS 侧）时同样被拒：与上面 ② 是同一道闸门
-    const noCap = JSON.parse(await executeTool({}, 'web_fetch', { url: 'https://a.test' })) as {
+    const rows = Array.from({ length: 10 }, () => ['', '', ''])
+    const ok = JSON.parse(await executeTool(ctx, 'ask_table', { columns: ['角色', '等级', '备注'], rows })) as {
         ok: boolean
-        error: string
+        data: { columns: string[]; rows: string[][]; submitted: boolean }
     }
-    assert.equal(noCap.ok, false)
-    assert.match(noCap.error, /webFetch/)
+    assert.equal(ok.ok, true)
+    assert.deepEqual(ok.data.columns, ['角色', '等级', '备注'])
+    assert.deepEqual(ok.data.rows, [['椿', '90', '已填']])
+    assert.equal(seen[0].kind, 'table')
+
+    const tooManyRows = JSON.parse(
+        await executeTool(ctx, 'ask_table', { columns: ['a'], rows: Array.from({ length: 11 }, () => ['x']) })
+    ) as { ok: boolean; error: string }
+    assert.equal(tooManyRows.ok, false)
+    assert.match(tooManyRows.error, /最多 10 行/)
+    const tooManyCols = JSON.parse(
+        await executeTool(ctx, 'ask_table', { columns: ['a', 'b', 'c', 'd'], rows: [['1']] })
+    ) as { ok: boolean; error: string }
+    assert.equal(tooManyCols.ok, false)
+    assert.match(tooManyCols.error, /最多 3 列/)
+})
+
+test('note：默认临时笔记；持久化需要用户同意（拒绝则不写）', async () => {
+    let allowed = false
+    let asked = 0
+    const ctx = {
+        persistConsent: async () => {
+            asked += 1
+            return allowed
+        }
+    }
+    const setTemp = JSON.parse(await executeTool(ctx, 'note', { action: 'set', key: 'k', value: 'v' })) as {
+        ok: boolean
+        data: { scope: string }
+    }
+    assert.equal(setTemp.ok, true)
+    assert.equal(setTemp.data.scope, 'temp')
+    assert.equal(asked, 0)
+
+    const denied = JSON.parse(
+        await executeTool(ctx, 'note', { action: 'set', key: 'p', value: 'v', scope: 'persist' })
+    ) as { ok: boolean; error: string }
+    assert.equal(denied.ok, false)
+    assert.equal(asked, 1)
+    const noConsent = JSON.parse(
+        await executeTool({}, 'note', { action: 'set', key: 'p', value: 'v', scope: 'persist' })
+    ) as { ok: boolean }
+    assert.equal(noConsent.ok, false)
+
+    allowed = true
+    const granted = JSON.parse(
+        await executeTool(ctx, 'note', { action: 'set', key: 'p', value: 'v', scope: 'persist' })
+    ) as { ok: boolean; data: { scope: string } }
+    assert.equal(granted.ok, true)
+    assert.equal(granted.data.scope, 'persist')
+    const got = JSON.parse(await executeTool(ctx, 'note', { action: 'get', key: 'p' })) as {
+        data: { scope: string; note: { value: string } }
+    }
+    assert.equal(got.data.scope, 'persist')
+    assert.equal(got.data.note.value, 'v')
 })

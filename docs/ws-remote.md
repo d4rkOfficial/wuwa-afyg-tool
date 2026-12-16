@@ -123,25 +123,22 @@ exec set_team_character {"slot":1,"character":"散华"}
 | `ping` | 存活探测                                         | —                                                              |
 
 ```json
-{ "type": "exec", "id": "1728012345678", "tool": "list_projects", "args": {} }
-{ "type": "exec", "id": "1728012345679", "tool": "set_chain", "args": { "slot": 1, "value": 3 } }
+{ "type": "exec", "id": "1728012345678", "tool": "manage_projects", "args": { "action": "list" } }
+{ "type": "exec", "id": "1728012345679", "tool": "team", "args": { "action": "set", "slot": 1, "chain": 3 } }
 ```
 
 ## 工具清单
 
-工具与 AI 助手完全一致，按领域分组（运行 `node scripts/ws-demo-server.mjs` 后输入 `tools` 看完整清单，或看 [`src/lib/ai/tools/`](../src/lib/ai/tools)）。
+工具与 AI 助手共用注册表，按六类分组（运行 `node scripts/ws-demo-server.mjs` 后输入 `tools` 看当前上下文可用清单，或看 [`src/lib/ai/tools/`](../src/lib/ai/tools)）。依赖交互界面的 `ask_user`、`ask_table`、`draw`、`subagent` 在 WS 上下文不可用。
 
-| 领域          | 工具（节选）                                                                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 工程          | `list_projects` `get_project_state` `get_team` `create_project` `rename_project` `set_active_project` `archive_project` `delete_project` `clone_project` `lock_phase` `unlock_phase` |
-| 队伍          | `get_team_catalog` `get_recommended_weapons` `set_team_character` `set_team_weapon` `set_team_first_echo` `set_team_trigger_sets`                                                    |
-| 排轴          | `get_timeline_summary` `get_char_skills` `add_op_block` `bind_damage_to_block` `remove_op_block` `move_op_block` `add_ref_line` `format_timeline` `undo_timeline` 等                 |
-| 拉表          | `get_damage_entries` `get_buff_confs` `create_buff_conf` `set_buff_conf_zone` `set_chain` `set_refinement` `get_condition_profile` 等                                                |
-| 配装          | `get_config_summary` `set_echo_cost` `set_main_stat` `add_substat` `update_substat_value` `update_enemy` `update_resistance`                                                         |
-| 结果          | `get_result_summary` `get_result_entry_breakdown` `get_data_analysis`                                                                                                                |
-| 设置          | `get_settings_state` `set_setting` `manage_workshop` `get_keymap` `set_keymap_entry` `get_ai_profiles` `manage_ai_profile` 等                                                        |
-| 视图、弹窗    | `switch_view` `get_panels_state` `open_panel`                                                                                                                                        |
-| Buff 集与生成 | `list_buff_set_entities` `get_buff_set_entity_buffs` `update_buff_set_entity_buffs` `generate_buff_set_entity_buffs` 等                                                              |
+| 类别                   | 工具                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| 当前工程操作           | `phase`、`team`、`config`、`timeline`、`timeline_damage`、`buff`、`table`、`result` |
+| 笔记与代码沙箱         | `note`、`sandbox`                                                                   |
+| Agent 相关             | `set_summary`、`set_goal`、`manage_memory`、`subagent`、`ask_user`、`ask_table`     |
+| 工坊                   | `workshop_projects`、`workshop_game`、`workshop_data`                               |
+| 绘制                   | `draw`                                                                              |
+| 工程管理、词条集与设置 | `manage_projects`、`manage_substat`、`manage_settings`、`skill`                     |
 
 ## 示例服务端
 

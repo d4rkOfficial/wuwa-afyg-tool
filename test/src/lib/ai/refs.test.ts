@@ -167,8 +167,8 @@ describe('短索引解析：报错要精准', () => {
 
     it('空参数给出用法提示', () => {
         setup()
-        assert.throws(() => resolveOpBlock(undefined), /缺少操作块短索引（先用 get_timeline_summary 查看时间线）/)
-        assert.throws(() => resolveBuffConf(''), /缺少工程 Buff 配置序号（先用 get_buff_confs 查看清单）/)
+        assert.throws(() => resolveOpBlock(undefined), /缺少操作块短索引（先用 timeline\(action="get"\) 查看时间线）/)
+        assert.throws(() => resolveBuffConf(''), /缺少工程 Buff 配置序号（先用 buff\(action="list"\) 查看清单）/)
     })
 
     it('短索引碰撞（内部 id 碰撞）必须报错，不能静默取第一个', () => {

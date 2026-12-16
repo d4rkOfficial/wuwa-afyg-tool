@@ -1,21 +1,24 @@
-// 题号栏的静态契约：overflow-x-auto 会把纵向也裁掉，选中描边（box-shadow 外扩 1px）必须留出 padding
+// 提问卡静态契约：只有填空题与最多 10 行 × 3 列的表格
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const CARD = 'src/lib/components/page/home/settings/ask-user-card.svelte'
 
-test('题号滚动容器留出纵向 padding，避免裁掉选中题号的描边', () => {
+test('填空卡只有文本输入，不出是否题/选择题选项', () => {
     const source = readFileSync(CARD, 'utf8')
-    // CSS 的 overflow-x: auto 会把 overflow-y 计算成 auto，故 1px 外扩的 box-shadow 会被裁掉
-    assert.match(source, /overflow-x-auto p-1 -m-1/, '题号滚动容器需要有 p-1（配 -m-1 抵消布局高度）')
+    assert.match(source, /request\.kind === 'fill'/)
+    assert.match(source, /bind:value=\{fillDraft\[id\]\}/)
+    assert.equal(source.includes('type="radio"'), false)
+    assert.equal(source.includes('type="checkbox"'), false)
+    assert.equal(source.includes('BOOLEAN_TABS'), false)
 })
 
-test('选项过多时选项容器可滚动（不把卡片撑破）', () => {
+test('表格卡最多 10 行、编辑提交并在达到上限后禁用添加行', () => {
     const source = readFileSync(CARD, 'utf8')
-    assert.match(
-        source,
-        /max-h-64[^"']*overflow-y-auto|overflow-y-auto[^"']*max-h-64/,
-        '选项列表需要最大高度 + 纵向滚动'
-    )
+    assert.match(source, /request\.kind === 'table'/)
+    assert.match(source, /MAX_TABLE_ROWS/)
+    assert.match(source, /bind:value=\{row\[ci\]\}/)
+    assert.match(source, /tableDraft\.length < MAX_TABLE_ROWS/)
+    assert.match(source, /onDestroy/)
 })

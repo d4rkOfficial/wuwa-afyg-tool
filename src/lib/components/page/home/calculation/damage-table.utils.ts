@@ -6,7 +6,7 @@
  * 影响源文案、选中集合增删。一旦口径漂移，就会出现「同一格在两处可用性不同」的隐性不一致。
  *
  * 注：本文件位于 `components/` 下，**不在** `eslint.config.js` 的 functional-preference
- * 文件列表内（该层只覆盖 `calc/ api/ utils/ consts/ types/ ai/generate/ ai/tools/`），
+ * 文件列表内（该层只覆盖 `calc/ api/ utils/ consts/ types/ ai/tools/`），
  * 故此处按该层的写法自律（纯函数、入参不可重赋值、只用 `const` 与箭头函数），但规则本身不强制。
  */
 import { resolveDamageTypes, zoneConditionMet, type ConditionProfile } from '$lib/calc/compute'

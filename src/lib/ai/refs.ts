@@ -156,7 +156,7 @@ export const resolveOpBlock = (ref: PositionRef): OpBlock =>
         idOf: (op) => op.id,
         labelOf: opBlockLabel,
         keyOf: opBlockKey,
-        hint: '先用 get_timeline_summary 查看时间线'
+        hint: '先用 timeline(action="get") 查看时间线'
     })
 
 export const resolveRefLine = (ref: PositionRef): RefLine =>
@@ -167,7 +167,7 @@ export const resolveRefLine = (ref: PositionRef): RefLine =>
         idOf: (rl) => rl.id,
         labelOf: (rl) => rl.name || '未命名',
         keyOf: refLineKey,
-        hint: '先用 get_timeline_summary 查看时间线'
+        hint: '先用 timeline(action="get") 查看时间线'
     })
 
 export const resolveDamageEntry = (ref: PositionRef): DamageEntry =>
@@ -177,7 +177,7 @@ export const resolveDamageEntry = (ref: PositionRef): DamageEntry =>
         items: damageEntriesInOrder(),
         idOf: (e) => e.id,
         labelOf: (e) => `${e.character || '无'}·${e.displayName}`,
-        hint: '先用 get_damage_entries 查看拉表'
+        hint: '先用 table(action="entries") 查看拉表'
     })
 
 export const resolveBuffConf = (ref: PositionRef): BuffConf =>
@@ -187,5 +187,5 @@ export const resolveBuffConf = (ref: PositionRef): BuffConf =>
         items: buffConfsInOrder(),
         idOf: (b) => b.id,
         labelOf: (b) => b.name,
-        hint: '先用 get_buff_confs 查看清单'
+        hint: '先用 buff(action="list") 查看清单'
     })

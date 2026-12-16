@@ -1,49 +1,63 @@
-// 助手界面的静态契约：这条是实测崩过的硬错误（each_key_duplicate 会让整个界面抛异常）
+// 助手界面的静态契约：交互分组、整体收起、渲染数量限制、步骤卡片与安全 HTML 块
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-// 源码断言一律用**仓库根相对路径**（cwd 恒为仓库根），不要用 import.meta.url 取旁边
 const ASSISTANT = 'src/lib/components/page/home/settings/ai-assistant.svelte'
+const ACTIVITY = 'src/lib/components/page/home/settings/ai-activity-view.svelte'
+const HTML_BLOCK = 'src/lib/components/page/home/settings/chat-html-block.svelte'
 
-test('工具时间线的 each key 不能是工具名（同一工具一次回合内可被调用多次）', () => {
+test('交互分组渲染数量受限，且每次交互支持整体收起/展开', () => {
     const source = readFileSync(ASSISTANT, 'utf8')
-    // 反例：`{#each m.tools ?? [] as t (t.name)}` —— run_js 连调两轮、或一轮内并行两个同名工具
-    // 都会产生重复 key，Svelte 抛 each_key_duplicate 并让整个界面挂掉（实测踩过）
-    assert.equal(/as t \(t\.name\)/.test(source), false, '工具时间线的 key 必须唯一，请改用索引')
-    assert.equal(/as act, actIdx \(actIdx\)/.test(source), true, '活动流应当以索引作 key')
+    assert.match(source, /INTERACTION_PAGE_SIZE/, '应限制每次渲染的交互数')
+    assert.match(source, /interactions\.length - visibleInteractions/, '只渲染最近 N 次交互')
+    assert.match(source, /visibleInteractions \+= INTERACTION_PAGE_SIZE/, '可加载更早交互')
+    assert.match(source, /inter\.collapsed \? 'mdi:chevron-down' : 'mdi:chevron-up'/, '交互头部有整体展开收起按钮')
+    assert.match(source, /function toggleInteraction/, '整体收起应可切换')
+    assert.match(source, /inter\.collapsed/, '收起时隐藏助手步骤')
 })
 
-test('展开态占视口 2/3；运行结果/报错默认收起且整行可点击切换', () => {
+test('步骤以活动流组件渲染，工具卡片不直出原始 args JSON', () => {
     const source = readFileSync(ASSISTANT, 'utf8')
-    assert.match(source, /Math\.round\(\(winW \* 2\) \/ 3\)/, '展开态宽度应随视口 2/3 计算')
-    assert.equal(source.includes('act.expanded !== false'), false, '运行结果/报错不能默认展开')
-    assert.equal((source.match(/act\.expanded === true/g) ?? []).length, 2, '运行结果与运行报错都应默认收起')
-    assert.equal((source.match(/aria-expanded=\{expanded\}/g) ?? []).length, 2, '两行都应暴露展开状态')
-    assert.match(source, /act\.kind === 'runResult'[\s\S]*?onclick=\{\(\) => \(act\.expanded = !expanded\)\}/)
-    assert.match(source, /act\.kind === 'runError'[\s\S]*?onclick=\{\(\) => \(act\.expanded = !expanded\)\}/)
+    assert.match(source, /{#each shownActs as activity \(activity\.id\)}/)
+    assert.match(source, /<AiActivityView \{activity\} \/>/)
+    assert.equal(source.includes('JSON.stringify(activity.args'), false)
+    assert.equal(source.includes('JSON.stringify(tool.args'), false)
+    assert.equal(source.includes('TabPanel'), false)
+    const view = readFileSync(ACTIVITY, 'utf8')
+    assert.match(view, /formatToolActivityDetail\(activity\)/)
+    assert.match(view, /activity\.kind === 'html'/)
+    assert.match(view, /toolDetail\.requestText/)
 })
 
-test('助手回复直接贴左侧渲染 Markdown，放大 25%，不带前缀 / 缩进', () => {
-    const source = readFileSync(ASSISTANT, 'utf8')
-    assert.equal(source.includes('>回复</span>'), false, '回复前缀文本不应出现在源码里')
-    assert.equal(source.includes('icon="mdi:format-text"'), false, '回复前缀图标不应出现在源码里')
-    assert.match(
-        source,
-        /act\.kind === 'text'[\s\S]*?<div class="ai-md min-w-0 max-w-full pl-1\.5 text-base leading-relaxed">[\s\S]*?\{@html renderMd\(act\.text \?\? ''\)\}/
-    )
+test('绘制块使用沙箱 iframe + CSP，模型返回值不包含 HTML 源码', () => {
+    const block = readFileSync(HTML_BLOCK, 'utf8')
+    assert.match(block, /buildSafeHtmlDocument\(html/)
+    assert.match(block, /sandbox="allow-scripts"/)
+    assert.match(block, /referrerpolicy="no-referrer"/)
+    const tool = readFileSync('src/lib/ai/tools/draw.ts', 'utf8')
+    assert.match(tool, /不返回 HTML 源码/)
+    assert.match(tool, /MAX_DRAW_HTML_CHARS/)
+    const safe = readFileSync('src/lib/ai/safe-html.ts', 'utf8')
+    assert.match(safe, /default-src 'none'/)
+    assert.match(safe, /connect-src 'none'/)
+    assert.match(safe, /frame-src 'none'/)
+    assert.equal(safe.includes('allow-same-origin'), false)
 })
 
-test('内容区不产生横向滚动，Markdown 代码块与表格自动换行', () => {
+test('已移除危险操作确认与旧弹窗开关逻辑', () => {
     const source = readFileSync(ASSISTANT, 'utf8')
-    assert.ok(source.includes('overflow-x-hidden overflow-y-auto p-3 break-words'))
+    assert.equal(source.includes('onConfirm'), false)
+    assert.equal(source.includes('dangerMode'), false)
+    assert.equal(source.includes('getEffectiveDangerMode'), false)
+    assert.equal(source.includes('confirmCard'), false)
+    assert.match(source, /onAskUser/)
+    assert.match(source, /onDrawHtml/)
+    assert.match(source, /onPersistConsent/)
+})
+
+test('Markdown 内容区不产生横向滚动，代码块与表格自动换行', () => {
+    const source = readFileSync(ASSISTANT, 'utf8')
     assert.match(source, /:global\(\.ai-md pre\)[\s\S]*?overflow-x: hidden;[\s\S]*?white-space: pre-wrap;/)
     assert.match(source, /:global\(\.ai-md table\)[\s\S]*?table-layout: fixed;[\s\S]*?overflow-x: hidden;/)
-})
-
-test('AI 输出是活动流，不使用「聊天 / 思考 / 工具」tab 或气泡', () => {
-    const source = readFileSync(ASSISTANT, 'utf8')
-    assert.equal(source.includes('TabPanel'), false, 'tab 容器不应出现在源码里')
-    assert.equal(source.includes('m.tab'), false, 'm.tab 状态不应出现在源码里')
-    assert.match(source, /appendActivityText|applyToolEventToActivities/, '事件应写入活动流')
 })

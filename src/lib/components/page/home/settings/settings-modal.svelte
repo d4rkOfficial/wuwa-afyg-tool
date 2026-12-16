@@ -89,8 +89,8 @@
         { group: '数据', key: 'connection', label: '连接配置', icon: 'mdi:link-variant' },
         { group: '数据', key: 'cache', label: '缓存清理', icon: 'mdi:database-outline' },
         { group: '数据', key: 'archive', label: '归档管理', icon: 'mdi:archive-outline' },
-        { group: 'AI助手', key: 'ai-conn', label: '接入配置', icon: 'mdi:connection' },
-        { group: 'AI助手', key: 'ai', label: '权限 / 提示词', icon: 'mdi:shield-account-outline' }
+        { group: 'AI助手', key: 'ai-conn', label: '配置文件', icon: 'mdi:connection' },
+        { group: 'AI助手', key: 'ai', label: '工作细节', icon: 'mdi:robot-outline' }
     ] as const
 
     /** @desc 按 group 聚合栏目（保持声明顺序） */

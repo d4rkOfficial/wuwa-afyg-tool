@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * @desc 上下文用量圈：composer 工具条上紧贴发送按钮的小环，表示**最近一次请求**的 prompt token
+     * @desc 上下文用量圈：composer 左侧功能按钮的圆形外框，表示**最近一次请求**的 prompt token
      * 占该配置「上下文窗口」的比例。
      *
      * - 分子取 `turn-state.svelte.ts` 的 `getLastPromptTokens()`（最近一次请求，不是本轮累计）。
@@ -45,12 +45,12 @@
     )
 </script>
 
-<!-- 用 `size-[18px]` 而不是 `size-4.5`：任意值一定生成 CSS，而这个元素一旦尺寸失效就整个看不见（静默失败） -->
+<!-- 尺寸由调用方通过 class 传入（如 size-full 铺满按钮外框） -->
 <span
     role="img"
     aria-label={label}
     title={label}
-    class={mergeClass(['inline-flex size-[18px] shrink-0 items-center justify-center', className])}
+    class={mergeClass(['inline-flex shrink-0 items-center justify-center', className])}
     style="color: {tone}; {styleProp || ''}"
 >
     <svg viewBox="0 0 20 20" class="size-full -rotate-90">

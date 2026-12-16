@@ -1,5 +1,5 @@
 /**
- * @desc `run_js` 的沙箱 ↔ 宿主消息契约与执行上限。
+ * @desc 代码沙箱的沙箱 ↔ 宿主消息契约与执行上限。
  *
  * 单独成文件的两个理由：
  * 1. Worker 与页面两侧共用同一份类型，避免消息形状漂移；
@@ -22,7 +22,7 @@ export type SandboxToHost =
 
 /**
  * @desc 工具调用桥：沙箱里调工具时由宿主实现。
- * 宿主侧必须是**真正的 `executeTool`** —— 于是危险工具照样弹确认、`requires` 能力校验照样生效。
+ * 宿主侧必须是**真正的 `executeTool`** —— 于是能力门控与阶段守卫照样生效。
  */
 export type SandboxInvoke = (name: string, args: Record<string, unknown>) => Promise<string>
 
@@ -33,6 +33,8 @@ export interface RunScriptRequest {
     toolNames?: string[]
     /** @desc 仅沙箱路径：工具调用桥 */
     invoke?: SandboxInvoke
+    /** @desc 仅沙箱路径：保存过的辅助函数片段（新增片段会在下一次执行前加载进 Worker） */
+    prelude?: string[]
 }
 
 export type RunScriptResult = RunScriptPayload
@@ -41,12 +43,11 @@ export type RunScriptFn = (request: RunScriptRequest) => Promise<RunScriptResult
 /**
  * @desc 单次脚本超时（到点由宿主 `worker.terminate()` 强杀）。
  *
- * 20s 对「脚本里串几次 web_fetch / 批量调工具」明显不够：单次网页抓取本身就可能用到 15s，
- * 一次脚本连抓两三页就超时，脚本明明没写错却被强杀。放宽到 2 分钟，仍保留强制终止兜底。
+ * 批量调用工具、批量绑定 Buff 等任务需要较长执行时间，因此上限为 2 分钟，仍保留强制终止兜底。
  */
 export const RUN_JS_TIMEOUT_MS = 120_000
 
-/** @desc 单次脚本允许的工具调用次数上限（防脚本把确认弹窗刷爆 / 无限循环调工具） */
+/** @desc 单次脚本允许的工具调用次数上限（防脚本无限循环调用工具） */
 export const RUN_JS_MAX_TOOL_CALLS = 50
 
 /** @desc `console` 日志条数上限 */

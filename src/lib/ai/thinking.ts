@@ -3,8 +3,8 @@
  *
  * 为什么要独立成文件：思考强度有两个消费者，口径必须一致 ——
  *   ① 配置文件里的持久化默认（`AiProfile.reasoningEffort`，见 `config.svelte.ts`）
- *   ② 助手弹窗里的会话级覆盖（`session-overrides.svelte.ts`）
- * 两者共用同一套档位，避免「设置里 3 档、弹窗里 4 档」这种半路的类型错配。
+ *   ② 聊天框模型弹窗里的会话级覆盖（`session-overrides.svelte.ts`）
+ * 两者共用同一套档位，避免两处档位不一致。
  *
  * `off` 的语义是**省略思考参数**，而不是发送一个「关」的值：
  *   - Chat Completions：省略 `reasoning_effort`（`client.ts` 里 `if (options.reasoningEffort)` 已按此处理）
@@ -23,7 +23,7 @@ export const THINKING_LEVELS: readonly ThinkingLevel[] = ['off', 'low', 'medium'
 
 /** @desc 档位文案（设置弹窗与助手弹窗共用一份，不各写一遍） */
 export const THINKING_LABELS: Record<ThinkingLevel, string> = {
-    off: '关',
+    off: '不思考',
     low: '低',
     medium: '中',
     high: '高'

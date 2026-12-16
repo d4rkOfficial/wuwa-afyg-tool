@@ -1,1416 +1,356 @@
 # 工具文档（AI 助手、WS 远程接管共用）
 
-> 本文档由 [`scripts/generate-tools-doc.mjs`](../scripts/generate-tools-doc.mjs) 从工具源码自动生成，共 **150** 个工具。
+> 本文档由 [`scripts/generate-tools-doc.mjs`](../scripts/generate-tools-doc.mjs) 从工具源码自动生成，共 **24** 个工具。
 > 新增、修改工具后请重跑：`node scripts/generate-tools-doc.mjs`
 
 AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与执行引擎。
 
-| 通道    | 危险工具                   | 宿主能力依赖工具                   |
-| ------- | -------------------------- | ---------------------------------- |
-| AI 助手 | 受「危险操作权限」策略约束 | 可用 `ask_user`、`web_fetch`       |
-| WS 远程 | 直接放行                   | 无提问界面、网络代理，两工具不可见 |
+工具按六类组织：当前工程操作、笔记与代码沙箱、Agent 相关、工坊、绘制、工程管理、词条集、设置。
 
-声明 `requires` 的工具依赖**宿主能力**：能力缺失时既不进工具清单，直接 exec 也被拒。
+声明 `requires` 的工具依赖宿主能力（askUser、drawHtml、runSubagent）：能力缺失时既不进工具清单，直接执行也被拒。
 
-## 危险工具
+## 当前工程操作
 
-| #   | 工具                            |
-| --- | ------------------------------- |
-| 1   | `create_buff_folder`            |
-| 2   | `rename_buff_folder`            |
-| 3   | `delete_buff_folder`            |
-| 4   | `move_buff_tree_node`           |
-| 5   | `reorder_buff_folder`           |
-| 6   | `delete_buff_conf`              |
-| 7   | `remove_buff_conf_zone`         |
-| 8   | `remove_substat`                |
-| 9   | `kuro_login_with_token`         |
-| 10  | `kuro_logout`                   |
-| 11  | `archive_project`               |
-| 12  | `delete_project`                |
-| 13  | `update_skill`                  |
-| 14  | `delete_skill`                  |
-| 15  | `save_substat_plan`             |
-| 16  | `delete_substat_plan`           |
-| 17  | `sync_substat_plans_from_share` |
-| 18  | `sync_substat_plans_from_kuro`  |
-| 19  | `update_custom_hit`             |
-| 20  | `remove_custom_hit`             |
-| 21  | `unbind_damage_hit`             |
-| 22  | `update_damage_hit`             |
-| 23  | `remove_damage_from_target`     |
-| 24  | `remove_op_block`               |
-| 25  | `format_timeline`               |
-| 26  | `remove_ref_line`               |
+### `phase`
 
-## AI 助手自身（上下文、用量、运行情况）
+感知当前工程所处阶段并切换阶段。阶段顺序：team（编队）→ timeline（排轴）→ buff（增益）→ calculation（拉表）→ config（配置）→ result（结果页）。当前阶段 = 顺序中第一个未锁定的阶段（前面都已锁定、后面都未锁定；全部锁定时为结果页）。action=status 只读取当前阶段与各阶段锁定情况；action=next 锁定当前阶段并切到下一阶段（当前为 config 时切到结果页）；action=prev 解锁上一阶段并切回上一阶段。阶段锁定会阻止后续阶段的写操作，因此写数据前先确认当前阶段。
 
-### `get_ai_context_state`
+| 参数     | 必填 | 类型                         | 说明                                                                                  |
+| -------- | ---- | ---------------------------- | ------------------------------------------------------------------------------------- |
+| `action` | 否   | string（status、next、prev） | status=读取当前阶段（默认）；next=锁定当前阶段并切到下一阶段；prev=解锁上一阶段并切回 |
 
-读取 AI 助手的**上下文管理器**状态：本轮装配进请求的各分段（人设、被动技能、主动技能、工程上下文、变更队列、历史、用户输入）的字符数、估算 token 与占用比例，以及哪些分段被临时禁用。首轮请求前快照为空（hasSnapshot=false）。返回的 id 可直接传给 set_ai_context_segment 临时禁用或恢复。
+### `team`
 
-_无参数_
+读取或修改当前编队。action=get 读取三个槽位的角色、武器、共鸣链（0-6）、武器精炼（0-5）、触发套装与首位声骸；action=catalog 查询可选角色、武器、声骸、套装的准确名称（可带 type 与 query 过滤）；action=recommended_weapons 查询角色推荐武器；action=set 修改一个槽位（slot 1-3），可同时、分别传 character（空串清空）、weapon（空串清空，须与角色武器类型匹配）、chain（0-6）、refinement（0-5）、firstEcho（空串清空）、triggerSets（[{name,pieces}] 整体覆盖，5 件套会自动附带同套 2 件，总有效件数 ≤5）。**编队不完整时先配角色与武器**；链、阶变更可随 team=set 一起写，效果等同条件配置。
 
-### `set_ai_context_segment`
+| 参数            | 必填 | 类型                                                 | 说明                                 |
+| --------------- | ---- | ---------------------------------------------------- | ------------------------------------ |
+| `action`        | 否   | string（get、catalog、recommended_weapons、set）     | 操作类型（默认 get）                 |
+| `type`          | 否   | string（characters、weapons、echoes、echoSets、all） | catalog 时可选的实体类型（默认 all） |
+| `query`         | 否   | string                                               | catalog 时按名称子串过滤             |
+| `characterName` | 否   | string                                               | recommended_weapons 时的角色名       |
+| `slot`          | 否   | number                                               | set 时的槽位 1-3                     |
+| `character`     | 否   | string、null                                         | set 时的角色名；空串或 null 清空槽位 |
+| `weapon`        | 否   | string、null                                         | set 时的武器名；空串或 null 清空     |
+| `chain`         | 否   | number                                               | set 时的共鸣链 0-6                   |
+| `refinement`    | 否   | number                                               | set 时的武器精炼 0-5                 |
+| `firstEcho`     | 否   | string、null                                         | set 时的首位声骸名；空串或 null 清空 |
+| `triggerSets`   | 否   | array                                                | set 时的触发套装整体覆盖列表         |
 
-临时启用、禁用 AI 上下文的某一个分段（只影响当前会话后续请求，不持久化，刷新即恢复）。segmentId 取自 get_ai_context_state 返回的 availableSegmentIds：persona（人设）、passiveSkills（被动技能）、activeSkills（主动技能清单）、context（工程上下文）、changes（变更队列）、history（对话历史）、user（用户输入）。enabled=false 即把该段从后续请求里剔除（用于压缩上下文、排障）；enabled=true 恢复注入。返回切换后的禁用清单。
+### `config`
 
-| 参数        | 必填   | 类型    | 说明                                        |
-| ----------- | ------ | ------- | ------------------------------------------- |
-| `segmentId` | **是** | string  | 上下文分段 id（…）                          |
-| `enabled`   | 否     | boolean | true=恢复注入，false=临时禁用（默认 false） |
+读取或修改当前工程配装配置（config 阶段）。action=get 读取每个角色 5 个声骸的 cost、主词条、副词条与敌人配置；action=set_echo_cost 设置某角色（char 1-3）某个声骸位（slot 1-5）的 cost（3、4/5；改 cost 会重置该声骸主词条）；action=set_main_stat 设置主词条 label（不传 value 用满级默认值，空串清空；可选 label 与 cost 有关）；action=add_substat 追加副词条 label（可选 value，默认中档值）；action=remove_substat 按 idx（0 起）移除副词条；action=update_substat 修改副词条 idx 的数值；action=set_enemy 修改敌人配置（level 等级、defense 防御、dmgReduction 减伤百分比、type 为 BOSS、精英怪、小怪，可同时给多项）；action=set_resistance 修改某元素抗性（element 与 value 百分比数值）。**角色优先使用标准 14 词条**，可用 manage_substat(action="apply", character=…, name="标准14词条") 套用；怪物一般沿用默认不改。
 
-### `reset_ai_context_segments`
+| 参数        | 必填 | 类型                                                                                                                | 说明                                                              |
+| ----------- | ---- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `action`    | 否   | string（get、set_echo_cost、set_main_stat、add_substat、remove_substat、update_substat、set_enemy、set_resistance） | 操作类型（默认 get）                                              |
+| `projectId` | 否   | string                                                                                                              | get 时可跨工程只读的工程 id（不切换当前工程）                     |
+| `char`      | 否   | number                                                                                                              | 角色槽位 1-3                                                      |
+| `slot`      | 否   | number                                                                                                              | 声骸位 1-5                                                        |
+| `cost`      | 否   | number                                                                                                              | 声骸 cost：3、4/5                                                 |
+| `label`     | 否   | string                                                                                                              | 主词条或副词条名称                                                |
+| `value`     | 否   | number                                                                                                              | 数值（主词条、副词条数值或抗性百分比）                            |
+| `idx`       | 否   | number                                                                                                              | 副词条下标（从 0 开始）                                           |
+| `key`       | 否   | string（level、defense、dmgReduction、type）                                                                        | set_enemy 的单字段写法（也支持 enemy 对象）                       |
+| `enemy`     | 否   | object                                                                                                              | set_enemy 的批量写法，可含 level、defense、dmgReduction、type     |
+| `element`   | 否   | string                                                                                                              | set_resistance 的元素名：物理、冷凝、热熔、导电、气动、衍射、湮灭 |
 
-恢复全部被临时禁用的 AI 上下文分段（把所有分段重新纳入后续请求）。只影响当前会话，不动持久化配置。
+### `timeline`
 
-_无参数_
+读取或编辑当前工程排轴（timeline 阶段）。排轴用**短索引**定位：每行行首方括号里的 5 位 token（如 [块 xlm8n]、[线 jidwl]）由内部 id 派生，移动、删除其它项不会改变，所有 block、line、target 参数都填它。action=get 按排轴顺序返回全部操作块、参考线与绑定关系（format=text 默认，json 返回结构化 item 含 pos）；action=add_block 在 track（1-3）追加操作块（key 可用 普攻、重击、闪避、跳跃、共鸣技能、共鸣解放、声骸技能、谐度破坏 或 Q、E、R、F、T 等字母，desc 可空）；action=update_block 改 block 的 key 或 special（none、intro、switchback 变奏入场或切回）；action=remove_block 删除操作块；action=move_block 把 block 移到 position（{pos: 排轴坐标} 或 {anchor: 块短索引, side: before、after, offset?}）；action=add_ref_line 追加参考线；action=move_ref_line 移动 line（左边界起点不可移动，结束线可移动）；action=remove_ref_line 删除参考线（左右边界锚点不可删）；action=timings 查看时间记点；action=enable_timing、disable_timing 启用或禁用参考线记点；action=set_timing 设置已启用记点秒数（mode=auto 按命名自动推导，mode=custom 用 seconds，负数、空清除为 null 未填写）；action=undo、redo 撤销或重做排轴操作；action=format 自动格式化全轴；action=reflow 重排某轨道（track）消除重叠。排轴位置 pos 只是定位坐标、不代表秒数；参考线时间优先取有效记点，否则按命名推导。
 
-### `clear_ai_context_snapshot`
+| 参数        | 必填 | 类型                                                                                                                                                                                           | 说明                                      |
+| ----------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `action`    | 否   | string（get、add_block、update_block、remove_block、move_block、add_ref_line、move_ref_line、remove_ref_line、timings、enable_timing、disable_timing、set_timing、undo、redo、format、reflow） | 操作类型（默认 get）                      |
+| `projectId` | 否   | string                                                                                                                                                                                         | get、timings 时跨工程只读的工程 id        |
+| `format`    | 否   | string（text、json）                                                                                                                                                                           | get 输出格式（默认 text）                 |
+| `track`     | 否   | number                                                                                                                                                                                         | 轨道 1-3                                  |
+| `key`       | 否   | string                                                                                                                                                                                         | 按键名                                    |
+| `desc`      | 否   | string                                                                                                                                                                                         | 操作块描述                                |
+| `block`     | 否   | string                                                                                                                                                                                         | 操作块短索引                              |
+| `special`   | 否   | string（none、intro、switchback）                                                                                                                                                              | 变奏标记                                  |
+| `position`  | 否   | object                                                                                                                                                                                         | 移动位置：{pos} 或 {anchor, side, offset} |
+| `line`      | 否   | string                                                                                                                                                                                         | 参考线短索引                              |
+| `mode`      | 否   | string（auto、custom）                                                                                                                                                                         | set_timing 模式                           |
+| `seconds`   | 否   | number                                                                                                                                                                                         | set_timing custom 秒数（≥0）              |
 
-清空 AI 上下文的分段**快照**（下一次请求前上下文面板显示空态）。用于排障或强制下一轮重建上下文快照；不会清空对话历史（对话历史由界面上的「清空对话历史」按钮处理），也不动用量的会话累计。
+### `timeline_damage`
 
-_无参数_
+读取或修改排轴上的伤害绑定与非直伤（timeline 阶段）。action=damage_list 列出每个已绑定伤害的倍率明细（按排轴顺序，行首编号仅用于阅读）；action=bindings 列出每个操作块、参考线绑定的直伤 hitKey 与非直伤条目（定位解绑、修改用）；action=char_skills 查询某角色可用命中名（character 必填；含角色技能、声骸技能、自定义直伤）；action=custom_hits 列出自定义倍率；action=add_custom_hit 新建自定义直伤（character, name, flatValue、pctValue 至少一个 >0, pctUnit, element, hits, damageTypes 至少 1 个）；action=update_custom_hit 按 character+hitName 修改（可改 newName、flatValue、pctValue、pctUnit、element、hits、damageTypes）；action=remove_custom_hit 删除；action=non_direct_options 获取可绑定的非直伤名称（谐度破坏、震谐响应、骇破响应、恒谐响应、各类效应、电磁爆发）；action=bind 把直伤命中列表 hits:[{character, hitName, hits?}] 整体绑定到 target（操作块或参考线短索引，targetType=block 默认、refLine）；action=bind_non_direct 把非直伤 entries:[{name, layers?, responders?}] 整体绑定到 target；action=unbind 解绑一条直伤（target, hit=hitKey）；action=update_hit 修改一条直伤的倍率、属性、段数（基础类型不可变，否则会改变条目 id）；action=clear_target 清空目标全部伤害绑定。**拉表前先把每条伤害绑定好，并将所有链所有阶的 buff 都绑定，不要因为当前条件不满足就不绑。**
 
-### `get_ai_usage`
+| 参数          | 必填 | 类型                                                                                                                                                                                         | 说明                                                                         |
+| ------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `action`      | 否   | string（damage_list、bindings、char_skills、custom_hits、add_custom_hit、update_custom_hit、remove_custom_hit、non_direct_options、bind、bind_non_direct、unbind、update_hit、clear_target） | 操作类型（默认 damage_list）                                                 |
+| `targetType`  | 否   | string（block、refLine）                                                                                                                                                                     | 目标类型（默认 block）                                                       |
+| `target`      | 否   | string                                                                                                                                                                                       | 目标短索引（操作块或参考线）                                                 |
+| `block`       | 否   | string                                                                                                                                                                                       | target 的兼容别名                                                            |
+| `character`   | 否   | string                                                                                                                                                                                       | 角色名                                                                       |
+| `hitName`     | 否   | string                                                                                                                                                                                       | 命中名、自定义倍率当前名称                                                   |
+| `newName`     | 否   | string                                                                                                                                                                                       | 自定义倍率新名称                                                             |
+| `name`        | 否   | string                                                                                                                                                                                       | 自定义倍率名、非直伤名                                                       |
+| `flatValue`   | 否   | number                                                                                                                                                                                       | 固定值                                                                       |
+| `pctValue`    | 否   | number                                                                                                                                                                                       | 百分比数值                                                                   |
+| `pctUnit`     | 否   | string（...PCT_UNITS）                                                                                                                                                                       | 百分比单位                                                                   |
+| `element`     | 否   | string（物理、冷凝、热熔、导电、气动、衍射、湮灭）                                                                                                                                           | 伤害属性                                                                     |
+| `hits`        | 否   | array、number                                                                                                                                                                                | bind 时为直伤命中列表 [{character, hitName, hits?}]；update_hit 时为段数整数 |
+| `damageTypes` | 否   | array                                                                                                                                                                                        | 自定义倍率的伤害类型（至少 1 个）                                            |
+| `hit`         | 否   | string                                                                                                                                                                                       | unbind、update_hit 的 hitKey（见 bindings）                                  |
+| `ratio`       | 否   | string                                                                                                                                                                                       | update_hit 的新倍率串                                                        |
+| `entries`     | 否   | array                                                                                                                                                                                        | bind_non_direct 的非直伤条目列表                                             |
 
-读取 AI 助手的 **token 与缓存命中用量**：本轮（turn）合计、本会话（session）累计，含 prompt、completion、total token、缓存命中与未命中 token、缓存命中率、请求数与其中「无服务商 usage、走本地估算回退」的请求数。字段缺失时返回 null（界面显示「—」，绝不臆造），estimatedRequests>0 说明有请求是本地估算值，不能当计费依据。
+### `buff`
 
-_无参数_
+读取或管理当前工程的 Buff 配置与 Buff 文件夹（buff 阶段）。action=list 列出全部工程 Buff 配置（每项含序号 no、名称、作用范围、是否全局、规则、乘区条数；可传 zoneId 只筛选含该乘区的配置）；action=detail 查看某条配置完整详情（zones 乘区列表、引用、条件、rules、绑定的伤害条目）；action=create 新建空 Buff 配置（name）；action=rename 重命名（buffConf,name）；action=duplicate 复制（buffConf,customName?）；action=delete 删除（buffConf，会清理其所有条目绑定）；action=set_zone 设置乘区数值（buffConf,zoneId,value,override?；zoneId 不存在会自动创建；override=true 表示覆盖其它 Buff 同乘区）；action=set_zone_ref 设置乘区引用转模（buffConf,zoneId,ref 对象或 null 清除；ref 含 targetZoneId、pct、characterIdx(1-3)/threshold、lower、upper、discrete、divisor、multiplier）；action=remove_zone 删除乘区；action=set_zone_condition 设置乘区级条件（condition 仅 elements、damageTypes，类内或、类间与；传 null 清除）；action=get_zone_condition 读取乘区级条件；action=set_rules 设置整块 Buff 规则（rules 数组或 null 清除；规则类型 chain、refinement、damageNameRegex、zoneCompare、enemyType、buffActive，全部 AND、同类只能一条）；action=set_scope 设置作用范围（all=通用含效应，或槽位数组 [1,3]；[1,2,3] 为全队不含效应）；action=import 从主页 Buff 集导入实体（entityType: character、weapon、echo、1set、2set、3set、4set、5set，entityName）；action=tree 查看 Buff 文件夹树（global、nonGlobal）；action=folder_create（name,tabs? tab=global、nonGlobal，parentFolderId?）、folder_rename（folderId,name）、folder_delete（folderId）、folder_move（nodeId,targetFolderId?）、folder_reorder（folderId,delta=±1）。支持的乘区 id：atkFlat、atkPct、hpFlat、hpPct、defFlat、defPct、recharge、offTuneBuildupRate、critRate、critDmg、bonusDmg、deepenDmg、dmgTakenInc、finalDmg、specialFinal1、specialFinal2、extraRatio、defDown、resDown、resPen、defPen、dmgRedPen、enemyDmgReduction、effectCoeff、tuneBreakBoost、enemyCoeff、tuneStrainLayer、unisonBoonLayer；旧 id customFinalDmg、customFinalDmgMul 自动重映射。**不理解某个 Buff 的效果或条件时，用 workshop_game(action="info") / workshop_data 查实体文案，不要臆测。**
 
-### `get_ai_turn_state`
+| 参数             | 必填 | 类型                                                                                                                                                                                                                                                 | 说明                                            |
+| ---------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `action`         | 否   | string（list、detail、create、rename、duplicate、delete、set_zone、set_zone_ref、remove_zone、set_zone_condition、get_zone_condition、set_rules、set_scope、import、tree、folder_create、folder_rename、folder_delete、folder_move、folder_reorder） | 操作类型（默认 list）                           |
+| `buffConf`       | 否   | number、string                                                                                                                                                                                                                                       | 工程 Buff 配置序号（从 1 开始）或 id            |
+| `name`           | 否   | string                                                                                                                                                                                                                                               | Buff 配置名称、文件夹名                         |
+| `customName`     | 否   | string                                                                                                                                                                                                                                               | duplicate 的新名称                              |
+| `zoneId`         | 否   | string                                                                                                                                                                                                                                               | 乘区 id（支持旧 id 重映射）                     |
+| `value`          | 否   | number                                                                                                                                                                                                                                               | 数值                                            |
+| `override`       | 否   | boolean                                                                                                                                                                                                                                              | 是否覆盖其它 Buff 同乘区                        |
+| `ref`            | 否   | object、null                                                                                                                                                                                                                                         | 引用转模定义或 null 清除                        |
+| `condition`      | 否   | object、null                                                                                                                                                                                                                                         | 乘区级条件（elements、damageTypes）或 null 清除 |
+| `rules`          | 否   | array、null                                                                                                                                                                                                                                          | Buff 级规则数组或 null 清除                     |
+| `scope`          | 否   | string、array                                                                                                                                                                                                                                        | "all" 或槽位数组 [1-3]                          |
+| `entityType`     | 否   | string                                                                                                                                                                                                                                               | import 的实体类型                               |
+| `entityName`     | 否   | string                                                                                                                                                                                                                                               | import 的实体名                                 |
+| `tab`            | 否   | string（global、nonGlobal）                                                                                                                                                                                                                          | folder_create 的页签                            |
+| `parentFolderId` | 否   | string                                                                                                                                                                                                                                               | folder_create 的父文件夹 id                     |
+| `folderId`       | 否   | string                                                                                                                                                                                                                                               | 文件夹 id                                       |
+| `nodeId`         | 否   | string                                                                                                                                                                                                                                               | folder_move 的节点 id（文件夹或 Buff）          |
+| `targetFolderId` | 否   | string                                                                                                                                                                                                                                               | folder_move 的目标文件夹 id（省略=根）          |
+| `delta`          | 否   | number                                                                                                                                                                                                                                               | folder_reorder 的 -1 上移、1 下移               |
 
-读取 AI 助手的**实时运行情况**：是否正在请求、当前阶段（思考中、收到流式文本、正在调用工具、等待工具结果、空闲）、已耗时、当前工具名与补充说明、长任务模式状态（是否开启、目标、已自动继续次数），以及本轮已发生的工具调用列表（名称、参数、耗时、成败、结果梗概）。用于自检卡在哪一步或复盘本轮调用了哪些工具。
+### `table`
 
-_无参数_
+读取或修改当前工程拉表（calculation 阶段）。action=entries 获取伤害条目（按时间轴顺序，每项含序号 no、id、角色、显示名、倍率、属性、伤害类型、已绑 Buff 名）；action=rename_entry 修改伤害条目显示名（entry,name，空串恢复默认）；action=bind_buff 把一条工程 Buff 配置绑定到伤害条目（entry,buffConf 都填序号）；action=unbind_buff 解除绑定（entry,buffConf）；action=buff_sources 查看该条目受哪些跨角色 Buff 影响以及是否已绑定（entry）；action=history 查看撤销、重做状态；action=undo、action=redo 撤销或重做表格变更（只回退表格，不动排轴与词条）。**批量绑定建议在 sandbox 里写代码循环调用本工具**；所有链所有阶的 Buff 都要绑定，不要因为条件不满足就不绑。
 
-### `set_work_summary`
+| 参数       | 必填 | 类型                                                                                       | 说明                                    |
+| ---------- | ---- | ------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `action`   | 否   | string（entries、rename_entry、bind_buff、unbind_buff、buff_sources、history、undo、redo） | 操作类型（默认 entries）                |
+| `entry`    | 否   | number、string                                                                             | 伤害条目序号（1 起）或 id               |
+| `name`     | 否   | string                                                                                     | rename_entry 的新显示名（空串恢复默认） |
+| `buffConf` | 否   | number、string                                                                             | 工程 Buff 配置序号（1 起）或 id         |
 
-更新「当前工作摘要」—— 显示在助手悬浮窗标题上、给用户看的一句话。**每轮回复开始前先调用它**（这是硬性要求，见 system 的「当前工作摘要」段）：用一句话概括正在做什么、进行到哪一步。它面向用户而非自己的备忘，不要写寒暄、过程或本次回答的结论。仍在做同一件事就沿用以求稳定，转向新任务才改写。
+### `result`
 
-| 参数      | 必填   | 类型   | 说明                                                                                      |
-| --------- | ------ | ------ | ----------------------------------------------------------------------------------------- |
-| `summary` | **是** | string | 一句话工作摘要（建议 10~30 字），例如「给椿配装，正在对比两把武器」。传空串表示清空摘要。 |
+读取当前或指定工程的计算结果。action=summary 返回伤害结果摘要：每项含 id、显示名、角色、属性、段数、总伤害、单段伤害，以及全队总伤害；可用 summaryOnly=true 只取总计、groupBy="character" 按角色汇总、character 只统计某角色；action=breakdown 查询单条伤害的完整乘区溯源（entryId 来自 summary，返回每段伤害与各乘区数值、来源、贡献、倍率因子拆解）；action=analysis 返回数据分析：总伤害、DPS、各角色占比、直伤类型占比、分段 DPS、三种副词条贡献算法与标准 14 词分、各 Buff 对角色直伤的移除损失贡献。projectId 可选，传了只读该工程且不切换当前工程。**完成拉表后让用户验收结果前先读 summary、analysis 核对。**
 
-### `set_long_task`
+| 参数          | 必填 | 类型                                   | 说明                                        |
+| ------------- | ---- | -------------------------------------- | ------------------------------------------- |
+| `action`      | 否   | string（summary、breakdown、analysis） | 操作类型（默认 summary）                    |
+| `projectId`   | 否   | string                                 | 可选：跨工程只读的工程 id（不切换当前工程） |
+| `summaryOnly` | 否   | boolean                                | summary 时只返回总计                        |
+| `groupBy`     | 否   | string（entry、character）             | summary 聚合方式（默认 entry）              |
+| `character`   | 否   | string                                 | summary 时只统计该角色（按显示名精确匹配）  |
+| `entryId`     | 否   | string                                 | breakdown 的伤害条目 id                     |
 
-开启、关闭「长任务模式」。开启后，如果你一次回复结束但任务还没做完，系统会自动追加一条「继续推进」的提示让回合继续，你不需要让用户反复说「继续」；只有当你确认**整个任务已经完成**（或确认无法继续）时，才调用本工具传 enabled=false 关闭它。适用于需要多轮工具往返、大批量处理、长文档分析等一次回复做不完的任务；普通问答不要开启。用户按停止按钮会立即结束该状态。
+## 笔记与代码沙箱
 
-| 参数      | 必填   | 类型    | 说明                                                                             |
-| --------- | ------ | ------- | -------------------------------------------------------------------------------- |
-| `enabled` | **是** | boolean | true=开启长任务模式，false=关闭（任务完成时务必关闭）                            |
-| `note`    | 否     | string  | 可选：一句话说明当前长任务的目标、进度（会显示在状态行，并用于自动继续时的提示） |
+### `note`
 
-### `get_share_cooldown`
+读写 Agent 笔记 KV（默认临时笔记，仅当前对话内存有效；scope="persist" 才写入持久化笔记，首次持久化会请求用户同意）。用于存储用户偏好、命名口径、长任务备忘、从资料确认的结论等。action=list 列出临时与持久化笔记（可用 scope 只列一侧）；action=get 读取一条（key，scope 省略时先查临时再查持久化）；action=set 写入（key,value,scope 默认 temp；value 可为字符串或 JSON 值）；action=delete 删除一条（key,scope 默认 temp）；action=clear 清空一侧（scope 默认 temp；持久化需同意）。**默认用临时笔记；只有用户明确要求或用户同意持久化时才用 persist。**
 
-读取工程「分享」的 10 分钟频率限制状态：是否处于冷却中、剩余毫秒与 mm:ss 文案、冷却时长常量。分享本身是上传+本地导出动作，需用户在工程侧边栏右键发起（AI、WS 不代发），本工具只用于告知用户还要等多久。
+| 参数     | 必填 | 类型                                         | 说明                                                      |
+| -------- | ---- | -------------------------------------------- | --------------------------------------------------------- |
+| `action` | 否   | string（list、get、set、delete、clear）      | 操作类型（默认 list）                                     |
+| `key`    | 否   | string                                       | 笔记键名                                                  |
+| `value`  | 否   | string、number、boolean、object、array、null | set 时保存的值                                            |
+| `scope`  | 否   | string（temp、persist）                      | 笔记范围：temp 临时（默认）、persist 持久化（需用户同意） |
 
-_无参数_
+### `sandbox`
 
-## AI 助手 · 交互
+在当前 JS 沙箱里运行脚本、保存复用函数（默认临时沙箱；scope="persist" 保存的片段会持久化，首次需用户同意）。沙箱跨调用保留 globalThis，可定义函数并复用；脚本里所有可用工具都注入为全局函数（也可用 tools.xxx），用 await 调用并直接拿 data（失败 throw），可写顶层 await 与 return 返回结果；console.log 日志会一并回传；沙箱没有 DOM、网络、存储和密钥。action=run 执行 code（可用之前 save 的片段；上限 20000 字符输出、120 秒超时、50 次工具调用）；action=save 保存可复用片段（name,code,scope 默认 temp）；action=get 读取片段（name,scope 可省略）；action=list 查看临时、持久化片段和运行状态；action=delete 删除片段（name,scope）；action=clear 清空片段（scope 默认 temp，持久化需同意）。**做批量计算、批量绑定 buff、批量配置时优先写 JS 代码在沙箱里处理，而不是逐条调用工具。**
+
+| 参数     | 必填 | 类型                                          | 说明                                                      |
+| -------- | ---- | --------------------------------------------- | --------------------------------------------------------- |
+| `action` | 否   | string（run、save、get、list、delete、clear） | 操作类型（默认 run）                                      |
+| `code`   | 否   | string                                        | run 时执行的 JS 脚本、save 时的函数片段源码               |
+| `name`   | 否   | string                                        | save、get、delete 的片段名                                |
+| `scope`  | 否   | string（temp、persist）                       | 片段范围：temp 临时（默认）、persist 持久化（需用户同意） |
+
+## Agent 相关
+
+### `set_summary`
+
+更新「当前工作摘要」——显示在助手头部、给用户看的一句话。每轮开始或工作阶段变化时调用：用一句话概括正在做什么、进行到哪一步（建议 10~30 字）。它是给用户看的进度说明，不要写寒暄或结论；仍在做同一件事就沿用。传空串清空。
+
+| 参数      | 必填   | 类型   | 说明           |
+| --------- | ------ | ------ | -------------- |
+| `summary` | **是** | string | 一句话工作摘要 |
+
+### `set_goal`
+
+设置或结束当前目标（goal）。设置后目标处于激活状态：当你在一次回复中停止调用工具但目标未完成时，系统会自动追加「继续推进」提示，直到你调用 status="done" 结束，因此适合多步骤任务（例如用户用文字描述整条轴并要求完成拉表）。用法：status="active"（默认）并传 text 设置、更新目标；status="done" 表示整个目标已经完成并停止自动继续；status="clear" 清空目标。**目标完成时务必调用 status="done"**，不要无限自动继续。
+
+| 参数     | 必填 | 类型                          | 说明                                               |
+| -------- | ---- | ----------------------------- | -------------------------------------------------- |
+| `text`   | 否   | string                        | 目标正文（设置、更新目标时填写）                   |
+| `status` | 否   | string（active、done、clear） | active=设置、保持激活；done=完成并停止；clear=清空 |
+
+### `manage_memory`
+
+管理你自己的上下文记忆。action=status 查看当前上下文分段（名称、启用、字符数、估算 token、占比）、用量、禁用的分段、最近一次压缩记录、工作摘要与目标；action=compact 压缩历史（把较旧历史交给模型摘要成一段系统提示并替换，失败会报错且不改历史）；action=toggle_segment 临时启用、禁用一个上下文分段（segmentId 见 status 返回，enabled=false 表示后续请求不注入该段）；action=reset_segments 恢复全部临时禁用的分段。
+
+| 参数        | 必填 | 类型                                                      | 说明                                                                                                                 |
+| ----------- | ---- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `action`    | 否   | string（status、compact、toggle_segment、reset_segments） | 操作类型（默认 status）                                                                                              |
+| `segmentId` | 否   | string                                                    | toggle_segment 的分段 id（persona、passiveSkills、activeSkills、context、workSummary、goal、changes、history、user） |
+| `enabled`   | 否   | boolean                                                   | toggle_segment 时 true=启用，false=禁用                                                                              |
+
+### `subagent`
+
+管理子代理（独立上下文的代理）：它们只看到你传入的 prompt 与 context，工具调用与中间过程不会污染你的上下文，只把最终结果返回给你。action=run 同步运行一个子代理并返回最终结果（prompt 必填，context 可选：把子代理需要知道的项目状态、资料粘贴进来，allowTools 可限制可用工具名，maxRounds 可限制工具轮次）；action=start 后台启动一个子代理并立即返回 id；action=status 查看全部或某个 id 的状态、结果；action=wait 等待指定 id（省略等全部运行中的）完成并返回结果；action=cancel 取消运行中的子代理；action=close 移除已结束的子代理记录（运行中的会先取消）；action=list 列出全部子代理。最多同时运行 4 个子代理。**适合把独立查证、批量计算、资料整理等子任务委托出去以节省上下文；子代理不会替你向用户提问，也不会修改聊天绘制块。**
+
+| 参数         | 必填 | 类型                                                    | 说明                                                           |
+| ------------ | ---- | ------------------------------------------------------- | -------------------------------------------------------------- |
+| `action`     | 否   | string（run、start、status、wait、cancel、close、list） | 操作类型（默认 run）                                           |
+| `prompt`     | 否   | string                                                  | 子代理任务说明（必须自包含；子代理看不到当前对话）             |
+| `context`    | 否   | string                                                  | 可选：提供给子代理的额外上下文（项目状态、资料、约束等）       |
+| `allowTools` | 否   | array                                                   | 可选：限制子代理只能使用的工具名列表；省略则继承当前大部分工具 |
+| `maxRounds`  | 否   | number                                                  | 可选：子代理工具轮次上限                                       |
+| `name`       | 否   | string                                                  | 可选：子代理名称                                               |
+| `id`         | 否   | string                                                  | status、wait、cancel、close 的子代理 id                        |
 
 ### `ask_user`
 
-向用户提出一个或多个结构化问题，并阻塞当前回合直到用户作答完毕。界面是**逐题问答**：每题可「上一题、下一题、忽略本题」，最后一题或任意时刻可「提交」；用户提交或放弃后你才会拿回控制权，期间不要假设用户已经看到或已经作答。 题型与结果里 values 的取值约定： - boolean（是否型）：界面显示「是、否」，values 为 ["yes"] 或 ["no"]，请不要给它 options。 - single（单选型）：values 为 [某个选项 value] 或 [用户自定义输入原文]；默认允许自定义输入。 - multi（多选型）：values 为 [选项 value, …]（可能为空），用户的自定义输入原文追加在末尾；默认允许自定义输入。 - 「其它」由界面保证只出现一次：你在 options 里已经写了「其它」（label 或 value 命中「其它、其他、other、custom、自定义」）时，界面**不会再补一行**，而是让那一项自己展开输入框（此时 answers[].values 里是用户输入的原文）；你没写时界面才补一行「其它」。 什么时候该用： - 缺少只有用户知道的关键信息（目标、偏好、业务含义、外部约束），且不打算为了猜而做无用功； - 存在多个都合理的实现方向，需要用户拍板（例如「要配置工程 Buff，还是管理主页 Buff 集」「用哪种出图方式」）； - 需求内部有冲突、歧义，必须先澄清再动手。 什么时候不该用： - 能自己查到的（工具清单、工程状态、文档里已有的），先自己查，不要把查询工作推给用户； - 不要拿它当「危险操作二次确认」——危险操作有专门的确认机制（工具的 dangerous 标记），用它只会无谓地打断用户一次。 结果约定： - answers 是逐题作答数组，含补全后的 id、type、skipped、values、custom（用户自定义输入原文）。 - 用户可以「忽略本题」（或提交时未答非必答题）：必须逐题检查 skipped，skipped=true 时 values 为空数组——不要臆造被跳过的答案，也不要把「没答」当成「默认值」。 - submitted=false 表示用户中途放弃、面板被关闭或本轮被取消：此时应当停止当前方案并直接询问用户下一步，不要自动重试同一个问题组。 - 额外字段 notes 记录了入参被改写过什么（补 id、改写重复 id、忽略 boolean 的 options、截断超长文本），有内容时请据此修正下次调用。
+向用户提出一组**填空题**（只支持填空题，不要问是否题，也不要出单选题、多选题；需要多行结构化填写时改用 ask_table）。参数 questions:[{id?, question, description?, placeholder?, required?}]，最多 20 题；用户逐题填写后一次性返回 answers:[{id, question, answer, skipped}] 与 submitted；用户放弃时 submitted=false。适合询问只有用户才知道的事实、偏好、名称、数值口径等；能自己查到的先用工具查。
 
-| 参数          | 必填   | 类型   | 说明                                                                                                         |
-| ------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------ |
-| `title`       | 否     | string | 整组问题的标题（可选，显示在问答面板顶部），例如「需要你确认两件事」                                         |
-| `description` | 否     | string | 为什么问这些（可选，显示在标题下方），简要说明背景即可                                                       |
-| `questions`   | **是** | array  | 问题组，按顺序逐题提问，最多 20 题（与 Schema 的 maxItems 一致，便于模型预判规模）。每题一个对象，见 items。 |
+| 参数          | 必填   | 类型   | 说明                 |
+| ------------- | ------ | ------ | -------------------- |
+| `title`       | 否     | string | 整组问题标题         |
+| `description` | 否     | string | 为什么问这些（可选） |
+| `questions`   | **是** | array  |                      |
 
-## buff-tree
+### `ask_table`
 
-### `list_buff_tree`
+向用户丢出一张**待填表格**（最多 10 行、3 列），适合一次性收集结构化信息或让用户补齐、修正已知表格。参数 columns 为列名数组（1-3 列），rows 为初始行（1-10 行，每行最多 3 个单元格字符串；可预填已知内容，留空让用户补全）。用户提交后返回 columns 与填写后的 rows（submitted=false 表示用户放弃）。不要用它问是否题；普通少量填空题用 ask_user。
 
-查看当前工程的两个 Buff 根（global、nonGlobal）的文件夹与 Buff 全名。文件夹有 id、name、path，Buff 有 id、full name、short name；用于定位后再调用文件夹管理工具。
-
-_无参数_
-
-### `create_buff_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-在当前工程 Buff 树新建文件夹（最多两级）。name 只能是短名，不能含反斜杠；parentFolderId 省略则建在根。
-
-| 参数             | 必填   | 类型   | 说明                              |
-| ---------------- | ------ | ------ | --------------------------------- |
-| `name`           | **是** | string | 文件夹短名（不能含 \）            |
-| `tab`            | 否     | string | global、nonGlobal，默认 nonGlobal |
-| `parentFolderId` | 否     | string | 可选：父文件夹 id（最多两级）     |
-
-### `rename_buff_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-重命名当前工程 Buff 文件夹（只改短名；后代 Buff 全名会级联更新）。
-
-| 参数       | 必填   | 类型   | 说明                                |
-| ---------- | ------ | ------ | ----------------------------------- |
-| `folderId` | **是** | string | 文件夹 id（用 list_buff_tree 获取） |
-| `name`     | **是** | string | 新短名（不能含 \）                  |
-
-### `delete_buff_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除当前工程非全局 Buff 文件夹（含其中 Buff，递归删除；全局树受保护）。
-
-| 参数       | 必填   | 类型   | 说明      |
-| ---------- | ------ | ------ | --------- |
-| `folderId` | **是** | string | 文件夹 id |
-
-### `move_buff_tree_node`
-
-> **危险工具**：执行后不可轻易撤销
-
-把当前工程的一个文件夹或 Buff 移到目标容器（targetFolderId 省略则移到所在根目录）。保持同一 global、nonGlobal 页签；移动后 Buff 全名级联更新。
-
-| 参数             | 必填   | 类型   | 说明                           |
-| ---------------- | ------ | ------ | ------------------------------ |
-| `nodeId`         | **是** | string | 文件夹 id 或 Buff id           |
-| `targetFolderId` | 否     | string | 可选：目标文件夹 id；省略 = 根 |
-
-### `reorder_buff_folder`
-
-> **危险工具**：执行后不可轻易撤销
-
-把当前工程某个文件夹在同级上移、下移一位（delta = -1 上移，1 下移）。
-
-| 参数       | 必填   | 类型   | 说明            |
-| ---------- | ------ | ------ | --------------- |
-| `folderId` | **是** | string | 文件夹 id       |
-| `delta`    | **是** | number | -1 上移、1 下移 |
-
-## 拉表
-
-### `get_damage_entries`
-
-获取当前工程的伤害条目（拉表）：**按条目在时间轴上的顺序**逐条给出「**序号**、归属角色、显示名、**倍率**、属性、伤害类型、已绑 Buff 名、**稳定条目 id**」。行首方括号里的数字就是序号，增删改（bind_buff_conf_to_entry、rename_damage_entry、get_damage_entry_buff_sources）填它。行尾 id 与 get_result_summary 的 entryId 同源，可用来在「伤害条目 ↔ 倍率 ↔ 计算结果」之间可靠关联；乘区与引用明细用 get_buff_conf_detail、get_damage_entry_buff_sources 按需查。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。
-
-| 参数        | 必填 | 类型                 | 说明                                                                        |
-| ----------- | ---- | -------------------- | --------------------------------------------------------------------------- |
-| `projectId` | 否   | string               | 可选：工程 id；传了则只读该工程，不切换活动工程                             |
-| `format`    | 否   | string（text、json） | 输出格式：text（默认）或 json（结构化 items，字段含 no、id、ratioValue 等） |
-
-### `rename_damage_entry`
-
-修改伤害条目的显示名（按 get_damage_entries 的**序号**）。只改 AI、界面看到的 displayName，不改底层命中 id、倍率或 Buff 绑定；传空串恢复默认显示名。
-
-| 参数    | 必填   | 类型   | 说明                                             |
-| ------- | ------ | ------ | ------------------------------------------------ |
-| `entry` | **是** | number | 伤害条目序号（见 get_damage_entries 的「[NN]」） |
-| `name`  | **是** | string | 新显示名（空串=恢复默认）                        |
-
-### `get_buff_confs`
-
-获取工程 Buff 配置清单（一行一条）：行首方括号里的数字就是**序号**（create、rename、delete、绑定、乘区工具都填它）、名称、作用范围（all=通用、全队、仅效应、角色号）、是否全局默认、生效条件、乘区条数。**不含各乘区的数值、引用**——那部分用 get_buff_conf_detail 按需查；某条目绑了哪些 Buff 见 get_damage_entries。可选 zoneId：只列出含该乘区的配置，并在每项附带命中乘区的数值、引用摘要；不传则返回全量清单。
-
-| 参数        | 必填 | 类型                 | 说明                                                                              |
-| ----------- | ---- | -------------------- | --------------------------------------------------------------------------------- |
-| `projectId` | 否   | string               | 可选：工程 id；传了则只读该工程，不切换活动工程                                   |
-| `zoneId`    | 否   | string               | 可选：乘区 id（如 atkPct、critRate，旧 id 会自动重映射）；只返回含该乘区的配置    |
-| `format`    | 否   | string（text、json） | 输出格式：text（默认）或 json（结构化 items，字段含 no、id、scope、zoneCount 等） |
-
-### `create_buff_conf`
-
-创建一条空的工程 Buff 配置。返回新配置的**序号**（清单里的第几条，见 get_buff_confs），后续操作用这个序号。
-
-| 参数   | 必填   | 类型   | 说明               |
-| ------ | ------ | ------ | ------------------ |
-| `name` | **是** | string | 工程 Buff 配置名称 |
-
-### `rename_buff_conf`
-
-重命名指定工程 Buff 配置（按**序号**）。
-
-| 参数       | 必填   | 类型   | 说明                                               |
-| ---------- | ------ | ------ | -------------------------------------------------- |
-| `buffConf` | **是** | number | 工程 Buff 配置序号（见 get_buff_confs 的「[NN]」） |
-| `name`     | **是** | string | 新名称                                             |
-
-### `duplicate_buff_conf`
-
-复制指定工程 Buff 配置为一条新配置（按**序号**），可指定新名称（默认“原名 复制”）。返回新配置的序号。
-
-| 参数         | 必填   | 类型   | 说明                        |
-| ------------ | ------ | ------ | --------------------------- |
-| `buffConf`   | **是** | number | 要复制的 工程 Buff 配置序号 |
-| `customName` | 否     | string | 新集名称（可空）            |
-
-### `delete_buff_conf`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除指定工程 Buff 配置（按**序号**，同时清理它对所有条目的绑定）。
-
-| 参数       | 必填   | 类型   | 说明               |
-| ---------- | ------ | ------ | ------------------ |
-| `buffConf` | **是** | number | 工程 Buff 配置序号 |
-
-### `bind_buff_conf_to_entry`
-
-把指定工程 Buff 配置绑定到指定伤害条目（该条目计算时生效）。两个参数都填**序号**：条目序号见 get_damage_entries，工程 Buff 配置序号见 get_buff_confs。
-
-| 参数       | 必填   | 类型   | 说明                                               |
-| ---------- | ------ | ------ | -------------------------------------------------- |
-| `entry`    | **是** | number | 伤害条目序号（见 get_damage_entries 的「[NN]」）   |
-| `buffConf` | **是** | number | 工程 Buff 配置序号（见 get_buff_confs 的「[NN]」） |
-
-### `unbind_buff_conf_from_entry`
-
-把指定工程 Buff 配置从指定伤害条目解除绑定（两个参数都填**序号**）。
-
-| 参数       | 必填   | 类型   | 说明               |
-| ---------- | ------ | ------ | ------------------ |
-| `entry`    | **是** | number | 伤害条目序号       |
-| `buffConf` | **是** | number | 工程 Buff 配置序号 |
-
-### `get_condition_profile`
-
-获取链、阶配置（每个角色的共鸣链 0-6 与武器精炼 0-5，0=未精炼）。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程；省略则读活动工程。
-
-| 参数        | 必填 | 类型   | 说明                                            |
-| ----------- | ---- | ------ | ----------------------------------------------- |
-| `projectId` | 否   | string | 可选：工程 id；传了则只读该工程，不切换活动工程 |
-
-### `set_chain`
-
-设置指定角色槽位（1-3）的共鸣链数（0-6）。
-
-| 参数    | 必填   | 类型   | 说明         |
-| ------- | ------ | ------ | ------------ |
-| `slot`  | **是** | number | 角色槽位 1-3 |
-| `value` | **是** | number | 链数 0-6     |
-
-### `set_refinement`
-
-设置指定角色槽位（1-3）的武器精炼阶数（0-5，0=未精炼、不触发专武 1-5 阶 buff）。
-
-| 参数    | 必填   | 类型   | 说明            |
-| ------- | ------ | ------ | --------------- |
-| `slot`  | **是** | number | 角色槽位（1-3） |
-| `value` | **是** | number | 阶数 0-5        |
-
-### `import_buff_set_entity_to_project`
-
-把主页 Buff 集中指定实体（角色、武器、首位声骸、套装）的全部 Buff 导入当前工程 Buff 配置（保留实体归属，导入后可再绑定到伤害条目）。entityType 取值：character、weapon、echo、1set、2set、3set、4set、5set。
-
-| 参数         | 必填   | 类型   | 说明     |
-| ------------ | ------ | ------ | -------- |
-| `entityType` | **是** | string | 实体类型 |
-| `entityName` | **是** | string | 实体名称 |
-
-### `get_buff_conf_detail`
-
-获取指定工程 Buff 配置的完整详情：作用范围、是否全局、生效条件（链、阶硬门槛 + 属性、类型条件）、每个乘区条目（zoneId、数值、是否覆盖、引用、**各自的乘区级条件**）及其生效角色槽位。同一乘区可有多条，每条各自判定条件后相加；覆盖唯一（同一乘区仅一个覆盖条目）。
-
-| 参数        | 必填   | 类型   | 说明                                               |
-| ----------- | ------ | ------ | -------------------------------------------------- |
-| `buffConf`  | **是** | number | 工程 Buff 配置序号（见 get_buff_confs 的「[NN]」） |
-| `projectId` | 否     | string | 可选：工程 id；传了则只读该工程，不切换活动工程    |
-
-### `set_buff_conf_zone`
-
-设置工程 Buff 配置内指定乘区的数值（百分数乘区填数值，如 15 表示 15%）。zoneId 不存在时自动创建。zoneId 可选：atkFlat、atkPct、hpFlat、hpPct、defFlat、defPct、critRate、critDmg、recharge、tuneBreakBoost、offTuneBuildupRate、bonusDmg、deepenDmg、resPen、defPen、defDown、dmgRedPen、resDown、tuneStrainLayer、unisonBoonLayer、finalDmg、dmgTakenInc、specialFinal1、specialFinal2、extraRatio。其中 tuneStrainLayer（集谐干涉层数）与 unisonBoonLayer（同奏增益层数）是层数类 flat 乘区，填层数本身（如 +2 层 → value=2）；集谐干涉层数只允许固定层数、不可配引用、转模，也不能作为引用目标 —— 它挂在**目标、怪物**身上、全队共用一份，不存在「某角色的集谐干涉层数」；同奏增益层数属于角色，可以配引用、转模、也可以作为引用来源。旧 id customFinalDmg、customFinalDmgMul 会被自动重映射为 specialFinal1、specialFinal2（返回值里用 remappedFrom、remapNote 标注）。override 为 true 时该乘区覆盖其它 Buff 的同乘区（extraRatio 不支持覆盖）；同一 Buff 内每个乘区只允许一个覆盖条目，开启时落在该乘区第一条、其余条目自动取消覆盖。
-
-| 参数       | 必填   | 类型    | 说明                                               |
-| ---------- | ------ | ------- | -------------------------------------------------- |
-| `buffConf` | **是** | number  | 工程 Buff 配置序号（见 get_buff_confs 的「[NN]」） |
-| `zoneId`   | **是** | string  | 乘区 id（接受旧 id，会自动重映射）                 |
-| `value`    | **是** | number  | 数值                                               |
-| `override` | 否     | boolean | 可选，是否覆盖其它 Buff 的同乘区                   |
-
-### `set_buff_conf_zone_ref`
-
-设置工程 Buff 配置内指定乘区的引用（跟随某角色的属性按百分比折算），ref 为 null 时清除引用。ref 结构：{"targetZoneId":"引用目标","pct":百分比(离散转模可不写),"characterIdx":槽位 1-3,"threshold":阈值,"lower"、"upper"、"discrete"、"divisor"、"multiplier"可选}。
-
-| 参数       | 必填   | 类型   | 说明                               |
-| ---------- | ------ | ------ | ---------------------------------- |
-| `buffConf` | **是** | number | 工程 Buff 配置序号                 |
-| `zoneId`   | **是** | string | 乘区 id（接受旧 id，会自动重映射） |
-| `ref`      | 否     | object | 引用定义或 null 清除               |
-
-### `remove_buff_conf_zone`
-
-> **危险工具**：执行后不可轻易撤销
-
-从工程 Buff 配置中删除指定乘区（不可恢复；同一乘区的多条贡献条目会全部删除）。乘区 id 接受旧 id（customFinalDmg、customFinalDmgMul 会自动重映射）。
-
-| 参数       | 必填   | 类型   | 说明                               |
-| ---------- | ------ | ------ | ---------------------------------- |
-| `buffConf` | **是** | number | 工程 Buff 配置序号                 |
-| `zoneId`   | **是** | string | 乘区 id（接受旧 id，会自动重映射） |
-
-### `get_buff_conf_zone_condition`
-
-读取某条工程 Buff 配置内指定乘区的**乘区级生效条件**（伤害属性、伤害类型；类内「或」）。只读取，不修改。同一乘区有多条贡献条目时返回第一条的条件，完整逐条清单请用 get_buff_conf_detail。
-
-| 参数        | 必填   | 类型   | 说明                                               |
-| ----------- | ------ | ------ | -------------------------------------------------- |
-| `buffConf`  | **是** | number | 工程 Buff 配置序号（见 get_buff_confs 的「[NN]」） |
-| `zoneId`    | **是** | string | 乘区 id（接受旧 id，会自动重映射）                 |
-| `projectId` | 否     | string | 可选：工程 id；传了则只读该工程，不切换活动工程    |
-
-### `set_buff_conf_zone_condition`
-
-设置某条工程 Buff 配置内指定乘区的**乘区级生效条件**，传 null 清除。只接受 elements（伤害属性）与 damageTypes（伤害类型）两类，可只给其中一类；condition 对象形如 {"elements":["冷凝","热熔"],"damageTypes":["普攻伤害","重击伤害"]}。取值边界：属性取自 game-terms 的 ELEMENTS、伤害类型取自 DAMAGE_TYPES（见参数说明里的完整可选值）。判定规则为**类内「或」、类间「与」**——同类多选任一命中即满足，两类都给了则必须同时满足。链条件（chains）与阶条件（refinements）是整个 Buff 的硬门槛，不允许挂到乘区上（传了会被忽略并回传 strippedKeys），请用 set_buff_conf_rules 设置。生效效果：不满足时仅该乘区不计入，同一条目的其它乘区照常生效。
-
-| 参数        | 必填   | 类型   | 说明                                                   |
-| ----------- | ------ | ------ | ------------------------------------------------------ |
-| `buffConf`  | **是** | number | 工程 Buff 配置序号（见 get_buff_confs 的「[NN]」）     |
-| `zoneId`    | **是** | string | 乘区 id（接受旧 id，会自动重映射）                     |
-| `condition` | 否     | object | 乘区级条件（只认 elements、damageTypes），或 null 清除 |
-
-### `get_damage_entry_buff_sources`
-
-查询某伤害条目的**跨角色影响源**（按**序号**）：本段引用了其它角色的面板（乘区 ref 里 characterIdx 指向他角色）时，作用域指向那个角色、且会改写被引用面板乘区的 Buff —— 这些 Buff 必须用 bind_buff_conf_to_entry 勾到本段才会参与该角色在这一段的面板计算（拉表里它们以「影响源」列、勾选项出现，不是自动生效的）。返回每条影响源的**工程 Buff 配置序号**与名称、被引用角色槽位、被改写的面板乘区。
-
-| 参数        | 必填   | 类型   | 说明                                             |
-| ----------- | ------ | ------ | ------------------------------------------------ |
-| `entry`     | **是** | number | 伤害条目序号（见 get_damage_entries 的「[NN]」） |
-| `projectId` | 否     | string | 可选：工程 id；传了则只读该工程，不切换活动工程  |
-
-### `set_buff_conf_scope`
-
-设置工程 Buff 配置的作用范围：all（通用：三名角色 + 效应伤害）或槽位数组（如 [1,3] 表示仅 1、3 号位；[0,1,2] 是「全队」——只对三名角色生效、不含效应）。全局工程 Buff 配置不可修改范围。
-
-| 参数       | 必填   | 类型          | 说明                 |
-| ---------- | ------ | ------------- | -------------------- |
-| `buffConf` | **是** | number        | 工程 Buff 配置序号   |
-| `scope`    | **是** | string、array | all 或槽位数组 [1-3] |
-
-### `set_buff_conf_rules`
-
-设置工程 Buff 配置的**规则列表**（全部 AND，同时满足才生效；**同一种 kind 只能有一条**），传 null 清除。
-
-| 参数       | 必填   | 类型   | 说明                 |
-| ---------- | ------ | ------ | -------------------- |
-| `buffConf` | **是** | number | 工程 Buff 配置序号   |
-| `rules`    | 否     | array  | 规则数组或 null 清除 |
-
-### `get_table_history`
-
-读取拉表（表格）撤销、重做历史状态：是否可撤销、是否可重做。拉表历史与排轴历史相互独立——本工具只看表格，排轴用 get_timeline_summary 配合 undo_timeline、redo_timeline。
-
-_无参数_
-
-### `undo_table`
-
-撤销上一次**拉表（表格）**变更（工程 Buff 配置增删改、条目↔Buff 绑定、伤害类型勾选等）。只回退表格，不动排轴与词条；排轴请用 undo_timeline。没有可撤销的操作时 ok=false 并给出原因（不会静默成功）。
-
-_无参数_
-
-### `redo_table`
-
-重做上一次被撤销的**拉表（表格）**变更。只影响表格，不动排轴与词条；排轴请用 redo_timeline。没有可重做的操作时 ok=false 并给出原因。
-
-_无参数_
-
-## 配装
-
-### `get_config_summary`
-
-获取配装配置摘要：每个角色的 5 个声骸（cost、主词条、副词条）与敌人配置（类型、等级、防御、减伤、各抗性）。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程；省略则读活动工程。
-
-| 参数        | 必填 | 类型   | 说明                                                        |
-| ----------- | ---- | ------ | ----------------------------------------------------------- |
-| `projectId` | 否   | string | 可选：工程 id（用 list_projects 获取）；省略 = 当前活动工程 |
-
-### `set_echo_cost`
-
-设置指定角色槽位（1-3）第 N 个声骸（1-5）的 cost（3、4/5；改 cost 会重置主词条）。
-
-| 参数   | 必填   | 类型   | 说明         |
-| ------ | ------ | ------ | ------------ |
-| `char` | **是** | number | 角色槽位 1-3 |
-| `slot` | **是** | number | 声骸位 1-5   |
-| `cost` | **是** | number | cost：3、4/5 |
-
-### `set_main_stat`
-
-设置指定角色槽位（1-3）第 N 个声骸（1-5）的主词条。label 须为该声骸 cost 支持的主词条（可选列表与 cost 相关，先 set_echo_cost 或 get_config_summary 查看），传空字符串清空。不传 value 时使用该词条满级默认值。
-
-| 参数    | 必填   | 类型   | 说明                     |
-| ------- | ------ | ------ | ------------------------ |
-| `char`  | **是** | number | 角色槽位 1-3             |
-| `slot`  | **是** | number | 声骸位 1-5               |
-| `label` | 否     | string | 主词条名称，空字符串清空 |
-| `value` | 否     | number | 可选，覆盖默认满级值     |
-
-### `add_substat`
-
-给指定角色槽位（1-3）第 N 个声骸（1-5）追加一条副词条。label 取值：攻击、生命、防御、暴击率、暴击伤害、共鸣效率、治疗加成、攻击%、生命%、防御%（攻击% 等百分比词条）。不传 value 时使用中档默认值。
-
-| 参数    | 必填   | 类型   | 说明                                                   |
-| ------- | ------ | ------ | ------------------------------------------------------ |
-| `char`  | **是** | number | 角色槽位（1-3）                                        |
-| `slot`  | **是** | number | 声骸槽位（1-5）                                        |
-| `label` | **是** | string | 副词条名称                                             |
-| `value` | 否     | number | 可选，覆盖中档默认值（百分数词条填数值，如 8 表示 8%） |
-
-### `remove_substat`
-
-> **危险工具**：执行后不可轻易撤销
-
-移除指定角色槽位（1-3）第 N 个声骸（1-5）的第 idx 条副词条（从 0 开始）。
-
-| 参数   | 必填   | 类型   | 说明                    |
-| ------ | ------ | ------ | ----------------------- |
-| `char` | **是** | number | 角色槽位（1-3）         |
-| `slot` | **是** | number | 声骸槽位（1-5）         |
-| `idx`  | **是** | number | 副词条下标（从 0 开始） |
-
-### `update_substat_value`
-
-修改指定角色槽位（1-3）第 N 个声骸（1-5）第 idx 条副词条（从 0 开始）的数值（百分数词条填数值，如 8 表示 8%）。
-
-| 参数    | 必填   | 类型   | 说明                                     |
-| ------- | ------ | ------ | ---------------------------------------- |
-| `char`  | **是** | number | 角色槽位（1-3）                          |
-| `slot`  | **是** | number | 声骸槽位（1-5）                          |
-| `idx`   | **是** | number | 副词条下标（从 0 开始）                  |
-| `value` | **是** | number | 新数值（百分数词条填数值，如 8 表示 8%） |
-
-### `update_enemy`
-
-修改敌人配置项：level（等级）、defense（防御）、dmgReduction（减伤，数值如 10 表示 10%）、type（BOSS、精英怪、小怪）。
-
-| 参数    | 必填   | 类型                                         | 说明                                                                                                |
-| ------- | ------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `key`   | **是** | string（level、defense、dmgReduction、type） | 要修改的配置项                                                                                      |
-| `value` | **是** | number、string                               | 目标值：level、defense 为数值，dmgReduction 为百分比数值（10 表示 10%），type 为 BOSS、精英怪、小怪 |
-
-### `update_resistance`
-
-修改敌人某元素抗性（百分比数值，如 10 表示 10%）。元素：物理、冷凝、热熔、导电、气动、衍射、湮灭。
-
-| 参数      | 必填   | 类型   | 说明                                             |
-| --------- | ------ | ------ | ------------------------------------------------ |
-| `element` | **是** | string | 元素名：物理、冷凝、热熔、导电、气动、衍射、湮灭 |
-| `value`   | **是** | number | 抗性百分比数值（如 10 表示 10%）                 |
-
-## 库街区
-
-### `get_kuro_state`
-
-查看库街区登录态与声骸数据暂存：是否登录、账号、绑定角色、登录有效性、本地暂存的数据时间与可刷新倒计时。
-
-_无参数_
-
-### `check_kuro_login`
-
-让服务端向上游确认一次库街区登录是否仍有效（即设置里的「检验登录有效性」），返回有效性、原因、账号与绑定角色。
-
-_无参数_
-
-### `refresh_kuro_echo_data`
-
-强制从库街区重新拉取当前绑定角色的声骸数据并写入本地暂存（同一份数据 5 分钟只能刷新一次，冷却期内会报错）。
-
-_无参数_
-
-### `kuro_login_with_token`
-
-> **危险工具**：执行后不可轻易撤销
-
-用库街区 token 登录（用户在库街区 App、H5 里复制的登录凭据；可整段粘贴，服务端会自动提取 token 值）。
-
-| 参数    | 必填   | 类型   | 说明                                                         |
-| ------- | ------ | ------ | ------------------------------------------------------------ |
-| `token` | **是** | string | 库街区 token（可整段粘贴，含 token= 或 JSON 片段会自动提取） |
-
-### `kuro_export_token`
-
-导出当前库街区登录的 token（服务端从 httpOnly cookie 读回，即设置里的「导出 Token」）。
-
-_无参数_
-
-### `kuro_logout`
-
-> **危险工具**：执行后不可轻易撤销
-
-退出库街区登录（同时清除本地声骸数据暂存）。用户要求退出或换账号时使用。
-
-_无参数_
-
-## 面板
-
-### `get_panels_state`
-
-查看当前所有弹窗面板的开关状态（速查、图鉴、设置、配置同步、排轴页按键图标、工坊、角色详情配置、从 Buff 集导入工程 Buff 配置等）。
-
-_无参数_
-
-### `open_panel`
-
-打开或关闭指定弹窗面板：buff-conf-import=从 Buff 集导入工程 Buff 配置。其它 panel 取 get_panels_state 返回的 name（quick-lookup、codex、substat-library、settings、config-sync、keymap-editor、workshop、character-detail、damage-list 等）；open 默认 true。
-
-| 参数    | 必填   | 类型    | 说明                                                         |
-| ------- | ------ | ------- | ------------------------------------------------------------ |
-| `panel` | **是** | string  | buff-conf-import=导入工程 Buff 配置；其它见 get_panels_state |
-| `open`  | 否     | boolean | 打开(true)、关闭(false)，默认 true                           |
-
-## 工程
-
-### `list_projects`
-
-列出所有本地工程（含名称、是否当前活动、是否已归档）。AI 需要了解有哪些工程时调用。
-
-_无参数_
-
-### `get_project_state`
-
-获取工程状态：工程名、队伍（各槽位角色与武器）、各环节锁定情况。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程；省略则读活动工程。AI 动手前应调用以了解现状。要看某一个环节的**内容**，用按时间顺序渲染的摘要工具（比原始工程 JSON 紧凑）：排轴 get_timeline_summary（也支持 projectId）、拉表 get_damage_entries、配装 get_config_summary。
-
-| 参数        | 必填 | 类型   | 说明                                                        |
-| ----------- | ---- | ------ | ----------------------------------------------------------- |
-| `projectId` | 否   | string | 可选：工程 id（用 list_projects 获取）；省略 = 当前活动工程 |
-
-### `get_team`
-
-获取队伍配置摘要（每个槽位的角色、武器、触发套装、声骸）。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程；省略则读活动工程。
-
-| 参数        | 必填 | 类型   | 说明                                                        |
-| ----------- | ---- | ------ | ----------------------------------------------------------- |
-| `projectId` | 否   | string | 可选：工程 id（用 list_projects 获取）；省略 = 当前活动工程 |
-
-### `create_project`
-
-新建一个工程并切换为当前活动工程。
-
-| 参数   | 必填   | 类型   | 说明     |
-| ------ | ------ | ------ | -------- |
-| `name` | **是** | string | 工程名称 |
-
-### `rename_project`
-
-重命名指定工程。
-
-| 参数   | 必填   | 类型   | 说明                                                   |
-| ------ | ------ | ------ | ------------------------------------------------------ |
-| `id`   | **是** | string | 工程 id（用 list_projects 获取）；空字符串表示返回主页 |
-| `name` | **是** | string | 新名称                                                 |
-
-### `set_active_project`
-
-切换当前活动工程（**所有写工具只作用于当前活动工程**）；id 传空字符串返回主页。跨工程任务：只读查询优先用 get_project_state、get_team、get_timeline_summary 的 projectId，不必切换；需要写入时先切到目标工程，操作完再切回原工程，并重新读状态确认。
-
-| 参数 | 必填   | 类型   | 说明                             |
-| ---- | ------ | ------ | -------------------------------- |
-| `id` | **是** | string | 工程 id（用 list_projects 获取） |
-
-### `archive_project`
-
-> **危险工具**：执行后不可轻易撤销
-
-将指定工程归档（从侧边栏隐藏，可在设置-归档管理中恢复）。
-
-| 参数 | 必填   | 类型   | 说明                             |
-| ---- | ------ | ------ | -------------------------------- |
-| `id` | **是** | string | 工程 id（用 list_projects 获取） |
-
-### `unarchive_project`
-
-将已归档工程恢复显示。
-
-| 参数 | 必填   | 类型   | 说明                  |
-| ---- | ------ | ------ | --------------------- |
-| `id` | **是** | string | 要恢复的已归档工程 id |
-
-### `delete_project`
-
-> **危险工具**：执行后不可轻易撤销
-
-永久删除指定工程（不可恢复）。
-
-| 参数 | 必填   | 类型   | 说明                |
-| ---- | ------ | ------ | ------------------- |
-| `id` | **是** | string | 要永久删除的工程 id |
-
-### `clone_project`
-
-克隆指定工程（全部环节）为新工程，新工程名可指定。
-
-| 参数      | 必填   | 类型   | 说明              |
-| --------- | ------ | ------ | ----------------- |
-| `id`      | **是** | string | 要克隆的源工程 id |
-| `newName` | **是** | string | 新工程名称        |
-
-### `lock_phase`
-
-锁定当前活动工程的指定环节（team、timeline、calculation、config）。
-
-| 参数    | 必填   | 类型                                          | 说明                               |
-| ------- | ------ | --------------------------------------------- | ---------------------------------- |
-| `phase` | **是** | string（team、timeline、calculation、config） | 要锁定的环节（锁后其内容不可修改） |
-
-### `unlock_phase`
-
-解锁当前活动工程的指定环节及后续所有环节。
-
-| 参数    | 必填   | 类型                                          | 说明                                 |
-| ------- | ------ | --------------------------------------------- | ------------------------------------ |
-| `phase` | **是** | string（team、timeline、calculation、config） | 要解锁的环节（其后的环节会一并解锁） |
-
-### `get_buff_set_summary`
-
-获取主页的本地 Buff 集概览（不读取工程 Buff 配置）：实体数量、按类型分布、数据来源（工坊同步、自定义）。
-
-_无参数_
-
-## 结果
-
-### `get_result_summary`
-
-基于当前配装、Buff、条件配置计算并返回伤害结果摘要：每个伤害条目的期望伤害（含暴击）与全队总伤害。支持 summaryOnly 只取总计、groupBy:"character" 按角色汇总（带占比）、character 只统计单个角色，减少逐条目输出。可用来回答“这套配置伤害多少”“哪个技能伤害最高”“各角色伤害占比”。
-
-| 参数          | 必填 | 类型                       | 说明                                                              |
-| ------------- | ---- | -------------------------- | ----------------------------------------------------------------- |
-| `projectId`   | 否   | string                     | 可选：工程 id；传了则只读计算该工程，不切换活动工程               |
-| `summaryOnly` | 否   | boolean                    | 只返回总计（以及 groupBy=character 时的角色汇总），省略逐条目明细 |
-| `groupBy`     | 否   | string（entry、character） | 聚合方式：entry（默认，返回逐条目）或 character（按角色汇总）     |
-| `character`   | 否   | string                     | 可选：只统计该角色（按显示名精确匹配）                            |
-
-### `get_result_entry_breakdown`
-
-查询单条伤害结果条目及其全部乘区溯源（每段的数值与来源：基础值、白值、绿值、增伤、加深、易伤·免伤、抗性、防御、集谐、谐度、同奏、终伤、特殊、暴击等乘区，各乘区的 buff 来源与折算贡献。易伤·免伤区把对敌易伤、免伤无视、敌人免伤加算成一个乘区，净值可以为负，封底 0。集谐区只有直伤吃，谐度区只有处决、偏谐响应吃，两者是两个独立乘区）。同时给出倍率因子拆解（factors）：复合倍率（多成分、多段乘数）与额外倍率 buff 各自分摊到的倍率、占比与该因子的**单段**伤害（成分乘数与条目段数已归一到 1 段）；factor.damage × (factor.weight / factor.segmentRatio) 逐因子求和 = 条目期望。entryId 用 get_result_summary 获取。用于回答“这条伤害是怎么算出来的”“哪个 buff 贡献最大”“这条复合倍率的倍率由哪些因子组成、各占多少伤害”“为什么这条伤害偏低”。
-
-| 参数        | 必填   | 类型   | 说明                                            |
-| ----------- | ------ | ------ | ----------------------------------------------- |
-| `entryId`   | **是** | string | 伤害条目 id（get_result_summary 获取）          |
-| `projectId` | 否     | string | 可选：工程 id；传了则只读该工程，不切换活动工程 |
-
-### `get_data_analysis`
-
-查询结果页「数据分析」弹窗的全部分析结果：全队总伤害与 DPS、队伍伤害占比（各角色）、各角色直伤类型占比（普攻、重击、共技、共解等）、三种词条贡献算法（single-loss 单减损、shapley 夏普利、partial-derivative 偏导）的副词条贡献明细，每个角色还带**表级14词分**（standardSubstatPctNorm：把该角色换成「标准 14 词条」方案后的同样分数，可与总分对照），以及**每一条 Buff 对角色直伤的贡献**（按「单独移除该 Buff 后损失多少伤害」衡量：逐条损失 + 每条的逐乘区损失 + 移除全部 Buff 的总损失；逐条损失不可相加）。用于回答“队伍 DPS 多少”“各角色伤害占比”“该优先升什么词条”“我这套词条比标准 14 词好吗”“哪条 Buff 贡献最大”“三算法结论是否一致”。
-
-| 参数        | 必填 | 类型   | 说明                                                |
-| ----------- | ---- | ------ | --------------------------------------------------- |
-| `projectId` | 否   | string | 可选：工程 id；传了则只读分析该工程，不切换活动工程 |
-
-## run-js
-
-### `run_js`
-
-| 参数   | 必填   | 类型   | 说明                                                                          |
-| ------ | ------ | ------ | ----------------------------------------------------------------------------- |
-| `code` | **是** | string | 要执行的脚本体。例如：`const t = await get_team({}); return t.members.length` |
-
-## 设置
-
-### `get_settings_state`
-
-读取当前设置状态——覆盖「设置」弹窗全部可配置项：外观主题、按键图标、交互（含锁定水印）、性能、工坊、连接配置（数据源）、缓存、助手设置。具体子项可用专用工具查询（get_keymap、get_shortcuts、get_ai_profiles、get_cache_counts）。
-
-_无参数_
-
-### `set_setting`
-
-修改允许 AI 控制的设置。key 白名单：theme_mode(dark、light)、theme_accent(对象 {column:"red\|orange\|yellow\|green\|cyan\|blue\|purple\|mono", row:"bauhaus\|vivid\|material\|watercolor\|morandi"}，或直接给 column)、theme_background_image(http(s)/data:image 地址或空串恢复默认水彩；写法为地址或 {mode:"light"\|"dark", url})、theme_background_source(default 水彩、none 无背景，可带 mode)、theme_bg_image_effect(对象 {blur?:0-32, mask?:-200全黑~~0原图~~200极白, mode?:"light"\|"dark"})、appearance_reset(值可空，或 "light"、"dark"、"白天"、"黑夜"；恢复该昼夜默认水彩背景)、calc_view(categorized 分类平铺、segmented 分段平铺)、simplify_toolbar、simplify_context_menu、confirm_deletes(删除前二次确认)、sidebar_actions(侧边栏新建、导入按钮开关)、modal_close_position(top-left、top-right 弹窗关闭按钮位置)、toast_position(top-right、none、top-left、top-center、bottom-center、bottom-left、bottom-right)、multi_entry_expand(结果页是否允许同时展开多个伤害条目，默认 false=同时只展开一个)、lock_watermark(排轴锁定水印开关)、lock_watermark_text(水印文本，最长 24 字，空串=回落「已锁定」)、gpu_accel、reload_on_result_refresh、reload_on_profile_change、clear_cache(list、info、image、all)、ai_danger_mode(ask、ask_once、trust)、ai_persona_prompt(文本或空串=恢复默认)。按键图标、快捷键位、AI 配置文件、工坊实例请用专用工具 set_keymap_entry、set_shortcut、manage_ai_profile，归档管理用 archive_project、unarchive_project、delete_project；Buff 命名规则与黑话词典是内置技能卡，正文用技能工具（list_skills、use_skill）查看、由用户在设置里编辑。
-
-| 参数    | 必填   | 类型                    | 说明                           |
-| ------- | ------ | ----------------------- | ------------------------------ |
-| `key`   | **是** | string                  | 设置项 key（见描述中的白名单） |
-| `value` | **是** | string、number、boolean | 目标值                         |
-
-### `get_keymap`
-
-读取按键图标映射（每个操作动作 → 显示的键盘、鼠标图标 key）。返回所有按键映射条目。
-
-_无参数_
-
-### `set_keymap_entry`
-
-修改单个按键图标映射。id 为操作动作 id（如 attack、heavypress、dodge、q、e、r、f、t、space 等）；blockKey 为显示的图标 key（如 MouseLeft、MouseLeftHold、MouseRight、Q、E、R、F、T、SpaceBar，重击默认使用独立的 MouseLeftHold）；physical 为物理按键（单个小写字母 a-z 或空格 " "）。传 reset=true 可恢复全部按键图标为默认（此时忽略 id 等其它参数）。
-
-| 参数       | 必填 | 类型    | 说明                                                 |
-| ---------- | ---- | ------- | ---------------------------------------------------- |
-| `id`       | 否   | string  | 操作动作 id（见 get_keymap 返回）                    |
-| `blockKey` | 否   | string  | 图标 key（如 MouseLeft、MouseLeftHold、Q、SpaceBar） |
-| `physical` | 否   | string  | 物理按键（单个小写字母 a-z 或空格 " "）              |
-| `reset`    | 否   | boolean | true = 恢复默认按键图标映射                          |
-
-### `get_shortcuts`
-
-读取界面快捷键映射（排轴、拉表各操作的快捷键）。返回所有快捷键定义及其当前绑定键。
-
-_无参数_
-
-### `set_shortcut`
-
-修改单个界面快捷键绑定。id 为快捷键定义 id（见 get_shortcuts 返回）；key 为新的快捷键组合（如 "ctrl+s"、"shift+enter"、"a"）。修饰键（Ctrl、Shift、Alt）用 + 连接，主键小写。若与同组其他快捷键冲突将报错。传 reset=true 可恢复全部快捷键为默认（此时忽略 id、key）。
-
-| 参数    | 必填 | 类型    | 说明                                      |
-| ------- | ---- | ------- | ----------------------------------------- |
-| `id`    | 否   | string  | 快捷键定义 id                             |
-| `key`   | 否   | string  | 新快捷键组合（如 ctrl+s、a、shift+enter） |
-| `reset` | 否   | boolean | true = 恢复默认快捷键绑定                 |
-
-### `get_ai_profiles`
-
-读取 AI 配置文件列表（每个含服务地址、模型、思考强度，apiKey 仅返回是否已设置不暴露明文）及当前激活的配置 id。
-
-_无参数_
-
-### `manage_ai_profile`
-
-管理 AI 配置文件：add=新建（传 label，可选 baseUrl、model、apiKey、reasoningEffort、contextWindow、maxOutputTokens、maxToolRounds、directRequest）、switch=切换激活（传 id）、update=修改（传 id + 可选字段）、delete=删除（传 id，至少保留 1 个）。reasoningEffort 须为 low、medium、high；directRequest=true 表示由浏览器直连（绕过站点转发）。返回操作结果（apiKey 永远不回显明文）。
-
-| 参数              | 必填   | 类型                                  | 说明                                                                       |
-| ----------------- | ------ | ------------------------------------- | -------------------------------------------------------------------------- |
-| `action`          | **是** | string（add、switch、update、delete） | 操作类型                                                                   |
-| `id`              | 否     | string                                | 配置 id（switch、update、delete 用）                                       |
-| `label`           | 否     | string                                | 配置名称（add 用，update 可选）                                            |
-| `baseUrl`         | 否     | string                                | 服务地址（add、update 可选，如 https://api.deepseek.com）                  |
-| `model`           | 否     | string                                | 模型名（add、update 可选）                                                 |
-| `apiKey`          | 否     | string                                | API Key（add、update 可选；空串=清除）                                     |
-| `reasoningEffort` | 否     | string（low、medium、high）           | 思考强度（add、update 可选）                                               |
-| `contextWindow`   | 否     | number                                | 上下文窗口 token 数（add、update 可选；用量圈分母，默认 256000）           |
-| `maxOutputTokens` | 否     | number                                | 单次请求最大输出 token（add、update 可选；默认 65536，太小会导致回复截断） |
-| `maxToolRounds`   | 否     | number                                | 单回合工具轮次上限（add、update 可选；默认 48）                            |
-| `directRequest`   | 否     | boolean                               | 是否浏览器直连（add、update 可选；true=绕过站点转发，需要端点支持 CORS）   |
-
-### `get_cache_counts`
-
-读取各类缓存条目数（列表、详情、图像）。可用 set_setting key=clear_cache 清理（值 list、info、image、all）。
-
-_无参数_
-
-## 技能卡
-
-### `list_skills`
-
-列出用户的技能卡（名称 + 类型 + 一句话描述 + 是否启用 + 是否内置）。主动技能在任务匹配时用 use_skill 激活其正文；被动技能已常驻生效，正文已在系统提示中，无需激活。要读取正文用 get_skill。
-
-_无参数_
-
-### `get_skill`
-
-读取一张技能卡的完整内容（名称、类型、描述、正文、是否启用、是否内置）。修改前先读；内置技能「Buff 命名规则」「黑话词典」等也可通过它读取正文。
-
-| 参数   | 必填   | 类型   | 说明                                        |
-| ------ | ------ | ------ | ------------------------------------------- |
-| `name` | **是** | string | 技能名（可用 list_skills 查询，需完全一致） |
-
-### `create_skill`
-
-创建一张新的**自定义技能卡**（AI 可自创并自行管理）。name 必须与现有技能不重名；body 是激活后注入的完整操作规范、正文。主动技能需 AI 判断匹配后调用 use_skill 激活；被动技能每轮自动注入正文。创建后可用 update_skill 继续维护。
-
-| 参数          | 必填   | 类型                      | 说明                                                           |
-| ------------- | ------ | ------------------------- | -------------------------------------------------------------- |
-| `name`        | **是** | string                    | 技能名（唯一，例如「XX 角色配装方案」）                        |
-| `description` | 否     | string                    | 一句话描述（主动技能清单会用它判断何时激活；建议不超过 60 字） |
-| `body`        | **是** | string                    | 技能正文：激活后要遵守的完整规范、步骤、注意事项               |
-| `mode`        | 否     | string（active、passive） | active=按需激活（默认）；passive=每轮常驻注入正文              |
-| `enabled`     | 否     | boolean                   | 是否启用（默认 true）                                          |
-
-### `update_skill`
-
-> **危险工具**：执行后不可轻易撤销
-
-修改一张已有技能卡（按当前 name 定位）。可改 newName（改名，内置技能不可改名）、description、body、mode、enabled；未提供的字段保持原值。这是管理内置技能（如「Buff 命名规则」「黑话词典」）的唯一入口：改其正文即改对应流程的规则，清空正文会让内置默认重新生效。
-
-| 参数          | 必填   | 类型                      | 说明                                                       |
-| ------------- | ------ | ------------------------- | ---------------------------------------------------------- |
-| `name`        | **是** | string                    | 要修改的技能当前名称                                       |
-| `newName`     | 否     | string                    | 可选：改成的新名称（自定义技能才可改名）                   |
-| `description` | 否     | string                    | 新的一句话描述                                             |
-| `body`        | 否     | string                    | 新的技能正文（传空串表示清空；内置技能清空后回落内置默认） |
-| `mode`        | 否     | string（active、passive） | 新的技能类型：active=按需激活、passive=常驻注入            |
-| `enabled`     | 否     | boolean                   | 是否启用                                                   |
-
-### `delete_skill`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除一张**自定义**技能卡（按名称定位）。内置技能不可删除，只能通过 update_skill 禁用。删除后使用 use_skill 将无法再激活它。
-
-| 参数   | 必填   | 类型   | 说明           |
-| ------ | ------ | ------ | -------------- |
-| `name` | **是** | string | 要删除的技能名 |
-
-### `use_skill`
-
-激活一张**主动**技能卡：返回该技能的完整正文，之后请严格按正文中的规范继续处理当前任务。名称必须来自技能清单（被动技能无需激活，其正文已常驻生效）。
-
-| 参数   | 必填   | 类型   | 说明                               |
-| ------ | ------ | ------ | ---------------------------------- |
-| `name` | **是** | string | 技能名（来自技能清单，需完全一致） |
-
-## 词条集（方案）
-
-### `list_substat_plans`
-
-列出词条集（快速词条方案）里的声骸词条方案。传 character 时列出该角色全部方案（第一项固定为「标准14词条」，其余为自定义）；不传时列出本地库里有方案的角色，并附带每个角色的标准方案来源、自定义方案名、cost 与副词条总数，便于直接挑选方案而不必逐角色再查。
-
-| 参数        | 必填 | 类型   | 说明                       |
-| ----------- | ---- | ------ | -------------------------- |
-| `character` | 否   | string | 可选：角色名（如「绯雪」） |
-
-### `get_substat_plan`
-
-查看某个声骸词条方案的完整 5 槽位明细（cost、主词条、第二主词条、副词条）。不传 name 时返回该角色的标准14词条（工坊下发）。
-
-| 参数        | 必填   | 类型    | 说明                          |
-| ----------- | ------ | ------- | ----------------------------- |
-| `character` | **是** | string  | 角色名                        |
-| `name`      | 否     | string  | 方案名；省略则取标准14词条    |
-| `standard`  | 否     | boolean | true 表示取该角色的标准14词条 |
-
-### `save_substat_plan`
-
-> **危险工具**：执行后不可轻易撤销
-
-新建或覆盖一条**自定义**声骸词条方案（覆盖会先弹确认框）。要求 5 个槽位、cost 取值 1、3/4 且合计 ≤12、每槽副词条 ≤5 且不重复。标准 14 词条由工坊维护，不能用本工具写入。slots 里主词条可写字符串（如 "暴击率"，数值自动取满级），副词条可写 "暴击率" 或 {type:"暴击率",value:7.5}（数值自动吸附到合法档位）。
-
-| 参数        | 必填   | 类型   | 说明         |
-| ----------- | ------ | ------ | ------------ |
-| `character` | **是** | string | 角色名       |
-| `name`      | **是** | string | 自定义方案名 |
-| `slots`     | **是** | array  | 5 个声骸槽位 |
-
-### `rename_substat_plan`
-
-重命名一条自定义方案（标准14词条不能改名）。
-
-| 参数        | 必填   | 类型   | 说明       |
-| ----------- | ------ | ------ | ---------- |
-| `character` | **是** | string | 角色名     |
-| `name`      | **是** | string | 当前方案名 |
-| `newName`   | **是** | string | 新方案名   |
-
-### `delete_substat_plan`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除一条自定义声骸词条方案（不可恢复）。标准 14 词条由工坊维护，不能删除。
-
-| 参数        | 必填   | 类型   | 说明   |
-| ----------- | ------ | ------ | ------ |
-| `character` | **是** | string | 角色名 |
-| `name`      | **是** | string | 方案名 |
-
-### `apply_substat_plan`
-
-把某条声骸词条方案套用到当前编队里的该角色（替换其 5 个声骸词条）。不传 name 时套用标准14词条；该角色不在编队中会报错。
-
-| 参数        | 必填   | 类型    | 说明                          |
-| ----------- | ------ | ------- | ----------------------------- |
-| `character` | **是** | string  | 角色名                        |
-| `name`      | 否     | string  | 方案名；省略则套用标准14词条  |
-| `standard`  | 否     | boolean | 可选：true 表示套用标准14词条 |
-
-### `export_substat_plan`
-
-把当前编队中某角色**正在使用的 5 个声骸与副词条**快照成一条自定义词条方案（用于「先存快照 → 改配装、套用其它方案 → 对比 → 回滚」）。默认生成不重名的时间戳方案名；显式传 name 且已存在同名方案时必须传 overwrite=true 才会覆盖。回滚用 apply_substat_plan 套用该快照。
-
-| 参数        | 必填   | 类型    | 说明                                         |
-| ----------- | ------ | ------- | -------------------------------------------- |
-| `character` | **是** | string  | 角色名（须在当前编队中）                     |
-| `name`      | 否     | string  | 可选：快照方案名；省略则自动生成时间戳名     |
-| `overwrite` | 否     | boolean | 可选：同名方案已存在时是否覆盖（默认 false） |
-
-### `sync_substat_plans_from_share`
-
-> **危险工具**：执行后不可轻易撤销
-
-拉取工坊已入库的全部标准14词条集（未入库的角色在打开词条集时按角色生成）。
-
-_无参数_
-
-### `sync_substat_plans_from_kuro`
-
-> **危险工具**：执行后不可轻易撤销
-
-从库街区同步当前账号下鸣潮角色「正在装配的声骸」，写成本地自定义词条方案。方案名固定为绑定角色的 uid，
-
-_无参数_
-
-## 队伍
-
-### `get_team_catalog`
-
-获取可用的队伍配置数据：角色（元素、武器类型）、武器（类型、星级）、声骸（cost、所属套装）、套装（支持件数）。设置队伍前先调用以获取准确名称。
-
-_无参数_
-
-### `get_recommended_weapons`
-
-获取某角色的推荐武器（官方推荐顺序，首项通常为最优）。为队伍角色挑武器、或需要了解某角色常用武器时调用；返回的武器名可直接传给 set_team_weapon。
-
-| 参数            | 必填   | 类型   | 说明                                         |
-| --------------- | ------ | ------ | -------------------------------------------- |
-| `characterName` | **是** | string | 角色名称（中文，可用 get_team_catalog 查询） |
-
-### `set_team_character`
-
-设置指定槽位（1-3）的角色，或传空字符串清空该槽位（同时清空武器、首位声骸与触发套装）。角色名用 get_team_catalog 查询，不能与其它槽位重复；已有武器类型不匹配时自动清空武器。
-
-| 参数        | 必填   | 类型   | 说明                 |
-| ----------- | ------ | ------ | -------------------- |
-| `slot`      | **是** | number | 槽位 1-3             |
-| `character` | 否     | string | 角色名，空字符串清空 |
-
-### `set_team_weapon`
-
-设置指定槽位（1-3）的武器，或传空字符串清空。武器名用 get_team_catalog 查询，武器类型须与该槽位角色匹配。
-
-| 参数     | 必填   | 类型   | 说明                 |
-| -------- | ------ | ------ | -------------------- |
-| `slot`   | **是** | number | 槽位 1-3             |
-| `weapon` | 否     | string | 武器名，空字符串清空 |
-
-### `set_team_first_echo`
-
-设置指定槽位（1-3）的首位声骸，或传空字符串清空（同时清空触发套装）。声骸名用 get_team_catalog 查询；若触发套装已满 5 件且声骸不属于任何已选套装（赫卡忒除外），会清空触发套装。
-
-| 参数   | 必填   | 类型   | 说明                 |
-| ------ | ------ | ------ | -------------------- |
-| `slot` | **是** | number | 槽位 1-3             |
-| `echo` | 否     | string | 声骸名，空字符串清空 |
-
-### `set_team_trigger_sets`
-
-设置指定槽位（1-3）的触发套装（整体覆盖）。sets 为 [{name, pieces}]，套装名与支持件数用 get_team_catalog 查询，总有效件数 ≤5。**只传 {name,5} 即可**：工具会自动附带同套的 {name,2}（5 件套包含 2 件套效果），不要自己再补；5 件套占满全部部位，不能与其它套装同时传。满 5 件且首位声骸不属于任何已选套装（赫卡忒除外）时清空首位声骸。
-
-| 参数   | 必填   | 类型   | 说明                                    |
-| ------ | ------ | ------ | --------------------------------------- |
-| `slot` | **是** | number | 槽位 1-3                                |
-| `sets` | **是** | array  | 触发套装列表（整体覆盖），总有效件数 ≤5 |
-
-## 排轴
-
-### `get_timeline_summary`
-
-获取排轴：**按排轴顺序**列出所有操作块、参考线与已绑定的伤害。每行行首方括号里是 5 位**短索引**（如 `[块 xlm8n]`、`[线 jidwl]`），它是内部 id 的派生投影，**移动、删除都不会改变**，所有排轴写工具的 block、line 参数就填它；其后是轨道与角色、操作内容，其下缩进列出该块绑定的伤害命中（只给命中名，**不含倍率**——倍率用 get_timeline_damage_list 按需查）。参考线行尾可能带 `[边界·起点·不可移动]`（左边界锚点）或 `[边界·结束线·可左右移动]`（时间轴右边界）：两者都不可删除，起点不可移动；行首短索引的写法与普通参考线完全一致。排轴位置只是定位坐标，不代表秒数；参考线时间优先取数据分析配置的有效记点，没有有效记点时按“时间记点自动配置”规则从名称推导，并标为自动推导。**可跨工程只读**：传 projectId 读任意工程的持久化排轴且不切换当前工程（结构与绑定名；倍率明细用 get_timeline_damage_list 同样传 projectId 查）；省略则读活动工程。
-
-| 参数        | 必填 | 类型                 | 说明                                                                                       |
-| ----------- | ---- | -------------------- | ------------------------------------------------------------------------------------------ |
-| `projectId` | 否   | string               | 可选：读取指定工程（用 list_projects 获取），不切换当前工程；省略 = 当前活动工程           |
-| `format`    | 否   | string（text、json） | 输出格式：text（默认，便于阅读）或 json（结构化 items，每项另带 shortKey 短索引与内部 id） |
-
-### `get_timeline_damage_list`
-
-**按需**查询排轴里每个已绑定伤害的**倍率明细**（命中名、倍率、属性、系数类型；含效应、处决、响应的折算结果），按排轴顺序排列，每行一条（行首编号仅用于本清单，不能用于定位）。只想看排轴结构（哪些块、绑了什么）请用 get_timeline_summary —— 那里不含倍率，避免无谓的 token 开销。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。
-
-| 参数        | 必填 | 类型                 | 说明                                                              |
-| ----------- | ---- | -------------------- | ----------------------------------------------------------------- |
-| `projectId` | 否   | string               | 可选：工程 id；传了则只读该工程，不切换活动工程                   |
-| `format`    | 否   | string（text、json） | 输出格式：text（默认）或 json（结构化 items，每项一处已绑定倍率） |
-
-### `add_op_block`
-
-在当前排轴指定轨道（1-3）追加一个操作块。新块排在现有操作块和普通参考线之后，空间不足时自动右移结束线。key 支持：普攻、重击、闪避、跳跃、共鸣技能、共鸣解放、声骸技能、谐度破坏，或 Q、E、R、F、T 等字母。desc 为描述文本（如“变奏入场”）。返回新块的**短索引**（后续操作用它定位，永不改变）。
-
-| 参数    | 必填   | 类型   | 说明                                                                             |
-| ------- | ------ | ------ | -------------------------------------------------------------------------------- |
-| `track` | **是** | number | 轨道 1-3                                                                         |
-| `key`   | **是** | string | 按键名（普攻、重击、闪避、跳跃、共鸣技能、共鸣解放、声骸技能、谐度破坏 或 字母） |
-| `desc`  | 否     | string | 描述（可空）                                                                     |
-
-### `get_char_skills`
-
-获取指定角色可绑定的伤害命中列表（技能类型、命中名、倍率、元素），含：角色技能、装备声骸技能、用户自定义直伤（技能类型分别为声骸技能、自定义）。用于把伤害倍率绑定到操作块。**可跨工程只读**：传 projectId 时，声骸技能与自定义倍率按该工程队伍、数据读取，不切换活动工程。
-
-| 参数        | 必填   | 类型   | 说明                                            |
-| ----------- | ------ | ------ | ----------------------------------------------- |
-| `character` | **是** | string | 角色名                                          |
-| `projectId` | 否     | string | 可选：工程 id；传了则只读该工程，不切换活动工程 |
-
-### `list_custom_hits`
-
-列出自定义倍率（自定义直伤）：按角色返回名称、固定值、百分比、单位、属性、段数与渲染后的倍率串。character 省略时列出当前队伍全部角色。创建、修改后用 get_char_skills 也能看到它们并绑定到操作块。
-
-| 参数        | 必填 | 类型   | 说明                                            |
-| ----------- | ---- | ------ | ----------------------------------------------- |
-| `character` | 否   | string | 可选：只列该角色的自定义倍率                    |
-| `projectId` | 否   | string | 可选：工程 id；传了则只读该工程，不切换活动工程 |
-
-### `add_custom_hit`
-
-为当前队伍中的角色创建一条**自定义倍率**（自定义直伤）。固定值与百分比至少填一个（>0）；pctUnit 为 攻击%、生命%、防御%、偏谐系数、效应系数；element 为 物理、冷凝、热熔、导电、气动、衍射、湮灭。创建后可用 get_char_skills 看到它，再用 bind_damage_to_block 绑定到操作块。
-
-| 参数          | 必填   | 类型                                               | 说明                                           |
-| ------------- | ------ | -------------------------------------------------- | ---------------------------------------------- |
-| `character`   | **是** | string                                             | 角色名（须在当前队伍中）                       |
-| `name`        | **是** | string                                             | 倍率名（同角色内唯一，例如「自定义重击」）     |
-| `flatValue`   | 否     | number                                             | 固定值（默认 0；与 pctValue 至少一个 >0）      |
-| `pctValue`    | 否     | number                                             | 百分比数值（默认 0；与 flatValue 至少一个 >0） |
-| `pctUnit`     | 否     | string（...PCT_UNITS）                             | 百分比单位（默认 攻击%）                       |
-| `element`     | 否     | string（物理、冷凝、热熔、导电、气动、衍射、湮灭） | 伤害属性（默认 物理）                          |
-| `hits`        | 否     | number                                             | 段数（默认 1，整数 1-999）                     |
-| `damageTypes` | **是** | array                                              | 伤害类型（至少 1 个；取值同 DAMAGE_TYPES）     |
-
-### `update_custom_hit`
-
-> **危险工具**：执行后不可轻易撤销
-
-修改一条自定义倍率（按角色 + 当前倍率名定位）。可改 newName（改名，仍须同角色内唯一）、flatValue、pctValue、pctUnit、element、hits；未提供的字段保持原值。修改后至少仍保留一个 >0 的固定值、百分比。
-
-| 参数          | 必填   | 类型                                               | 说明                       |
-| ------------- | ------ | -------------------------------------------------- | -------------------------- |
-| `character`   | **是** | string                                             | 角色名（须在当前队伍中）   |
-| `hitName`     | **是** | string                                             | 要修改的自定义倍率当前名称 |
-| `newName`     | 否     | string                                             | 可选：改成的新名称         |
-| `flatValue`   | 否     | number                                             | 新的固定值                 |
-| `pctValue`    | 否     | number                                             | 新的百分比数值             |
-| `pctUnit`     | 否     | string（...PCT_UNITS）                             | 新的百分比单位             |
-| `element`     | 否     | string（物理、冷凝、热熔、导电、气动、衍射、湮灭） | 新的伤害属性               |
-| `hits`        | 否     | number                                             | 新的段数（整数 1-999）     |
-| `damageTypes` | 否     | array                                              | 新的伤害类型（至少 1 个）  |
-
-### `remove_custom_hit`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除一条自定义倍率（按角色 + 倍率名定位）。已经绑定到操作块的同名命中不会自动解除绑定，删除前请确认该倍率的绑定与用途均已处理。
-
-| 参数        | 必填   | 类型   | 说明                     |
-| ----------- | ------ | ------ | ------------------------ |
-| `character` | **是** | string | 角色名（须在当前队伍中） |
-| `hitName`   | **是** | string | 要删除的自定义倍率名     |
-
-### `bind_damage_to_block`
-
-把伤害倍率绑定到指定**操作块或参考线**（targetType 选择）：hits 为 [{character, hitName, hits?}]，hitName 用 get_char_skills 查询到的命中名（含角色技能、声骸技能、自定义直伤）；hits 为该命中次数（默认 1）。整体覆盖该目标原有的直伤命中；可一次绑定多条。参考线编号与操作块编号各自从 1 开始，见 get_timeline_summary。
-
-| 参数         | 必填   | 类型                     | 说明                                                                          |
-| ------------ | ------ | ------------------------ | ----------------------------------------------------------------------------- |
-| `targetType` | 否     | string（block、refLine） | 目标类型：block=操作块（默认）、refLine=参考线                                |
-| `block`      | **是** | string                   | 目标**短索引**（5 位 token，targetType=block 时取操作块、refLine 时取参考线） |
-| `hits`       | **是** | array                    | 要绑定到该操作块的伤害条目列表                                                |
-
-### `get_damage_bindings`
-
-列出当前排轴上每个**操作块、参考线**绑定的伤害：targetType、目标短索引、目标内部 id、伤害块 id、直伤命中（每条的 hitKey、角色、技能类型、命中名、倍率、属性、段数）与非直伤条目。用于定位要解绑、修改的具体一条命中；hitKey 由命中身份派生，其它命中增删、或改倍率、属性、段数之后都**不变**。
-
-_无参数_
-
-### `unbind_damage_hit`
-
-> **危险工具**：执行后不可轻易撤销
-
-从指定操作块、参考线解绑**一条**直伤命中（保留该目标上的其它伤害）。先用 get_damage_bindings 查该条命中的 hitKey。
-
-| 参数         | 必填   | 类型                     | 说明                                                      |
-| ------------ | ------ | ------------------------ | --------------------------------------------------------- |
-| `targetType` | 否     | string（block、refLine） | 目标类型（默认 block）                                    |
-| `block`      | **是** | string                   | 目标短索引（操作块或参考线，取值见 get_timeline_summary） |
-| `hit`        | **是** | string                   | 该条命中的 hitKey（见 get_damage_bindings）               |
-
-### `update_damage_hit`
-
-> **危险工具**：执行后不可轻易撤销
-
-修改某个操作块、参考线上**已有的一条直伤命中**的倍率、属性或段数（用 get_damage_bindings 查 hitKey）。倍率的基础类型必须保持不变（只改数值、段数），否则会改变底层条目 id 并让 Buff 绑定失效 —— 这种情况会明确拒绝；改名请用 rename_damage_entry。hitKey 不含倍率、属性、段数，所以改完仍可用同一个 hitKey 再次操作。
-
-| 参数         | 必填   | 类型                                               | 说明                                                                         |
-| ------------ | ------ | -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `targetType` | 否     | string（block、refLine）                           | 目标类型（默认 block）                                                       |
-| `block`      | **是** | string                                             | 目标短索引（操作块或参考线，取值见 get_timeline_summary）                    |
-| `hit`        | **是** | string                                             | 该条命中的 hitKey（见 get_damage_bindings）                                  |
-| `ratio`      | 否     | string                                             | 新的倍率串（如 "120%"、"80%攻击+20%生命"）；基础类型须与该命中的基础类型一致 |
-| `element`    | 否     | string（物理、冷凝、热熔、导电、气动、衍射、湮灭） | 新的伤害属性                                                                 |
-| `hits`       | 否     | number                                             | 新的段数（整数 1-999）                                                       |
-
-### `remove_damage_from_target`
-
-> **危险工具**：执行后不可轻易撤销
-
-清空指定操作块、参考线上的**全部伤害绑定**（直伤 + 非直伤），但保留操作块、参考线本身。等价于「删除该目标的伤害条目」。
-
-| 参数         | 必填   | 类型                     | 说明                                                      |
-| ------------ | ------ | ------------------------ | --------------------------------------------------------- |
-| `targetType` | 否     | string（block、refLine） | 目标类型（默认 block）                                    |
-| `block`      | **是** | string                   | 目标短索引（操作块或参考线，取值见 get_timeline_summary） |
-
-### `remove_op_block`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除指定操作块（按**短索引**）。其它块的短索引不受影响（由内部 id 派生，永不改变），无需重读摘要。
-
-| 参数    | 必填   | 类型   | 说明                                                    |
-| ------- | ------ | ------ | ------------------------------------------------------- |
-| `block` | **是** | string | 操作块短索引（见 get_timeline_summary 的「[块 xxxx]」） |
-
-### `set_block_key`
-
-修改指定操作块的按键（按**短索引**）。key 可用：普攻、重击、闪避、跳跃、共鸣技能、共鸣解放、声骸技能、谐度破坏 或字母。
-
-| 参数    | 必填   | 类型   | 说明         |
-| ------- | ------ | ------ | ------------ |
-| `block` | **是** | string | 操作块短索引 |
-| `key`   | **是** | string | 新按键名     |
-
-### `set_block_special`
-
-设置指定操作块的变奏标记（按**短索引**）：intro=变奏入场、switchback=切回、none=取消。
-
-| 参数    | 必填   | 类型                              | 说明                                                   |
-| ------- | ------ | --------------------------------- | ------------------------------------------------------ |
-| `block` | **是** | string                            | 操作块短索引                                           |
-| `kind`  | **是** | string（none、intro、switchback） | 特殊标记：none=无，intro=变奏（入场），switchback=切回 |
-
-### `undo_timeline`
-
-撤销上一次排轴操作。
-
-_无参数_
-
-### `redo_timeline`
-
-重做上一次撤销的排轴操作。
-
-_无参数_
-
-### `format_timeline`
-
-> **危险工具**：执行后不可轻易撤销
-
-自动格式化排轴：各操作块右边界对齐下一个块（可跨角色）的左边界，参考线跟随其左右块。
-
-_无参数_
-
-### `reflow_track`
-
-重新排布指定轨道（1-3）的操作块，消除重叠。
-
-| 参数    | 必填   | 类型   | 说明                |
-| ------- | ------ | ------ | ------------------- |
-| `track` | **是** | number | 要重排的轨道（1-3） |
-
-### `move_op_block`
-
-把已有操作块移动到指定位置（按**短索引**）：position 为 {pos: 排轴坐标}（取值见 get_timeline_summary 的 format=json 输出 items[].pos，0 至当前结束线）或 {anchor: 块短索引, side: before、after（默认 after）, offset?: 坐标偏移}（相对某块）。排轴位置只是定位坐标，与秒数无关。移动后自动消除同轨道重叠。
-
-| 参数       | 必填   | 类型   | 说明                                                                                                               |
-| ---------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| `block`    | **是** | string | 要移动的操作块短索引                                                                                               |
-| `position` | **是** | object | 把操作块移动到哪个位置：{pos: 排轴坐标}（绝对位置，0 至当前结束线）或 {anchor: 块短索引, side, offset}（相对某块） |
-
-### `move_ref_line`
-
-把已有参考线移动到指定位置（按**短索引**）：position 为 {pos: 排轴坐标}（取值见 get_timeline_summary 的 format=json 输出 items[].pos，0 至当前结束线）或 {anchor: 块短索引, side: before、after, offset?: 坐标偏移}（相对某块）。排轴位置只是定位坐标，与秒数无关。**结束线（right）可以左右移动**，它就是时间轴右边界、右移无上限；左边界起点（left）不可移动；与相邻参考线保持最小间距，过近会报错。
-
-| 参数       | 必填   | 类型   | 说明                                                                                                               |
-| ---------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| `line`     | **是** | string | 参考线短索引（见 get_timeline_summary 的「[线 xxxx]」）                                                            |
-| `position` | **是** | object | 把参考线移动到哪个位置：{pos: 排轴坐标}（绝对位置，0 至当前结束线）或 {anchor: 块短索引, side, offset}（相对某块） |
-
-### `add_ref_line`
-
-在现有操作块和普通参考线之后追加参考线，用于标记时间节点（如启动轴、循环轴）。新线会与相邻参考线保持最小间距，空间不足时自动右移结束线。返回新参考线的**短索引**（后续操作用它定位，永不改变）。
-
-_无参数_
-
-### `remove_ref_line`
-
-> **危险工具**：执行后不可轻易撤销
-
-删除指定参考线（按**短索引**）。左、右边界锚点（起点与结束线）不可删除，会明确报错。其它参考线的短索引不受影响（由内部 id 派生，永不改变），无需重读摘要。
-
-| 参数   | 必填   | 类型   | 说明         |
-| ------ | ------ | ------ | ------------ |
-| `line` | **是** | string | 参考线短索引 |
-
-### `get_non_direct_options`
-
-获取可绑定到操作块的非直伤选项：谐度破坏（处决，可带触发角色）、震谐响应、骇破响应、恒谐响应（偏谐响应，必须带触发角色）、各类效应（层数 1-上限、元素），以及电磁爆发（须先绑电磁效应）。
-
-_无参数_
-
-### `bind_non_direct_to_block`
-
-把非直伤绑定到指定**操作块或参考线**（可覆盖原有绑定）：entries 为 [{name, layers?, responders?}]，名称用 get_non_direct_options 获取。谐度破坏、震谐响应、骇破响应、恒谐响应 可带 responders（触发角色名数组，响应必须有）；效应必须带 layers（1-上限）。
-
-| 参数         | 必填   | 类型                     | 说明                                                      |
-| ------------ | ------ | ------------------------ | --------------------------------------------------------- |
-| `targetType` | 否     | string（block、refLine） | 目标类型：block=操作块（默认）、refLine=参考线            |
-| `block`      | **是** | string                   | 目标短索引（操作块或参考线，取值见 get_timeline_summary） |
-| `entries`    | **是** | array                    | 非直伤条目列表（整体覆盖该块）：处决、响应、效应          |
-
-### `get_ref_line_timings`
-
-查询时间参考线记点状态：哪些参考线已启用为时间记点、各自的秒数（null=未填写、未解析，不参与 DPS 分段）。秒数来源：自动推导（从参考线命名解析）或自定义覆盖。结果按参考线在时间轴上的位置排序，并给出**短索引**与内部 id。**可跨工程只读**：传 projectId 读任意工程且不切换当前工程。
-
-| 参数        | 必填 | 类型   | 说明                                            |
-| ----------- | ---- | ------ | ----------------------------------------------- |
-| `projectId` | 否   | string | 可选：工程 id；传了则只读该工程，不切换活动工程 |
-
-### `enable_ref_line_timing`
-
-启用某条参考线作为时间记点（按**短索引**）。启用时秒数自动推导：按参考线命名解析时间片段（如 "1m30s"→90、"起手"→null 未解析）；结束线（最后一条）默认 120s。若该参考线已启用则幂等返回当前状态。
-
-| 参数   | 必填   | 类型   | 说明                                                    |
-| ------ | ------ | ------ | ------------------------------------------------------- |
-| `line` | **是** | string | 参考线短索引（见 get_timeline_summary 的「[线 xxxx]」） |
-
-### `disable_ref_line_timing`
-
-禁用某条参考线的时间记点（按**短索引**，从 timings 移除，并从 DPS 分段中排除）。若该参考线未启用则幂等返回。
-
-| 参数   | 必填   | 类型   | 说明         |
-| ------ | ------ | ------ | ------------ |
-| `line` | **是** | string | 参考线短索引 |
-
-### `set_ref_line_timing_seconds`
-
-设置已启用记点的秒数（按**短索引**）。mode=auto：按参考线命名自动推导（清空自定义覆盖，回到自动解析值；命名无时间片段则秒数为 null「未填写」）；mode=custom：手动填秒数（须 ≥ 0，负数、空串视为清除→null「未填写」）。若该参考线尚未启用，会先自动启用再设秒数。
-
-| 参数      | 必填   | 类型                   | 说明                                                          |
-| --------- | ------ | ---------------------- | ------------------------------------------------------------- |
-| `line`    | **是** | string                 | 参考线短索引                                                  |
-| `mode`    | **是** | string（auto、custom） | auto=自动推导（从命名解析），custom=自定义秒数                |
-| `seconds` | 否     | number                 | 秒数（mode=custom 时必填，≥0；留空、负数→清除为 null 未填写） |
-
-## 视图
-
-### `switch_view`
-
-切换当前视图（阶段）：team=编队、timeline=排轴、buff=增益、calculation=拉表、config=配置、result=结果页。切换后用户会看到相应界面。
-
-| 参数   | 必填   | 类型                                                        | 说明     |
-| ------ | ------ | ----------------------------------------------------------- | -------- |
-| `view` | **是** | string（team、timeline、buff、calculation、config、result） | 目标视图 |
-
-## AI 助手 · 联网
-
-### `web_fetch`
-
-抓取一个**已知** http(s) 地址（网页正文或一类 API），做成一次**完整的 HTTP 请求**：可指定方法、请求头、请求体，返回标题、最终地址、HTTP 状态、响应头与正文。 怎么用： - 必须先有确切链接。本工具**不做搜索**（没有搜索引擎能力）：不知道 URL 时先用服务商自带的 web_search，或直接问用户要链接。 - 读网页：默认 GET + format=text，剥离脚本、样式、导航、页脚，只取正文区域；需要看清结构时用 format=markdown。 - 调接口：用 method=POST、PUT、PATCH、DELETE，请求体写 body（字符串）或 json（对象，会自动补 Content-Type: application、json）；format=raw 可原样看响应体。 - 自动跟随重定向（最多 5 跳），303 / 301-302+POST 会按规范改成 GET 并丢弃请求体；正文里的链接会按页面地址补成绝对地址。 结果怎么读： - content 是提取后的正文（format=raw 时是原始响应体）；truncated=true 表示正文只给到 maxChars 处、**后面还有内容但没有抓取** —— 不要臆造后续，必要时用更大的 maxChars 或换个更具体的页面再抓一次。 - title 是页面标题（可能缺失）；url 是跟随重定向后的最终地址；status 是 HTTP 状态码；method 是最终使用的方法；headers 是响应头（content-type、content-length、location 等）。 - **4xx、5xx 也按成功返回**：status 与响应体就是服务端的真实答复，请据此判断（例如 401 缺鉴权、422 参数错），不要当成本工具坏了。 - 非网页文本（PDF、图片、二进制）默认不提取正文，只在 note 里说明；需要原文时用 format=raw。 - 网络层失败（超时、DNS、内网地址被拦）才是错误，不要重复重试同一个地址。 限制：部署环境下放行 https 公网地址与**本机回环**（localhost / 127.0.0.0/8、::1，允许明文 http，适合抓本地文档站与开发服务器）；内网、保留地址与云元数据地址仍由服务端拦截（防 SSRF）。单次抓取超时默认 15 秒（可调 1-60 秒）、响应体上限 2MB、正文上限 40000 字符、请求体上限 1M 字符。 能力归属：本工具**仅内置 AI 助手**可用（需要宿主提供抓取能力），WS 远程接管通道无法调用。
-
-| 参数        | 必填   | 类型                                                   | 说明                                                                                                                         |
-| ----------- | ------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `url`       | **是** | string                                                 | 要抓取的 http(s) 链接；缺协议时按 https 补全                                                                                 |
-| `format`    | 否     | string（text、markdown、raw）                          | 正文格式：text=去标签纯文本（默认，省 token）；markdown=保留标题、链接、列表、代码；raw=原样返回响应体（调 API、看 JSON 用） |
-| `maxChars`  | 否     | number                                                 | 正文最大字符数（默认 8000，硬顶 40000）；长文档建议先小后大，truncated=true 时再按需追加                                     |
-| `mainOnly`  | 否     | boolean                                                | 只取正文区域并剥离导航、页眉、页脚（默认 true）；false = 连侧栏与页脚一起返回                                                |
-| `method`    | 否     | string（GET、POST、PUT、PATCH、DELETE、HEAD、OPTIONS） | HTTP 方法（默认 GET）；调接口时按服务端要求填写                                                                              |
-| `headers`   | 否     | object                                                 | 自定义请求头（与宿主默认头合并，同名字段以这里为准）：{ "Authorization": "Bearer …" }                                        |
-| `body`      | 否     | string                                                 | 请求体字符串（POST、PUT、PATCH 等；GET、HEAD 会忽略）                                                                        |
-| `timeoutMs` | 否     | number                                                 | 单次抓取超时毫秒数（默认 15000，允许 1000-60000）                                                                            |
-
-## Buff 生成辅助
-
-### `list_entities`
-
-列出某个实体类型的全部实体名称（角色、武器、声骸、声骸套装）。返回实体名数组。
-
-| 参数         | 必填   | 类型                                                            | 说明     |
-| ------------ | ------ | --------------------------------------------------------------- | -------- |
-| `entityType` | **是** | string（character、weapon、echo、1set、2set、3set、4set、5set） | 实体类型 |
-
-### `search_entities`
-
-按关键词模糊搜索实体名称（支持角色、武器、声骸、套装任意类型）。实体很多时用它定位准确名称，再调用 get_entity_info。
-
-| 参数         | 必填   | 类型                                                            | 说明                               |
-| ------------ | ------ | --------------------------------------------------------------- | ---------------------------------- |
-| `query`      | **是** | string                                                          | 搜索关键词（中文片段）             |
-| `entityType` | 否     | string（character、weapon、echo、1set、2set、3set、4set、5set） | 实体类型（可选，不填则搜全部类型） |
-
-### `get_entity_info`
-
-获取单个实体的官方信息（角色技能、武器效果、声骸技能、套装加成等），用于提取增益 Buff。返回精简后的 JSON。
-
-| 参数         | 必填   | 类型                                                            | 说明                                                     |
-| ------------ | ------ | --------------------------------------------------------------- | -------------------------------------------------------- |
-| `entityType` | **是** | string（character、weapon、echo、1set、2set、3set、4set、5set） | 实体类型                                                 |
-| `entityName` | **是** | string                                                          | 实体名称（中文，用 list_entities、search_entities 定位） |
-
-### `get_character_terms`
-
-按需获取某角色的结构化术语速查：效果名【】以及每条技能、共鸣链（俗称命座）、固有的纯文本摘要。用于识别 buff 名称的触发来源与归属、以及判定元素、效果。
-
-| 参数         | 必填   | 类型   | 说明             |
-| ------------ | ------ | ------ | ---------------- |
-| `entityName` | **是** | string | 角色名称（中文） |
-
-### `get_existing_buffs`
-
-查询当前生成目标中的已有 Buff；目标为主页 Buff 集或工程 Buff 配置，由数据源确定，返回 target 标明位置。可按实体类型、实体名精确过滤，或用 query 模糊搜索实体名或 buff 名。返回现有 buff 的 buffName、scope、exclusive、乘区数值，用于对比、去重或核对。
-
-| 参数         | 必填 | 类型                                                            | 说明                       |
-| ------------ | ---- | --------------------------------------------------------------- | -------------------------- |
-| `entityType` | 否   | string（character、weapon、echo、1set、2set、3set、4set、5set） | 实体类型（可选）           |
-| `entityName` | 否   | string                                                          | 实体名称（可选，精确匹配） |
-| `query`      | 否   | string                                                          | 模糊搜索关键词（可选）     |
-
-### `get_editing_context`
-
-获取当前正在生成的实体：实体类型、实体名，以及该实体已收录的全部 Buff（用于了解现状、避免重复）。
-
-_无参数_
-
-### `diff_buffs`
-
-将你拟定的 buff 列表与已收录的 buff 做差异对比，返回「新增、需修改、重复、可删除」清单。用于精准增改、避免与已有内容冲突。
-
-| 参数         | 必填   | 类型                                                            | 说明                           |
-| ------------ | ------ | --------------------------------------------------------------- | ------------------------------ |
-| `entityType` | 否     | string（character、weapon、echo、1set、2set、3set、4set、5set） | 实体类型（可选，默认当前实体） |
-| `entityName` | 否     | string                                                          | 实体名称（可选，默认当前实体） |
-| `buffs`      | **是** | array                                                           | 拟定的 buff 列表               |
-
-### `get_zone`
-
-获取某个乘区（zoneId）的说明（含义、单位、判定提示），用于确认该增益应归入哪个乘区。
-
-| 参数     | 必填   | 类型   | 说明                      |
-| -------- | ------ | ------ | ------------------------- |
-| `zoneId` | **是** | string | 乘区 id（乘区或引用乘区） |
-
-### `get_effects`
-
-获取游戏内六种"效应"的说明（光噪、霜渐、聚爆、电磁、风蚀、虚湮），以及效应专属 buff 的映射规则。
-
-_无参数_
-
-### `get_scope_rules`
-
-获取受影响者（scope）的取值与判定细则（self、self_except、team、effect_only）。
-
-_无参数_
-
-### `get_condition_rules`
-
-获取 Buff 生效条件（condition）的取值与判定细则：实例级的链、阶门槛（chains、refinements，可并存）、规则列表 rules（伤害名正则、面板数值、敌人类型，同类只能有一条）、以及乘区级的伤害属性 elements、伤害类型 damageTypes。当某增益确实存在共鸣链、精炼、面板、敌人类型或属性、类型限定时调用。
-
-_无参数_
-
-### `get_ref_rules`
-
-获取引用乘区（ref）的转模字段规则（threshold 阈值、线性 pct、离散 discrete+divisor+multiplier、lower、upper 上下限、refOwner）。当增益数值按"某属性百分比"、"每 X 转 Y"、"超过 X 的部分"、"最高、至少"等规则换算时调用。
-
-_无参数_
-
-### `get_slang_dict`
-
-获取黑话词典（官方、生僻叫法 → 玩家黑话），用于 buff 命名优化。
-
-_无参数_
-
-### `get_examples`
-
-获取 few-shot 示例（声骸套装、武器叠层、角色引用属性的输入输出对照），用于理解格式与判定。
-
-_无参数_
-
-## 附录：AI 不可修改的设置
-
-| 类别     | 设置                             | 可用工具、说明                                                |
-| -------- | -------------------------------- | ------------------------------------------------------------- |
-| 不可修改 | 自定义主题创建、删除             | 设置 → 外观主题；`set_setting` 报错提示手动调整               |
-| 不可修改 | 背景图本地文件上传               | AI 仅可设远程 URL、data:image、清除                           |
-| 专用工具 | 按键图标                         | `get_keymap`、`set_keymap_entry`                              |
-| 专用工具 | 界面快捷键                       | `get_shortcuts`、`set_shortcut`                               |
-| 专用工具 | 归档管理                         | `archive_project`、`unarchive_project`、`delete_project`      |
-| 专用工具 | 缓存清理                         | `set_setting` key=`clear_cache`（或 `get_cache_counts` 只读） |
-| 专用工具 | 助手设置（开关、危险权限、人设） | `set_setting`                                                 |
-| 专用工具 | AI 配置文件                      | `get_ai_profiles`、`manage_ai_profile`                        |
-| 专用工具 | 工坊实例                         | `get_settings_state`、`manage_workshop`                       |
-| 专用工具 | AI 上下文分段、用量、运行        | `get_ai_context_state`、`set_ai_context_segment` 等           |
-
-> 完整 key 白名单以 `set_setting` 的工具描述为准（`get_settings_state` 回传 `modifiableKeys` 实时清单）。
+| 参数          | 必填   | 类型   | 说明                                   |
+| ------------- | ------ | ------ | -------------------------------------- |
+| `title`       | 否     | string | 表格标题                               |
+| `description` | 否     | string | 填写说明（可选）                       |
+| `columns`     | **是** | array  | 列名（1-3 列）                         |
+| `rows`        | 否     | array  | 初始行（1-10 行，每行最多 3 个单元格） |
+
+## 工坊
+
+### `workshop_projects`
+
+工坊工程接口与分享源管理。action=sources 查看已配置的分享源（工坊实例）与当前激活源；action=switch_source 切换当前分享源（id 或 url）；action=add_source 添加分享源（url）；action=remove_source 移除分享源（id，至少保留 1 个）；action=reset_sources 恢复默认分享源；action=list 列出当前分享源的工坊工程广场（page、perPage≤50、sort=newest\|heat、q 关键词，返回 projects 与 total）；action=detail 查看分享码对应的工程详情（code，读取并解析工程但不导入本地）；action=download 下载并导入分享码对应的工程到本地工程列表（code，不自动切换活动工程，返回导入的工程 id 与名称）。分享源只影响工程广场、分享、下载；游戏数据与 Buff 集、标准词条始终来自默认工坊。
+
+| 参数      | 必填 | 类型                                                                                               | 说明                                          |
+| --------- | ---- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `action`  | 否   | string（sources、switch_source、add_source、remove_source、reset_sources、list、detail、download） | 操作类型（默认 list）                         |
+| `id`      | 否   | string                                                                                             | 分享源实例 id（switch_source、remove_source） |
+| `url`     | 否   | string                                                                                             | 分享源地址（switch_source 或 add_source）     |
+| `code`    | 否   | string                                                                                             | 分享码（detail、download）                    |
+| `page`    | 否   | number                                                                                             | 页码（默认 1）                                |
+| `perPage` | 否   | number                                                                                             | 每页条数（1-50，默认 12）                     |
+| `sort`    | 否   | string（newest、heat）                                                                             | 排序（默认 newest）                           |
+| `q`       | 否   | string                                                                                             | 关键词（标题、作者）                          |
+
+### `workshop_game`
+
+读取默认工坊的游戏数据接口。action=version 获取游戏数据版本（当前版本 latest 与可用版本 available）；action=list 列出某类图鉴实体（entity：character、weapon、echo、echo-set，可带 query 按名称过滤；返回名称、属性、武器类型、星级、cost、套装等）；action=info 获取单个实体完整信息（entity + name；角色含技能、共鸣链、固有技能与推荐武器，武器含效果与副词条，声骸含技能文案，套装含效果；用于核对实体文案、Buff 条件与机制，避免臆测）；action=images 获取某类实体的图片 URL 映射（entity：character、weapon、echo、echo-set、character-portrait、tags；可用 query 过滤名称）；action=image 获取单个实体的图片 URL（entity + name；variant=portrait 可让角色取立绘，默认图标）。
+
+| 参数      | 必填 | 类型                                         | 说明                                                                  |
+| --------- | ---- | -------------------------------------------- | --------------------------------------------------------------------- |
+| `action`  | 否   | string（version、list、info、images、image） | 操作类型（默认 version）                                              |
+| `entity`  | 否   | string                                       | 实体类型：character、weapon、echo、echo-set、character-portrait、tags |
+| `name`    | 否   | string                                       | 实体名称（info、image 必填）                                          |
+| `query`   | 否   | string                                       | list、images 时按名称过滤                                             |
+| `variant` | 否   | string（icon、portrait）                     | 角色图片变体（默认 icon）                                             |
+
+### `workshop_data`
+
+读取默认工坊的共享数据（Buff 集与标准词条集），与分享源切换无关。action=buff_entities 列出本地已同步的 Buff 集实体（entityType 为 character、weapon、echo、1set、2set、3set、4set、5set，含 entityName、buffCount、source，可用 entityType 或 query 过滤；用于给 buff(action="import") 选择实体）；action=buff_entity 查看某个实体在 Buff 集中的全部 Buff 定义（entityType,entityName；含每个 Buff 的名称、作用域、乘区与规则）；action=buff_search 在 Buff 集中按关键词搜索 Buff、实体；action=substat_sets 读取工坊标准 14 词条集（可选 characterName 查询单个角色；不传则返回已入库的全部角色概要）；action=refresh 立即从默认工坊同步 Buff 集与标准词条集并返回数量。
+
+| 参数            | 必填 | 类型                                                                     | 说明                           |
+| --------------- | ---- | ------------------------------------------------------------------------ | ------------------------------ |
+| `action`        | 否   | string（buff_entities、buff_entity、buff_search、substat_sets、refresh） | 操作类型（默认 buff_entities） |
+| `entityType`    | 否   | string                                                                   | Buff 实体类型                  |
+| `entityName`    | 否   | string                                                                   | 实体名称（buff_entity 必填）   |
+| `query`         | 否   | string                                                                   | 搜索、过滤关键词               |
+| `characterName` | 否   | string                                                                   | substat_sets 时可选的单角色名  |
+
+## 绘制
+
+### `draw`
+
+在聊天区绘制一个安全的交互式 HTML 块（沙箱 iframe，可含内联 CSS 与内联 JS，但不能访问父页面、网络或存储）。用于向用户演示数据、流程图、对比卡片、可点击、可拖动的交互说明、幻灯片式总结等。参数 html 为完整 HTML 片段（自包含，不引用外部资源；样式与脚本内联），title 可选，height 可选（120-720，默认 360）。工具只返回块 id 与确认，不返回 HTML 源码，因此不会污染你的上下文；不要在正文里再输出这段 HTML。每个块内容较多时可拆成多个块或做块内分页。
+
+| 参数     | 必填   | 类型   | 说明                                               |
+| -------- | ------ | ------ | -------------------------------------------------- |
+| `html`   | **是** | string | 要渲染的完整 HTML 片段（自包含，内联 CSS、JS）     |
+| `title`  | 否     | string | 可选：块的标题（显示在块顶部并在无障碍标题中使用） |
+| `height` | 否     | number | 可选：块高度（120-720 px，默认 360）               |
+
+## 工程管理、词条集与设置
+
+### `manage_projects`
+
+管理本地工程。action=list 列出全部工程（含是否归档、当前活动、角色）；action=state 查看当前活动工程（或传 id 查看指定工程）的状态：队伍、当前阶段、各阶段锁定；action=create 新建工程并切换为活动工程（name）；action=rename 重命名（id,name）；action=switch 切换活动工程（id，会重载阶段数据；写当前工程操作前先切换到目标工程）；action=clone 克隆工程（id,newName）；action=archive 归档（id，从侧边栏隐藏）；action=unarchive 取消归档（id）；action=delete 永久删除（id）；action=import 从工程 JSON 文本导入（text，可多个工程；返回导入数量与新工程 id、名称）。
+
+| 参数      | 必填 | 类型                                                                                     | 说明                       |
+| --------- | ---- | ---------------------------------------------------------------------------------------- | -------------------------- |
+| `action`  | 否   | string（list、state、create、rename、switch、clone、archive、unarchive、delete、import） | 操作类型（默认 list）      |
+| `id`      | 否   | string                                                                                   | 工程 id                    |
+| `name`    | 否   | string                                                                                   | 工程名称（create、rename） |
+| `newName` | 否   | string                                                                                   | 克隆的新名称（clone）      |
+| `text`    | 否   | string                                                                                   | import 的工程 JSON 文本    |
+
+### `manage_substat`
+
+管理词条集（声骸词条方案）。action=list 列出方案（传 character 列出该角色全部方案：标准 14 词条与自定义；不传则列出各角色概述）；action=get 查看某角色方案完整 5 槽位明细（character,name?；省略 name 或 standard=true 取标准 14 词条）；action=save 新建或覆盖一条**自定义**方案（character,name,slots：5 个槽位，cost 为 1、3/4 且合计 ≤12，每槽副词条 ≤5 不重复；主词条可写字符串或 {type}，副词条可写字符串或 {type,value}）；action=rename 重命名自定义方案（character,name,newName）；action=delete 删除自定义方案（character,name）；action=apply 把方案套用到当前编队中的该角色（character,name?，不传 name 套用标准 14 词条；config 阶段写操作）；action=export 把当前编队中该角色正在使用的 5 个声骸与副词条快照为自定义方案（character,name?,overwrite?）；action=sync_share 拉取工坊标准 14 词条集；action=sync_kuro 从库街区同步绑定账号当前装配的声骸为自定义方案。标准 14 词条由工坊维护，不能改名、删除、覆盖。
+
+| 参数        | 必填 | 类型                                                                            | 说明                     |
+| ----------- | ---- | ------------------------------------------------------------------------------- | ------------------------ |
+| `action`    | 否   | string（list、get、save、rename、delete、apply、export、sync_share、sync_kuro） | 操作类型（默认 list）    |
+| `character` | 否   | string                                                                          | 角色名                   |
+| `name`      | 否   | string                                                                          | 方案名                   |
+| `newName`   | 否   | string                                                                          | rename 的新方案名        |
+| `standard`  | 否   | boolean                                                                         | get 时是否取标准 14 词条 |
+| `overwrite` | 否   | boolean                                                                         | export 时同名是否覆盖    |
+| `slots`     | 否   | array                                                                           | save 时的 5 个声骸槽位   |
+
+### `manage_settings`
+
+读取或修改应用设置、键位、快捷键、AI 提供商配置与缓存。action=get 读取设置状态（外观主题、交互、性能、库街区登录概要、缓存计数、AI 配置概要等）；action=set 修改设置项（key,value；可用 key 见 get 返回的 modifiableKeys 与描述：theme_mode、theme_accent、theme_background_image、theme_background_source、theme_bg_image_effect、appearance_reset、calc_view、simplify_toolbar、simplify_context_menu、modal_close_position、sidebar_actions、confirm_deletes、toast_position、multi_entry_expand、lock_watermark、lock_watermark_text、kuro_role、gpu_accel、reload_on_result_refresh、reload_on_profile_change、clear_cache(list、info、image、all)/ai_persona_prompt）；action=keymap_get 读取按键图标映射；action=keymap_set 修改单个映射（id,blockKey?,physical?；reset=true 恢复默认）；action=keymap_reset 恢复默认按键映射；action=shortcuts_get 读取界面快捷键；action=shortcuts_set 修改快捷键（id,key）；action=shortcuts_reset 恢复默认快捷键；action=ai_profiles 读取提供商配置列表（apiKey 不返回明文，每个提供商含 headers 与 models）；action=ai_profile_add 新建提供商（label 必填，可选 baseUrl、apiKey、headers 自定义请求头对象、models 模型名数组、contextWindow、maxOutputTokens、maxToolRounds、directRequest）；action=ai_profile_update 修改提供商（id + 可选字段）；action=ai_profile_switch 切换激活提供商（id）；action=ai_profile_delete 删除提供商（id，至少保留 1 个）；action=cache_counts 读取各缓存条目数。
+
+| 参数              | 必填 | 类型                                                                                                                                                                                                        | 说明                                         |
+| ----------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `action`          | 否   | string（get、set、keymap_get、keymap_set、keymap_reset、shortcuts_get、shortcuts_set、shortcuts_reset、ai_profiles、ai_profile_add、ai_profile_update、ai_profile_switch、ai_profile_delete、cache_counts） | 操作类型（默认 get）                         |
+| `key`             | 否   | string                                                                                                                                                                                                      | set 的设置项 key、shortcuts_set 的快捷键组合 |
+| `value`           | 否   | string、number、boolean、object                                                                                                                                                                             | set 的目标值                                 |
+| `id`              | 否   | string                                                                                                                                                                                                      | keymap_set 的映射 id、ai_profile_* 的配置 id |
+| `blockKey`        | 否   | string                                                                                                                                                                                                      | keymap_set 的图标 key                        |
+| `physical`        | 否   | string                                                                                                                                                                                                      | keymap_set 的物理按键（小写字母或空格）      |
+| `reset`           | 否   | boolean                                                                                                                                                                                                     | keymap_set 时 true 恢复默认                  |
+| `label`           | 否   | string                                                                                                                                                                                                      | AI 配置名称                                  |
+| `baseUrl`         | 否   | string                                                                                                                                                                                                      | AI 配置服务地址                              |
+| `model`           | 否   | string                                                                                                                                                                                                      | 兼容字段：单个模型名（写入 models）          |
+| `models`          | 否   | array                                                                                                                                                                                                       | 提供商可用模型名列表（字符串数组）           |
+| `headers`         | 否   | object                                                                                                                                                                                                      | 自定义请求头键值对象（默认 OpenCode 会话头） |
+| `apiKey`          | 否   | string                                                                                                                                                                                                      | AI 配置 API Key（空串=清除）                 |
+| `contextWindow`   | 否   | number                                                                                                                                                                                                      | 上下文窗口 token 数                          |
+| `maxOutputTokens` | 否   | number                                                                                                                                                                                                      | 单次最大输出 token                           |
+| `maxToolRounds`   | 否   | number                                                                                                                                                                                                      | 单回合工具轮次上限                           |
+| `directRequest`   | 否   | boolean                                                                                                                                                                                                     | 是否浏览器直连                               |
+
+### `skill`
+
+管理技能卡（内置技能只有 grill with docs、draw presentation；其他为自定义技能）。action=list 列出全部技能（名称、类型、描述、启停、是否内置）；action=get 读取一张技能完整内容（name）；action=create 新建自定义技能（name,description?,body,mode? active、passive,enabled?）；action=update 修改技能（name，可改 newName、description、body、mode、enabled；内置技能不可改名）；action=delete 删除自定义技能（name；内置不可删只能禁用）；action=use 激活主动技能并返回正文（name）。**AI 自写 skill 也用本工具创建、维护。**
+
+| 参数          | 必填 | 类型                                             | 说明                                      |
+| ------------- | ---- | ------------------------------------------------ | ----------------------------------------- |
+| `action`      | 否   | string（list、get、create、update、delete、use） | 操作类型（默认 list）                     |
+| `name`        | 否   | string                                           | 技能名（create 的新名称、其它动作定位用） |
+| `newName`     | 否   | string                                           | update 时改名（自定义技能）               |
+| `description` | 否   | string                                           | 一句话描述（主动技能清单显示）            |
+| `body`        | 否   | string                                           | 技能正文（激活后注入的完整规范）          |
+| `mode`        | 否   | string（active、passive）                        | active=按需激活、passive=常驻注入         |
+| `enabled`     | 否   | boolean                                          | 是否启用                                  |

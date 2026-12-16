@@ -41,7 +41,7 @@
  *     `iconOf` / `gamepadIconOf` 亦只被该 tab 使用。
  *   - `CACHE_LABELS` / `CACHE_ENTITY_LABELS` / `entityLabel` / `entriesOf` / `runCacheClear` 等带图标、
  *     文案与 `addToast` 的展示逻辑留在 cache.svelte；`TOAST_POSITION_LABELS` / `TOAST_POSITION_HINTS` /
- *     `DANGER_MODE_OPTIONS` 同理留在各自 section。store 只放状态与「跨文件唯一的写入口」。
+ *     其它选项常量同理留在各自 section。store 只放状态与「跨文件唯一的写入口」。
  *   - `charIconMap`（`archive`）与 `aiProfiles` / `aiActiveId`（`ai`）只是全局 store 的 `$derived` 视图，
  *     随各自 section 留下。
  *

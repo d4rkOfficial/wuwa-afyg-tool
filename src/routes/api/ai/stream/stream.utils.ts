@@ -1,14 +1,21 @@
 import { json } from '@sveltejs/kit'
-import { buildProviderHeaders, createOpenCodeSessionId, normalizeOpenCodeSessionId } from '$lib/ai/provider-headers'
+import {
+    buildRequestHeaders,
+    createOpenCodeSessionId,
+    normalizeOpenCodeSessionId,
+    normalizeRequestHeaders
+} from '$lib/ai/provider-headers'
 import { assertPublicHttps, MAX_REDIRECTS } from '$lib/ai/proxy-guard'
-
-const BASE_HEADERS = {
-    'Content-Type': 'application/json'
-}
 
 /** @desc 同源转发 AI 流式请求，生产环境逐跳校验目标地址。 */
 export const handleStreamProxyRequest = async (request: Request, dev: boolean): Promise<Response> => {
-    let input: { baseUrl?: string; apiKey?: string; body?: Record<string, unknown>; sessionId?: string }
+    let input: {
+        baseUrl?: string
+        apiKey?: string
+        body?: Record<string, unknown>
+        sessionId?: string
+        headers?: unknown
+    }
     try {
         input = (await request.json()) as typeof input
     } catch {
@@ -29,8 +36,8 @@ export const handleStreamProxyRequest = async (request: Request, dev: boolean): 
         return json({ type: 'error', message: '服务地址不是合法 URL' }, { status: 400 })
     }
 
-    const headers = { ...BASE_HEADERS, Authorization: `Bearer ${apiKey}` }
     const sessionId = normalizeOpenCodeSessionId(input.sessionId) ?? createOpenCodeSessionId()
+    const customHeaders = normalizeRequestHeaders(input.headers)
 
     let current = u
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -45,7 +52,11 @@ export const handleStreamProxyRequest = async (request: Request, dev: boolean): 
             const target = `${current.href.replace(/\/+$/, '')}/chat/completions`
             upstream = await fetch(target, {
                 method: 'POST',
-                headers: { ...headers, ...buildProviderHeaders(current.href, { sessionId, includeUserAgent: true }) },
+                headers: buildRequestHeaders(current.href, customHeaders, {
+                    apiKey,
+                    sessionId,
+                    includeUserAgent: true
+                }),
                 body: JSON.stringify(body),
                 redirect: 'manual'
             })

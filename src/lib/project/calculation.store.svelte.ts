@@ -747,7 +747,7 @@ export interface ImportBuffInput {
  * **`effect_only` 必须映射成空数组**（工具侧「效应专属」就是 `scope: []`，见 `classifyBuffScope`）：
  * 若与 `team` 一起落到 `'all'`，症状是「工坊 / 本地 Buff 库里明明是效应专属，导入工程后变成全队共享」
  * —— 而且不只是显示：`scope: 'all'` 会让这条 buff 对**所有**角色的条目都生效。AI 生成的
- * `effect_only` buff（`ai/generate/sanitize.ts` 会把效应专属标成它）走的也是本函数，同样受此影响。
+ * `effect_only` buff 走的也是本函数，同样受此影响。
  */
 export function mapImportedScope(
     scope: ImportBuffInput['scope'],

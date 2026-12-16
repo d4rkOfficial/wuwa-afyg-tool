@@ -1,332 +1,177 @@
 # AI 助手：Agent Harness
 
-AI 助手的回合结构、会话覆盖层（模型、提供商、思考、权限的临时覆盖，不落盘）、上下文组成、变化队列、自定义 Skill、token、缓存命中统计与实时运行情况。
+AI 助手由六类工具、默认提示词、临时与持久化笔记、JS 代码沙箱、独立子代理、目标自动继续、上下文记忆与交互界面组成。本文说明当前实现的结构与约束。
 
-| 文件                                                                                                                                | 职责                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [`src/lib/ai/session.ts`](../src/lib/ai/session.ts)                                                                                 | 回合循环、事件分发（双协议：Responses、Chat Completions）  |
-| [`src/lib/ai/turn-context.ts`](../src/lib/ai/turn-context.ts)                                                                       | 上下文分段结构与消息装配顺序（纯逻辑，装配与面板共用真源） |
-| [`src/lib/ai/token-usage.ts`](../src/lib/ai/token-usage.ts)                                                                         | usage 解析 + 本地 token 估算 + 格式化                      |
-| [`src/lib/ai/turn-state.svelte.ts`](../src/lib/ai/turn-state.svelte.ts)                                                             | 会话级临时状态：分段快照、禁用、实时运行、用量累计         |
-| [`src/lib/ai/persona.ts`](../src/lib/ai/persona.ts)                                                                                 | 默认人设提示词                                             |
-| [`src/lib/ai/change-queue.svelte.ts`](../src/lib/ai/change-queue.svelte.ts)                                                         | 工程变化队列（静默；面板可看待上报条数并清空）             |
-| [`src/lib/ai/skills.ts`](../src/lib/ai/skills.ts)                                                                                   | 技能卡纯逻辑（类型、归一化、内置合并、注入渲染）           |
-| [`src/lib/data/ai-skills.svelte.ts`](../src/lib/data/ai-skills.svelte.ts)                                                           | 自定义 Skill 存储（IndexedDB）                             |
-| [`src/lib/ai/tools/skills.ts`](../src/lib/ai/tools/skills.ts)                                                                       | 技能卡 CRUD + `use_skill` 工具                             |
-| [`src/lib/ai/thinking.ts`](../src/lib/ai/thinking.ts)                                                                               | 思考强度档位与协议映射                                     |
-| [`src/lib/ai/session-overrides.svelte.ts`](../src/lib/ai/session-overrides.svelte.ts)                                               | **会话覆盖层**：模型、提供商、思考、权限临时覆盖（内存态） |
-| [`src/lib/ai/compaction.ts`](../src/lib/ai/compaction.ts)                                                                           | 上下文压缩（切分点、摘要消息、摘要请求、token 统计）       |
-| [`src/lib/ai/image-parts.ts`](../src/lib/ai/image-parts.ts)                                                                         | 图片附件 → 两协议 content parts（形状差异唯一真源）        |
-| [`src/lib/ai/attachments.ts`](../src/lib/ai/attachments.ts)                                                                         | 图片附件准入校验与读取                                     |
-| [`src/lib/components/page/home/settings/ai-assistant.svelte`](../src/lib/components/page/home/settings/ai-assistant.svelte)         | 助手界面                                                   |
-| [`src/lib/components/page/home/settings/ai-composer.svelte`](../src/lib/components/page/home/settings/ai-composer.svelte)           | 输入区 composer                                            |
-| [`src/lib/components/page/home/settings/ai-usage-ring.svelte`](../src/lib/components/page/home/settings/ai-usage-ring.svelte)       | 上下文用量圈                                               |
-| [`src/lib/components/page/home/settings/ai-context-panel.svelte`](../src/lib/components/page/home/settings/ai-context-panel.svelte) | 上下文面板                                                 |
-| [`src/lib/components/page/home/settings/skill-section.svelte`](../src/lib/components/page/home/settings/skill-section.svelte)       | 技能管理                                                   |
+## 文件与职责
 
-## 回合结构
+| 文件                                                                                                                                          | 职责                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [`src/lib/ai/session.ts`](../src/lib/ai/session.ts)                                                                                           | 会话回合循环、Chat Completions 流式请求、工具执行、事件分发、目标自动继续、上下文压缩 |
+| [`src/lib/ai/turn-context.ts`](../src/lib/ai/turn-context.ts)                                                                                 | 上下文分段结构与消息装配顺序                                                          |
+| [`src/lib/ai/turn-state.svelte.ts`](../src/lib/ai/turn-state.svelte.ts)                                                                       | 当前对话的会话级状态：工作摘要、目标、上下文片段、禁用分段、用量、压缩记录            |
+| [`src/lib/ai/goal.ts`](../src/lib/ai/goal.ts)                                                                                                 | 目标自动继续判断与续写提示                                                            |
+| [`src/lib/ai/persona.ts`](../src/lib/ai/persona.ts)                                                                                           | 默认系统提示词：拉表流程与鸣潮机制口径                                                |
+| [`src/lib/ai/tools/registry.ts`](../src/lib/ai/tools/registry.ts)                                                                             | 工具定义、能力门控、执行入口                                                          |
+| [`src/lib/ai/tools/tool-groups.ts`](../src/lib/ai/tools/tool-groups.ts)                                                                       | 工具六类分组定义                                                                      |
+| [`src/lib/ai/tools/project-ops.ts`](../src/lib/ai/tools/project-ops.ts)                                                                       | `phase`、`team`、`config`                                                             |
+| [`src/lib/ai/tools/timeline-ops.ts`](../src/lib/ai/tools/timeline-ops.ts)                                                                     | `timeline`、`timeline_damage`                                                         |
+| [`src/lib/ai/tools/buff-table-ops.ts`](../src/lib/ai/tools/buff-table-ops.ts)                                                                 | `buff`、`table`                                                                       |
+| [`src/lib/ai/tools/result-ops.ts`](../src/lib/ai/tools/result-ops.ts)                                                                         | `result`                                                                              |
+| [`src/lib/ai/tools/notes-sandbox.ts`](../src/lib/ai/tools/notes-sandbox.ts)                                                                   | `note`、`sandbox`                                                                     |
+| [`src/lib/ai/tools/agent-ops.ts`](../src/lib/ai/tools/agent-ops.ts)                                                                           | `set_summary`、`set_goal`、`manage_memory`、`subagent`、`ask_user`、`ask_table`       |
+| [`src/lib/ai/tools/workshop.ts`](../src/lib/ai/tools/workshop.ts)                                                                             | `workshop_projects`、`workshop_game`、`workshop_data`                                 |
+| [`src/lib/ai/tools/draw.ts`](../src/lib/ai/tools/draw.ts)                                                                                     | `draw`                                                                                |
+| [`src/lib/ai/tools/manage-project.ts`](../src/lib/ai/tools/manage-project.ts)                                                                 | `manage_projects`                                                                     |
+| [`src/lib/ai/tools/manage-substat.ts`](../src/lib/ai/tools/manage-substat.ts)                                                                 | `manage_substat`                                                                      |
+| [`src/lib/ai/tools/manage-settings.ts`](../src/lib/ai/tools/manage-settings.ts)                                                               | `manage_settings`                                                                     |
+| [`src/lib/ai/tools/manage-skill.ts`](../src/lib/ai/tools/manage-skill.ts)                                                                     | `skill`                                                                               |
+| [`src/lib/ai/skills.ts`](../src/lib/ai/skills.ts)                                                                                             | 技能卡纯逻辑；内置技能只有 `grill with docs`、`draw presentation`                     |
+| [`src/lib/ai/subagent-runtime.ts`](../src/lib/ai/subagent-runtime.ts)                                                                         | 独立上下文的子代理循环                                                                |
+| [`src/lib/ai/persist-consent.ts`](../src/lib/ai/persist-consent.ts)                                                                           | 会话级持久化同意状态                                                                  |
+| [`src/lib/data/ai-notes.svelte.ts`](../src/lib/data/ai-notes.svelte.ts)                                                                       | 笔记存储：默认临时，持久化写 IndexedDB                                                |
+| [`src/lib/data/ai-sandbox.svelte.ts`](../src/lib/data/ai-sandbox.svelte.ts)                                                                   | 沙箱片段与运行统计：默认临时，持久化需同意                                            |
+| [`src/lib/ai/sandbox/protocol.ts`](../src/lib/ai/sandbox/protocol.ts)                                                                         | 沙箱消息契约、执行上限、片段 prelude 注入                                             |
+| [`src/lib/ai/documents.ts`](../src/lib/ai/documents.ts)                                                                                       | 文本文档上传校验、读取、格式化                                                        |
+| [`src/lib/ai/safe-html.ts`](../src/lib/ai/safe-html.ts)                                                                                       | HTML 块的 CSP 与 iframe 文档包装                                                      |
+| [`src/lib/ai/compaction.ts`](../src/lib/ai/compaction.ts)                                                                                     | 上下文压缩切分点、摘要消息、摘要请求与 token 统计                                     |
+| [`src/lib/ai/chat-types.ts`](../src/lib/ai/chat-types.ts)                                                                                     | 交互、活动流、界面分页常量                                                            |
+| [`src/lib/components/page/home/settings/ai-assistant.svelte`](../src/lib/components/page/home/settings/ai-assistant.svelte)                   | 助手界面：交互分组、步骤卡片、输入与卡片                                              |
+| [`src/lib/components/page/home/settings/ai-composer.svelte`](../src/lib/components/page/home/settings/ai-composer.svelte)                     | 输入区：多行输入（最多 5 行）、功能按钮（上下文圆圈外框）、模型弹窗、发送与停止       |
+| [`src/lib/components/page/home/settings/ai-model-picker-modal.svelte`](../src/lib/components/page/home/settings/ai-model-picker-modal.svelte) | 模型与思考强度弹窗：思考强度、按提供商折叠的模型列表                                  |
+| [`src/lib/components/page/home/settings/ai-profile-edit-modal.svelte`](../src/lib/components/page/home/settings/ai-profile-edit-modal.svelte) | 提供商配置编辑：服务地址、API Key、自定义请求头、扫描模型列表                         |
+| [`src/lib/ai/model-scan.ts`](../src/lib/ai/model-scan.ts)                                                                                     | 解析 /models 响应与调用同源扫描接口                                                   |
+| [`src/routes/api/ai/models/+server.ts`](../src/routes/api/ai/models/+server.ts)                                                               | 同源模型列表扫描代理（携带自定义请求头）                                              |
+| [`src/lib/components/page/home/settings/ai-activity-view.svelte`](../src/lib/components/page/home/settings/ai-activity-view.svelte)           | 单步活动渲染                                                                          |
+| [`src/lib/components/page/home/settings/ai-tools.utils.ts`](../src/lib/components/page/home/settings/ai-tools.utils.ts)                       | 工具卡描述、活动流合并、结果解析                                                      |
+| [`src/lib/components/page/home/settings/ai-context-panel.svelte`](../src/lib/components/page/home/settings/ai-context-panel.svelte)           | 当前会话状态弹窗：用量、上下文分段、笔记与沙箱、运行情况                              |
+| [`src/lib/components/page/home/settings/ai-sessions-modal.svelte`](../src/lib/components/page/home/settings/ai-sessions-modal.svelte)         | 对话管理弹窗：会话切换、删除与新建                                                    |
+| [`src/lib/components/page/home/settings/ai-workspace-panel.svelte`](../src/lib/components/page/home/settings/ai-workspace-panel.svelte)       | 笔记与沙箱状态面板                                                                    |
+| [`src/lib/components/page/home/settings/ask-user-card.svelte`](../src/lib/components/page/home/settings/ask-user-card.svelte)                 | 提问卡：填空题与待填表格                                                              |
+| [`src/lib/components/page/home/settings/chat-html-block.svelte`](../src/lib/components/page/home/settings/chat-html-block.svelte)             | 绘制 HTML 的沙箱 iframe                                                               |
 
-一轮对话 = 一次 `runAiTurn()`，内部最多 `maxToolRounds` 个工具轮次（每个 AI 配置可单独设，默认 48；「查数据+改配置+校验」常需几十轮）。
+## 工具分类
 
-```text
-user 消息
-  └─ for round in 0..maxToolRounds:
-       调用模型（流式）→ 记录 usage（无则本地估算回退）
-       ├─ 有工具调用 → 逐个 executeTool() → 结果回灌 tool 消息 → 下一轮
-       └─ 无工具调用 → 结束本轮
-事件流（onEvent）：ai / reasoning / tool / confirm / error / done
-实时状态（turn-state）：阶段 / 耗时 / 工具调用列表 / 用量累计
-```
+| 类别                   | 工具                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| 当前工程操作           | `phase`、`team`、`config`、`timeline`、`timeline_damage`、`buff`、`table`、`result` |
+| 笔记与代码沙箱         | `note`、`sandbox`                                                                   |
+| Agent 相关             | `set_summary`、`set_goal`、`manage_memory`、`subagent`、`ask_user`、`ask_table`     |
+| 工坊                   | `workshop_projects`、`workshop_game`、`workshop_data`                               |
+| 绘制                   | `draw`                                                                              |
+| 工程管理、词条集与设置 | `manage_projects`、`manage_substat`、`manage_settings`、`skill`                     |
 
-| 项       | 说明                                                                                                           |
-| -------- | -------------------------------------------------------------------------------------------------------------- |
-| 输出上限 | `maxOutputTokens`（默认 65536）写进 `max_tokens`、`max_output_tokens`；触顶收敛成统一标记并提示调大该配置      |
-| 流末尾   | 两协议 EOF 后 flush `TextDecoder` 与残余缓冲（少数实现最后一条 `data:` 不带换行，不 flush 会丢最后一个 chunk） |
+完整参数与行为见 [`docs/tools.md`](./tools.md)。
 
-### 长任务模式
+### 能力门控
 
-一次回合在模型不产生工具调用时结束。长任务模式让 **AI 自己**声明任务边界：
+声明 `requires` 的工具依赖宿主注入的能力，能力缺失时不会进入工具清单，直接执行也会被拒绝：
 
-| 动作                         | 行为                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| AI 调 `set_long_task(true)`  | 开启；`note` 记目标、进度（显示在状态行）                                   |
-| 模型输出停止（无工具调用）   | 自动追加 assistant 历史 + 一条 **ephemeral**「继续推进」user 提示，回合继续 |
-| AI 调 `set_long_task(false)` | 关闭；当前回复结束后收尾                                                    |
-| 用户按停止                   | 立即 `abort()` + `resetLongTask()`                                          |
-| 轮次预算耗尽                 | 停止并报告「长任务达到轮次上限」                                            |
+| 能力          | 对应工具                | 注入方      |
+| ------------- | ----------------------- | ----------- |
+| `askUser`     | `ask_user`、`ask_table` | AI 助手界面 |
+| `drawHtml`    | `draw`                  | AI 助手界面 |
+| `runSubagent` | `subagent`              | AI 助手界面 |
 
-| 项        | 说明                                                                          |
-| --------- | ----------------------------------------------------------------------------- |
-| 续写提示  | `long-task.ts` 的 `buildLongTaskContinuation()` 生成，点名关闭工具与目标      |
-| ephemeral | 「继续推进」消息发给模型但不进历史，避免多轮后历史堆满「继续」                |
-| 状态      | 在 `turn-state.svelte.ts`（会话级、不持久化），`beginTurn`、`finishTurn` 归零 |
-| 范围      | 只注入内置助手（`ToolContext.longTask`），WS 远程接管不提供                   |
+## 阶段语义
 
-### AI 输出：活动流
+阶段顺序为 team（编队）→ timeline（排轴）→ buff（增益）→ calculation（拉表）→ config（配置）→ result（结果页）。
 
-界面不套聊天气泡，也没有「聊天、思考、工具」tab。每条 assistant 消息维护按发生顺序的**活动流**（`AssistantActivity`）：
+- 当前阶段 = 顺序中第一个未锁定的阶段；全部锁定表示处于结果页。
+- `phase(action="next")` 锁定当前阶段并切到下一阶段，锁定后同步阶段副作用（排轴重绑全局 Buff、拉表状态与配置状态写回工程）。
+- `phase(action="prev")` 解锁上一阶段并切回上一阶段。
+- 写工具入口通过 `assertPhaseEditable` 检查目标环节是否锁定，锁定环节写入返回可读错误，不会静默成功。
 
-| 类型                 | 内容                                             |
-| -------------------- | ------------------------------------------------ |
-| `reasoning`          | 思考行（默认折两行，点击展开）                   |
-| `tool`               | 工具行（类别·一行摘要·状态；点击展开请求、响应） |
-| `text`               | 回复行（Markdown 渲染）                          |
-| `notice`、`longTask` | 错误、提示、自动继续标记                         |
+## 回合循环
 
-用户消息仍是右侧气泡。工具行类别映射在 `describeToolActivity()`，详情复用 `describeToolCard()`（`run_js` 显示脚本源码+返回值、日志，`web_fetch` 显示方法、头、体与响应）。
-
-危险工具在 `executeTool` 前经 `onConfirm` 确认，策略取生效值 `getEffectiveDangerMode()`：
-
-| 模式          | 行为                             |
-| ------------- | -------------------------------- |
-| `ask`（默认） | 每次危险操作询问                 |
-| `ask_once`    | 一个指令回合内只问一次，之后放行 |
-| `trust`       | 无条件信任，直接执行             |
-
-## 会话覆盖层
-
-助手 composer 工具条可在**不写回设置**下临时切换：
-
-| 控件                   | 覆盖字段        | 可选值                                                      |
-| ---------------------- | --------------- | ----------------------------------------------------------- |
-| 权限（左）             | `dangerMode`    | 每次都问、批量只问一次、无条件信任（与设置页同文案）        |
-| 提供商配置（右菜单）   | `profileId`     | 全部配置（**只切换**，增删改在设置页、`manage_ai_profile`） |
-| 思考强度（同菜单四档） | `thinkingLevel` | 关、低、中、高（`off` = **省略**思考参数）                  |
-
-| 项         | 说明                                                                                                                   |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 真源       | `session-overrides.svelte.ts`，解析顺序：会话覆盖 → 持久化配置 → 内置默认                                              |
-| 调用点     | `session.ts` 发请求前 `resolveAiConfig()`，确认危险操作前 `getEffectiveDangerMode()`                                   |
-| 不直连设置 | `ai-config` 已有两个写入者（设置页 UI、`manage_ai_profile` 工具），弹窗直连会永久改全局默认并可能显示不一致            |
-| 内存态     | 只存在内存，刷新恢复；界面不暴露「覆盖」概念，按钮显示当前生效值                                                       |
-| 接口       | `session-overrides` 刻意不导出「读取、清除覆盖、是否覆盖态」接口（无消费者）                                           |
-| 配置被删   | `resolveAiConfig()` 静默回落到持久化当前配置，不抛错                                                                   |
-| 请求参数   | 每份配置带 `contextWindow`、`maxOutputTokens`、`maxToolRounds`、`directRequest`（默认 false），缺字段 `coerce*` 补默认 |
-
-## 历史回传与压缩
-
-### 回传范围
-
-回合结束只回传**属于对话本身**的两段 + 本轮新消息：
+`runAiTurn` 每轮装配上下文并流式请求当前配置的模型：
 
 ```text
-history 段原文 + user 段原文 + 本轮新产生的 assistant / tool 消息
+人设 → 被动技能 → 主动技能清单 → 当前状态 → 工作摘要 → 目标 → 变化队列 → 历史 → 用户
 ```
 
-其余分段（人设、被动技能、主动技能清单、当前状态、变化队列）每轮由 `buildTurnSegments()` 重新注入，带走会逐轮堆积。
+流式文本与推理写入活动流；工具调用按 `seq` 配对工具卡，执行后把工具结果追加到 `turnMessages` 并继续请求，直到模型不再调用工具或达到工具轮次上限。回合结束后持久化消息与交互记录。
 
-因此按 `PERSISTED_SEGMENT_IDS` 显式选取分段，不用 `messages.slice(1)`（只丢第一条 persona，其余四个 system 段会逐轮塞进历史）。刻意不按 `getDisabledSegments()` 过滤——临时禁用是「这一轮不注入」，不该因此丢掉已积累历史。
+### 目标自动继续
 
-### 压缩
+`set_goal` 设置目标后，模型在回复中停止调用工具且未调用 `status="done"` 时，`goal.ts` 判断目标未完成并生成续写提示，会话自动追加一条临时用户消息继续同一个回合。达到最大轮次或模型结束目标后停止。用户的文字轴请求可要求在目标未完成前持续执行。
 
-上下文面板「压缩历史」把较旧历史压成摘要，用「一条摘要 + 最近若干条原文」替换：
+### 上下文压缩
 
-| 项       | 说明                                                                                                     |
-| -------- | -------------------------------------------------------------------------------------------------------- |
-| 为何压缩 | 删单条破坏 `tool_call`、`tool_result` 配对；按轮整块删等于丢结论                                         |
-| 切分点   | 只落在 user 消息（不会插在 assistant tool_calls 与结果之间）；可压部分不足 `COMPACTION_MIN_OLDER` 则拒绝 |
-| 摘要     | 作为一条 `system` 消息（`SUMMARY_PREFIX` 起头），两协议原样传递                                          |
-| 摘要请求 | 只走 Chat Completions、不带工具、不带思考强度                                                            |
-| 失败     | 不动历史，只报错（本地裁剪会无声丢信息）                                                                 |
-| 界面     | 保留完整气泡，只在对话流插一条可展开压缩标记；面板显示「已压掉 N 条 · ≈X → ≈Y token」                    |
-| 持久化   | 不持久化（会话级），刷新从零                                                                             |
+`manage_memory(action="compact")` 与界面压缩按钮共用 `compaction.ts`：按用户消息切分较旧历史，请求模型输出摘要，替换为一条系统摘要消息并记录压缩事件。压缩失败保持原消息不变。
 
-## 工作摘要
+## 交互与界面
 
-助手悬浮窗标题只有一行「当前工作摘要」，由 AI 自己维护；提供商、模型在输入区「模型·等级」按钮上。
+一次用户发送到下一次发送为一次交互，保存为 `ChatInteraction`。每次交互包含用户消息、附件与助手活动流：
 
-| 项     | 说明                                                                             |
-| ------ | -------------------------------------------------------------------------------- |
-| 写入   | `set_work_summary` 工具 → `turn-state.svelte.ts` 的 `setWorkSummary()`           |
-| 驱动   | system「工作摘要」段每轮无条件注入，要求 AI 回复前先更新；段内带上轮摘要以求稳定 |
-| 独立段 | 不写进人设（人设可被用户清空覆盖，而每轮更新摘要是产品行为要求）                 |
-| 状态   | 会话级、不持久化，清空对话归零；无摘要时显示占位「新对话」                       |
-| 成本   | 每轮多一次工具往返；可用上下文面板临时禁用该段                                   |
+| 活动类型     | 内容                       |
+| ------------ | -------------------------- |
+| `text`       | 助手 Markdown 正文         |
+| `reasoning`  | 推理内容，可折叠           |
+| `notice`     | 错误、提示、自动继续标记   |
+| `tool`       | 工具卡：操作描述与结果摘要 |
+| `html`       | `draw` 生成的沙箱 HTML 块  |
+| `compaction` | 上下文压缩记录             |
 
-摘要是**指令驱动**：模型偶尔可能不遵守，故只作展示信息，不参与计算或工具决策。
+- 用户发送的文本与附件显示为带主题强调色背景的聊天气泡，靠右对齐。
+- 顶部仅在会话有内容且存在摘要时显示摘要文本，无 AI 图标、会话标题、交互计数或操作按钮；空会话不显示顶部区域。
+- 空会话时聊天框在助手区域垂直居中显示，聊天框上方居中显示问候语 `Coconut Agent`（用实心阴影加粗），无额外问候语段落，输入提示为「描述你的需求。」；输入框支持多行输入，自动增高，最多显示 5 行，超出后在框内滚动；会话产生交互后聊天框固定在底部并显示状态行。
+- 输入框底部有三个按钮：左侧功能按钮（外框为上下文用量圈）、模型切换按钮、最右侧发送或停止按钮。
+- 点击功能按钮会在输入框外上方以 slide 动画展开三个功能按钮：上传图片或文档、管理会话、当前会话状态；按钮靠左布局、宽度随内容自适应，按容器宽度依次切换「图标加文字、仅文字、仅图标」三种形态。对话管理与当前会话状态都使用独立 `Modal` 弹窗并 portal 到 `document.body`。
+- 待发送的图片与文档附件显示在输入框外正上方，卡片为正方形，右上角有移除按钮。发送第一条内容时聊天框从居中位置移动到底部，位置变化带有位移动画。
+- 界面只渲染最近 12 次交互，可加载更早交互；单次交互最多显示 120 个步骤，超出部分可展开。
+- 每次交互头部支持整体展开与收起。
+- 工具卡使用中文描述；只有沙箱运行卡展示 JS 代码原文，其余工具不展示原始请求 JSON。
+- 工具卡与活动使用索引或活动 id 作 each key，同名工具可在同一回合多次调用。
+- 绘制块以 sandbox iframe 渲染，CSP 禁止网络与外部资源；工具返回值不包含 HTML 源码。
 
-## run_js（沙箱执行脚本）
+## 提问与持久化同意
 
-给模型一个工具，在一段脚本内做批量计算 + 连续调多个工具。两条路径的权限差别是安全边界，由上下文能力决定、不由工具参数决定：
+- `ask_user` 只接受填空题，拒绝 `type` 与 `options` 字段；`ask_table` 最多 10 行、3 列。
+- 用户在卡片提交后返回答案，放弃时返回 `submitted=false`。运行中停止会取消待作答卡片。
+- 笔记与沙箱片段默认写入会话级临时存储，会话切换或清空时清空临时部分。
+- `scope="persist"` 的写入、删除或清空首次调用 `ctx.persistConsent` 弹出同意卡；拒绝则不写入；同意状态按会话、按类别记录。
 
-| 调用方   | 运行器                        | 环境                                                | 工具注入                                       |
-| -------- | ----------------------------- | --------------------------------------------------- | ---------------------------------------------- |
-| 内置助手 | `ctx.sandboxRun`（Worker）    | 假 `window`、`globalThis`，无 DOM、网络、存储、密钥 | 全部工具注入为全局函数（**除 `run_js` 自身**） |
-| WS 远程  | `ctx.windowRun`（页面 realm） | **真 `window`**                                     | 不注入                                         |
+## 笔记与代码沙箱
 
-抓网页直接用同名 `web_fetch({ url, method, headers, body, json })`，桥回宿主、走同源代理与 SSRF 校验（回环放行，内网与云元数据拦截）；不是浏览器真 fetch。选路看能力存在与否，**模型无法靠传参把自己提升到真 window 路径**，两者并存时优先沙箱。
+- 临时笔记与临时沙箱片段按键绑定当前 AI 会话 id；持久化数据写入 IndexedDB 的 `ai-notes`、`ai-sandbox`。
+- `sandbox(action="run")` 在持久 Worker 中执行脚本，跨调用保留 `globalThis`，所有可用工具注入为全局函数与 `tools` 对象，脚本可通过 `return` 返回值，`console.log` 日志随结果回传。
+- 已保存片段在运行前注入为 prelude；持久化片段需用户同意。
+- 沙箱无 DOM、网络、存储与密钥；输出与错误文本按上限截断。
+- WS 远程接管使用真 `window` 路径，仅执行脚本，不注入工具。
 
-| 项               | 说明                                                                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 为何 Worker      | 同 realm 的 `new Function` 不是沙箱；Worker 本无 DOM、页面内存、密钥，执行前再删 `fetch`、`XHR`、`WebSocket`、`indexedDB`、`caches` 等，删不掉的用形参遮蔽。`indexedDB` 最要紧（AI 配置含 API Key） |
-| 第二道闸         | 脚本里工具调用经 postMessage 桥回页面由真正 `executeTool` 执行，危险工具照样确认、`requires` 校验照样生效                                                                                           |
-| 上限             | 50 次工具调用 / 2 分钟超时（到点 `worker.terminate()`）、返回 20000 字符、报错 4000、日志 200 条且 20000 字符                                                                                       |
-| 跨调用复用       | Worker 按队列串行复用，`globalThis` 上定义的函数、变量跨调用保留；超时强杀、异常或刷新才重置                                                                                                        |
-| 原始数据         | 返回值在 `toSerializable()` 不预裁剪，完整处理后才按上限截断；日志同理                                                                                                                              |
-| UI 输出          | 活动流拆三行：「代码」工具行放源码、单独「运行结果」行、失败时「运行报错」行                                                                                                                        |
-| 渲染窗口         | 消息区默认渲染最近 30 条，单条 assistant 默认渲染最后 60 活动行，按页向前加载；Markdown FIFO 缓存 + 原地拼接                                                                                        |
-| 残余风险（接受） | 动态 `import()` 删不掉，但加载的模块也运行在掏空的 realm 里                                                                                                                                         |
-| WS 路径代价      | 真 window 能碰 DOM、storage，页面 realm 死循环无法中断（产品决定接受）                                                                                                                              |
+## 子代理
 
-## 自定义倍率
+`subagent` 工具在独立消息循环中运行子代理：
 
-排轴里除角色技能倍率还可有用户自定义直伤倍率。四个工具管理：
+- `run` 同步执行并返回最终文本；`start` 后台启动并返回 id；`status`、`wait`、`cancel`、`close`、`list` 管理生命周期。
+- 子代理只收到传入的 `prompt` 与 `context`，不接触主对话历史与交互界面；最多同时运行 4 个。
+- 子代理可用工具由能力过滤与 `allowTools` 双重限制，不能使用提问、绘制、持久化同意与子代理自身，也不能修改工作摘要、目标与上下文记忆。
+- 子代理的中间工具调用不写入主对话活动流。
 
-| 工具                | 作用                                                         |
-| ------------------- | ------------------------------------------------------------ |
-| `list_custom_hits`  | 按角色列名称、固定值、百分比、单位、属性、段数、渲染后倍率串 |
-| `add_custom_hit`    | 新建（名称同角色内唯一；固定值与百分比至少一个 >0）          |
-| `update_custom_hit` | 按当前名称定位修改（改名、改数值、单位、属性、段数）         |
-| `remove_custom_hit` | 删除（已绑操作块的同名命中不自动解绑）                       |
+## 技能卡
 
-倍率串格式化由 `$lib/timeline/custom-hit` 的 `customHitRatio()` 统一提供。创建后用 `get_char_skills` 确认，用 `bind_damage_to_block` 绑定。
+- 内置技能只有 `grill with docs` 与 `draw presentation`，内置技能不可删除或改名。
+- 自定义技能由 `skill` 工具或设置页管理，支持 `active` 与 `passive` 两种模式。
+- 被动技能正文常驻注入；主动技能只在清单中显示名称与描述，激活后注入正文。
+- 用户偏好与长期约定通过持久化笔记保存。
 
-## 跨工程只读
+## 设置：配置文件与工作细节
 
-写工具只作用于当前活动工程。下列读取工具接受可选 `projectId`，直接读持久化数据、不切换活动工程：
+Agent 设置分为两个栏目：
 
-| 领域             | 工具                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 工程、队伍、排轴 | `get_project_state` `get_team` `get_timeline_summary` `get_timeline_damage_list` `get_ref_line_timings` `get_char_skills` |
-| 配装             | `get_config_summary`                                                                                                      |
-| 拉表             | `get_damage_entries` `get_buff_confs` `get_buff_conf_detail` `get_condition_profile` 等                                   |
-| 结果             | `get_result_summary` `get_result_entry_breakdown` `get_data_analysis`                                                     |
-| 自定义倍率       | `list_custom_hits`                                                                                                        |
+| 栏目     | 内容                                                                                                                                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 配置文件 | 按提供商管理接入配置：提供商名称、服务地址、API Key、自定义请求头（默认 OpenCode 会话头 `x-opencode-session`）、模型列表（可按 `/models` 扫描或手动添加）、上下文窗口、单次最大输出、工具轮次上限、请求方式 |
+| 工作细节 | 人设提示词、技能卡、笔记与代码沙箱等 Agent 行为配置                                                                                                                                                         |
 
-跨工程结果类工具用目标工程持久化时间线重新推导条目（`buildDamageEntriesFromTimeline()`），不读活动 store。
+- 每个提供商保存独立的 `models: string[]` 与 `headers: Record<string, string>`，模型从列表中选择。
+- 自定义请求头值为空的 `x-opencode-session` 在发请求时自动生成会话编号；OpenCode 域名未配置该头时也自动补充。
+- 聊天框的模型按钮打开独立弹窗：上半部分选择思考强度（不思考、低、中、高），下半部分按提供商折叠展示模型列表，默认展开第一个提供商；选择模型后立即用于当前会话。
+- 扫描模型列表通过站点同源接口 `/api/ai/models` 请求提供商的 `/models`，并携带自定义请求头；扫描结果合并进当前提供商的模型列表。
 
-## 写工具守卫与伤害绑定
+## 附件
 
-| 项          | 说明                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| 锁定守卫    | 改排轴、拉表、词条环境的写工具在 `executeTool()` 入口检查 `isPhaseReadonly`，锁定返回提示而非静默 `ok: true` |
-| 伤害目标    | `bind_damage_to_block`、`bind_non_direct_to_block` 支持 `targetType: block\|refLine`                         |
-| 稳定 hitKey | `get_damage_bindings` 按「角色+技能类型+命中名」派生（不含倍率、属性、段数），改数值后仍可用同一 key         |
-| 解绑、清空  | `unbind_damage_hit` 解单条直伤；`remove_damage_from_target` 清空目标全部伤害但保留块、参考线                 |
-| 结果刷新    | 结果类工具读取前 `await tick()`，避免刚写完 Buff 读到上一帧                                                  |
-
-## 上下文装配顺序
-
-`runAiTurn` 先由 `buildTurnSegments()` 渲染分段，再用 `segmentsToMessages()` 装配（`turn-context.ts`）。顺序固定：
-
-| #   | 段                    | 内容                                       |
-| --- | --------------------- | ------------------------------------------ |
-| 1   | `system` 人设         | 用户自定义优先，清空回落默认               |
-| 2   | `system` 被动技能正文 | 启用中的每轮直接注入，常驻                 |
-| 3   | `system` 主动技能清单 | 只含「名称+一句话描述」，正文按需激活      |
-| 4   | `system` 当前状态     | 工程名、id、视图、四环节锁定态、打开的弹窗 |
-| 5   | `system` 工作摘要     | 要求每轮先更新，**无条件注入**             |
-| 6   | `system` 变化队列     | 自上次对话以来的工程改动                   |
-| 7   | `history`             | 历史消息（含前几轮工具调用与结果）         |
-| 8   | `user`                | 本轮消息（可带图片附件，只发图也合法）     |
-
-状态与变化是「以本条为准」的强声明：冲突时以最新事实为准，细节用工具重查。空段自动跳过。分段是唯一真源：上下文面板的段名、字符数、token、占比都来自同一份 `buildTurnSegments()` 快照（回合开始写入 `turn-state`），面板与实际注入一致。每个 `TurnSegment` 带 `text`（展示、估算）、`messages`（注入）、`tokens`。
-
-### 上下文面板
-
-助手头部「分层」按钮展开（默认收起），按段列最近一轮**实际注入**内容：
-
-| 项       | 说明                                                                                         |
-| -------- | -------------------------------------------------------------------------------------------- |
-| 每段     | 名称、字符数、估算 token、占启用段比例（含占比条）；空段「无内容」                           |
-| 临时禁用 | 勾选后当轮不注入，可随时恢复；只写内存（`disabledSegments`），刷新恢复；灰显+删除线+红左边条 |
-| 清空对话 | `clearConversation()`，同时清本会话用量累计与快照                                            |
-| 清空变化 | `clearChanges()`（已注入的历史消息不回退）                                                   |
-| 生效时机 | 禁用、恢复下一轮生效（面板快照始终是最近一轮已发出的内容）                                   |
-
-### token 与缓存命中
-
-服务商 usage 优先，缺失字段显示「—」：
-
-| 服务商           | 字段                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| DeepSeek（Chat） | `prompt_tokens`、`completion_tokens`、`total_tokens`、`prompt_cache_hit_tokens`、`prompt_cache_miss_tokens` |
-| OpenAI 兼容      | `prompt_tokens`、`completion_tokens`、`total_tokens`、`prompt_tokens_details.cached_tokens`                 |
-| Responses API    | `input_tokens`、`output_tokens`、`total_tokens`、`input_tokens_details.cached_tokens`                       |
-
-| 项         | 说明                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| 取法       | Chat 请求体带 `stream_options: { include_usage: true }`，末 chunk 取 `usage`；Responses 在 `response.completed` 取 |
-| 命中率     | `hit/(hit+miss)`（DeepSeek）；只 `cached_tokens` 时 `hit/prompt`（OpenAI）；缺失显示「—」                          |
-| 本地估算   | `estimateTokens()`（中文≈1 token/字、ASCII≈4 字符/token、每消息+4），仅在整次请求无 usage 时兜底并标注             |
-| 占用比     | `contextUsageRatio()`：分子最近一次请求 prompt token（非本轮累计），分母配置 `contextWindow`；>1 钳到 1            |
-| 图片不计   | `estimateTokens` 只看文本；服务商计费方式各异，附图回合估算偏低、用量圈只反映文本                                  |
-| 图片压缩   | >512KB 缩到最长边 2048px 转 WebP（转发平台按整包限请求体，Vercel≈4.5MB）；GIF、小图原样，失败回落                  |
-| 直连与图片 | `directRequest=true` 绕开转发平台限制，代价是端点须自己放行 CORS（预检允许 `Authorization`）                       |
-
-### 实时运行情况
-
-`session.ts` 写 `turn-state`，界面只读：
-
-| 项       | 说明                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------- |
-| 阶段     | 思考中 → 收到流式文本 → 正在调用工具「名称」 → 等待工具结果（确认、进度）                |
-| 耗时     | `beginTurn()` 起内部时钟每 200ms 推进                                                    |
-| 工具列表 | 名称、耗时、成功、失败、结果梗概（失败给错误信息，成功给字符数）                         |
-| 回合汇总 | 结束保留一行：`本轮：4.2s · 3 次工具调用 · prompt 8.1k / completion 0.6k · 缓存命中 74%` |
-| 时间线   | 工具卡可展开：`run_js` 显示脚本源码+返回值、日志，`web_fetch` 显示请求参数与响应结果     |
-
-## 变化队列
-
-`change-queue.svelte.ts` 记录「切换工程」与「四阶段数据变化」，下一轮开头以系统消息上报。
-
-| 项   | 说明                                                           |
-| ---- | -------------------------------------------------------------- |
-| 入队 | `pushProjectSwitch()`、`pushPhaseChange()`、`pushTeamChange()` |
-| 合并 | 同 `kind` 且 1.5s 内连续变化合并为一条并累加 `×N`              |
-| 上限 | 环形队列 50 条，超出丢最旧                                     |
-| 消费 | `drainChanges()` 回合开始取出并清空，同一条不重复上报          |
-| 界面 | 对 AI 与界面都静默，只在上下文面板看待上报条数并手动清空       |
-
-指纹来源：`+page.svelte` 对「工程 id + 队伍 + 四阶段数据」建 `$effect` 指纹，首次建基线不入队。
-
-## 自定义 Skill
-
-技能卡 = 用户预置的**操作规范**，解决「同一套要求每次重复交代」。
-
-```ts
-type SkillMode = 'active' | 'passive'
-interface AiSkill {
-    id: string
-    name: string // 唯一，AI 通过它激活
-    description: string // 一句话；主动进清单供 AI 判断，被动仅作备注
-    body: string // 主动：激活后注入；被动：每轮直接注入
-    enabled: boolean
-    mode: SkillMode // active=按需 / passive=常驻（缺字段按 active）
-    builtin?: boolean // 内置不可删，可改描述/正文/类型/启停
-}
-```
-
-| 项       | 说明                                                                                    |
-| -------- | --------------------------------------------------------------------------------------- |
-| 存储     | IndexedDB `ai-skills`；内置技能 `loadSkills()` 时与代码定义合并（保留用户修改）         |
-| 主动     | 清单只进名称+描述，正文只在 `use_skill` 激活后进上下文（最主要的 token 优化）           |
-| 被动     | 正文每轮进 system 常驻，不出现在清单                                                    |
-| 工具     | `list_skills`、`get_skill`、`create_skill`、`update_skill`、`delete_skill`、`use_skill` |
-| 内置     | 数据自愈（主动）、条件与链阶（被动）、Buff 命名规则（主动）、黑话词典（主动）           |
-| 界面     | 设置 → AI助手 → 权限、提示词 → 技能；悬浮窗无入口                                       |
-| 导入导出 | `{ kind: 'wuwa-afyg-skills', skills: [...] }`，同名跳过                                 |
-
-## 界面结构
-
-助手是可拖拽悬浮窗（收起圆钮、小卡片、全尺寸三态）：
-
-| 区域       | 内容                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------ |
-| 头部       | 当前工作摘要（大标题）、上下文面板入口、清空对话、尺寸切换                           |
-| 上下文面板 | 可折叠（默认收起）：分段禁用 + 用量与缓存 + 运行情况 + 清空                          |
-| 消息区     | 用户消息右侧气泡；AI 输出活动流（思考、工具、回复、提示按发生顺序，工具行可展开）    |
-| composer   | 圆角卡片：输入框 + 工具条（左权限、右「模型·等级」、用量圈、发送）+ 右上「暂时收起」 |
-| 状态行     | composer **下方**：左实时阶段或上轮汇总、长任务标记，右会话累计「N 轮·N 步」         |
-| 待作答     | 危险确认卡与 `ask_user` 卡渲染在 composer 卡片内部，替掉输入行                       |
-
-composer 四点约定：
-
-| 项           | 说明                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| 收起         | 只对「待权限、待提问」阶段存在；聊天模式不提供（输入区始终可用）。待作答时折成一行问题（`pendingLabel`，宿主算好）       |
-| pending 槽位 | 两卡片走 Svelte snippet（宿主传入），宿主持状态与幂等收尾，composer 只放进正确容器                                       |
-| 用量圈       | 紧贴发送按钮，画最近一次请求 prompt token 占 `contextWindow` 比例；<70% 主题色 / 70~90% 琥珀、≥90% 红                    |
-| 图片附件     | 回形针按钮或粘贴；PNG、JPEG、WebP、GIF，最多 4 张、单张 ≤5MB；data URL 存 `ChatMessage.images`，发请求时转 content parts |
-
-分母 `contextWindow` 来自配置文件（默认 256k；服务商不下发窗口大小，只能由用户声明）。技能管理在设置里；变化队列平时不出现，只在上下文面板可看待上报条数、清空。
+- 功能按钮内的「上传图片/文档」支持图片与文本文档上传；文档支持 `.txt`、`.md`、`.js`、`.ts`，最多 4 个、单个不超过 1 MB。
+- 粘贴纯文本按文档附件处理。
+- 图片沿 `image-parts.ts` 生成协议 content parts；文档内容随用户消息注入并保留附件元信息。
+- 底部工具条只包含功能按钮、模型切换、发送或停止；无危险操作权限与收起按钮。

@@ -35,9 +35,9 @@
 | 2   | 同上 `REF_ACTIONS`                                                | 可作引用来源则加入（展示名在 `display-meta.ts` 的 `refName`）                              |
 | 3   | `versions.ts`                                                     | 对应版本块的 `actions` 末尾追加                                                            |
 | 4   | [`src/lib/calc/display-meta.ts`](../src/lib/calc/display-meta.ts) | `ACTION_META` 补 `label`、`unit`、`group`（按需 `internal`、`damageMatchable`、`refName`） |
-| 5   | AI 工具手写说明串                                                 | `ai/tools/calculation.ts` 的 `zoneId 可选：…` 手工补一项（唯一例外）                       |
+| 5   | AI 工具说明                                                       | `ai/tools/buff-table-ops.ts` 的 `buff` 工具乘区 id 清单手工补一项                          |
 
-界面与 AI 清单不用手改：`calc/calculation.consts.ts` 的 `ZONE_DEFS`、`ZONE_SECTIONS` 由作用表 + `ACTION_META` 派生，`ai/generate/prompts.ts` 乘区文本同源。
+界面清单自动派生：`calc/calculation.consts.ts` 的 `ZONE_DEFS`、`ZONE_SECTIONS` 由作用表与 `ACTION_META` 生成；改完乘区后同步更新 `ai/tools/buff-table-ops.ts` 中的乘区 id 清单并重跑工具文档生成。
 
 ## 新乘子
 

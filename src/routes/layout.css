@@ -181,7 +181,6 @@
         --z-top: 100;
         --glass-blur: 18px;
         --glass-saturate: 1.18;
-        --focus-ring: inset 0 0 0 2px color-mix(in srgb, var(--theme-accent-bg) 62%, transparent);
     }
 
     html {
@@ -268,7 +267,6 @@
 
     :focus-visible {
         outline: none;
-        box-shadow: var(--focus-ring);
     }
 
     :where(input:not([type='range']):not([type='checkbox']):not([type='radio']), select, textarea) {

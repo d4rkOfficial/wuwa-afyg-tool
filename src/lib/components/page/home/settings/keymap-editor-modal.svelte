@@ -63,7 +63,7 @@
         onclose()
     }
 
-    /** @desc 由外部（如 AI 的 open_panel）直接关掉编辑弹窗时，也把次级弹窗收起来 */
+    /** @desc 由外部直接关掉编辑弹窗时，也把次级弹窗收起来 */
     $effect(() => {
         if (!open) keyPickerFor = null
     })

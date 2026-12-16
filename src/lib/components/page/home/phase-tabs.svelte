@@ -18,7 +18,6 @@
         connectWs,
         pushState
     } from '$lib/ws-remote/ws-remote.svelte'
-    import { getPanelsState } from '$lib/ai/panels.svelte'
     import WsStatusChip from './ws-status-chip.svelte'
 
     interface PhaseTab {
@@ -115,7 +114,6 @@
         project.phases.config?.locked
         active
         showResult
-        getPanelsState()
         pushState()
     })
 </script>

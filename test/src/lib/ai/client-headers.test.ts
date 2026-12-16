@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
 import { it, type TestContext } from 'node:test'
-import fc from 'fast-check'
 import { chatCompletionStream } from '$lib/ai/client'
 import { COMPACTION_INSTRUCTION, summarizeMessages } from '$lib/ai/compaction'
 import { addProfile, deleteProfile } from '$lib/ai/config.svelte'
-import { generateBuffs } from '$lib/ai/generate'
 import { runAiTurn } from '$lib/ai/session'
 import { beginTurn, finishTurn, getAiSessionId, resetAiSessionState } from '$lib/ai/turn-state.svelte'
 
@@ -13,26 +11,6 @@ const GO = 'https://opencode.ai/zen/go/v1'
 const MESSAGES = [{ role: 'user', content: '测试' }] as const
 const SUPPLIED_ID = 'ses_shared_fixture'
 const SESSION_ID_PATTERN = /^ses_[A-Za-z0-9._:-]{1,124}$/
-const BUFF_NAME = '测试增益'
-const BUFF_DELTA = {
-    content: JSON.stringify({
-        buffs: [{ buffName: BUFF_NAME, scope: 'self', zones: [{ zoneId: 'atkPct', value: 10 }] }]
-    })
-}
-const BUFF_OPTIONS = {
-    apiKey: 'key',
-    entityName: '测试角色',
-    entityType: 'character',
-    baseUrl: ZEN,
-    data: {
-        target: 'buff-set' as const,
-        listEntities: async () => ['测试角色'],
-        getEntityInfo: async () => null,
-        getCharacterTerms: async () => null,
-        getExistingBuffs: async () => ({ total: 0, buffs: [] })
-    }
-}
-
 interface WireBody {
     baseUrl?: string
     apiKey?: string
@@ -147,7 +125,7 @@ it('重复传入合法编号时，对话、工具回喂与压缩共用对话编�
         resetAiSessionState()
         await deleteProfile(profile.id)
     })
-    const tool = toolDelta('get_ai_context_state', '{}')
+    const tool = toolDelta('set_summary', '{}')
     const reply = { content: '对话回复' }
     const summary = { content: '历史摘要' }
     const requests = captureRequests(t, [reply, tool, reply, summary, tool, reply, summary])
@@ -179,85 +157,4 @@ it('重复传入合法编号时，对话、工具回喂与压缩共用对话编�
     for (const index of [3, 6]) {
         assert.equal(bodies[index].body?.messages.at(-1)?.content, COMPACTION_INSTRUCTION)
     }
-})
-
-it('Buff 生成的工具往返和自动修复沿用任务编号，各任务使用独立编号', async (t) => {
-    const requests = captureRequests(t, [
-        toolDelta('list_entities', '{"entityType":"character"}'),
-        { content: '返回的文本需要修复' },
-        BUFF_DELTA,
-        BUFF_DELTA,
-        BUFF_DELTA
-    ])
-
-    const options = { ...BUFF_OPTIONS, sessionId: SUPPLIED_ID }
-    const first = await generateBuffs(options)
-    const [second, third] = await Promise.all([generateBuffs(options), generateBuffs(options)])
-    for (const result of [first, second, third]) {
-        assert.equal(result.parseError, null)
-        assert.equal(result.buffs?.[0].buffName, BUFF_NAME)
-    }
-
-    const bodies = (await Promise.all(requests.map((request) => request.json()))) as WireBody[]
-    const [firstId, toolId, repairId, secondId, thirdId] = bodies.map(({ sessionId }) => sessionId)
-    assert.equal(toolId, firstId)
-    assert.equal(repairId, firstId)
-    const taskIds = [firstId, secondId, thirdId]
-    assert.equal(new Set(taskIds).size, 3)
-    for (const id of taskIds) {
-        assert.match(id ?? '', SESSION_ID_PATTERN)
-        assert.notEqual(id, getAiSessionId())
-        assert.notEqual(id, SUPPLIED_ID)
-    }
-    assert.ok(bodies[1].body?.messages.some(({ role, content }) => role === 'tool' && content.includes('测试角色')))
-    assert.match(bodies[2].body?.messages.at(-1)?.content ?? '', /请重新只输出/)
-})
-
-it('Buff 并行任务在重复编号入参下各自取号', async (t) => {
-    const seed = 20261130
-    const numRuns = 40
-    const requests = captureRequests(
-        t,
-        Array.from({ length: numRuns * 2 }, () => BUFF_DELTA)
-    )
-    const candidate = fc.oneof(
-        fc.string({ maxLength: 140 }),
-        fc.constantFrom(undefined, null, 0, {}, '', '\ufeff', '\r\n', '非结构行', 'X'.repeat(128), 'X'.repeat(129))
-    )
-    const taskIds = new Set<string>()
-    let samples = 0
-    await fc.assert(
-        fc.asyncProperty(candidate, async (sessionId) => {
-            const offset = requests.length
-            const options = { ...BUFF_OPTIONS, sessionId }
-            const results = await Promise.all([generateBuffs(options), generateBuffs(options)])
-            assert.ok(results.every((result) => result.parseError === null && result.buffs?.[0].buffName === BUFF_NAME))
-            assert.equal(requests.length, offset + 2)
-            for (const request of requests.slice(offset)) {
-                const { sessionId: id } = (await request.json()) as WireBody
-                assert.ok(id)
-                assert.match(id, SESSION_ID_PATTERN)
-                assert.notEqual(id, sessionId)
-                assert.ok(!taskIds.has(id))
-                taskIds.add(id)
-            }
-            samples += 1
-        }),
-        {
-            seed,
-            numRuns,
-            examples: [
-                [SUPPLIED_ID],
-                [undefined],
-                [null],
-                [''],
-                ['\ufeff'],
-                ['\r\n'],
-                ['非结构行'],
-                ['X'.repeat(128)],
-                ['X'.repeat(129)]
-            ]
-        }
-    )
-    t.diagnostic(`fast-check seed=${seed} samples=${samples} taskIds=${taskIds.size}`)
 })

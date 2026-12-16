@@ -10,13 +10,16 @@
         coerceContextWindow,
         coerceMaxOutputTokens,
         coerceMaxToolRounds,
+        coerceModels,
+        createBlankAiProfile,
         DEFAULT_CONTEXT_WINDOW,
         DEFAULT_MAX_OUTPUT_TOKENS,
         DEFAULT_MAX_TOOL_ROUNDS,
         updateProfile,
         type AiProfile
     } from '$lib/ai/config.svelte'
-    import { THINKING_LABELS, THINKING_LEVELS, isThinkingLevel } from '$lib/ai/thinking'
+    import { DEFAULT_OPENCODE_HEADERS, normalizeRequestHeaders } from '$lib/ai/provider-headers'
+    import { scanProviderModels } from '$lib/ai/model-scan'
     import { addToast } from '$lib/data/toast.svelte'
     import { mergeComponentsStyle } from '$lib/utils/component-style'
     import { ROW_TABS, TAB_ACCENT, ACTION_BTN, ACTION_BTN_ACCENT } from './utils'
@@ -41,42 +44,25 @@
 
     let mergedStyle = $derived(mergeComponentsStyle({ backgroundImage, textColor, style: styleProp }))
 
-    /**
-     * @desc 思考强度：`ui/tabs` 的文字 tab（轨道取设置内统一的 `ROW_TABS`，分段必然等分，指示块无需测量即可对齐），
-     * 与「类型 / 状态」两个控件同一形态。
-     *
-     * 档位与助手弹窗的会话级覆盖**共用** `$lib/ai/thinking` 的 `THINKING_LEVELS`：
-     * 档位表里含 `off`（关），共四段，`.tmp/components.md` 无需改动（`ui/tabs` 按段数算指示块宽）。
-     */
-    const REASONING_TABS = THINKING_LEVELS.map((level) => ({ value: level, label: THINKING_LABELS[level] }))
-    const pickReasoning = (value: string) => {
-        if (isThinkingLevel(value)) setDraft({ reasoningEffort: value })
-    }
-
     let draft = $state<AiProfile | null>(null)
-    /**
-     * @desc 上下文窗口的**输入框文本**（不是 `draft.contextWindow` 那个数字）。
-     * 为什么分开：`coerceContextWindow()` 对越界/非法值会回落默认，若在每次 `oninput` 就归一，
-     * 用户删空再重打（`""` → 128000）时输入框会自己跳回去，根本没法编辑。
-     * 故这里保留原始文本，只在**保存这一个写入点**归一。
-     */
+    let headerRows = $state<Array<{ key: string; value: string }>>([])
+    let modelInput = $state('')
+    let scanning = $state(false)
     let contextWindowText = $state('')
-    /** @desc 单次最大输出的输入框文本（归一与落盘只在保存时做，理由同 `contextWindowText`） */
     let maxOutputText = $state('')
-    /** @desc 工具轮次上限的输入框文本 */
     let maxToolRoundsText = $state('')
 
     $effect(() => {
         if (open && profile) {
-            draft = { ...profile }
-            // 新建草稿（id 为空）时留白：让占位符把默认值说清楚，而不是先替用户填一个具体数字
+            draft = { ...profile, headers: { ...profile.headers }, models: [...profile.models] }
+            headerRows = Object.entries(profile.headers ?? {}).map(([key, value]) => ({ key, value }))
+            modelInput = ''
             contextWindowText = profile.id === '' ? '' : String(profile.contextWindow)
             maxOutputText = profile.id === '' ? '' : String(profile.maxOutputTokens)
             maxToolRoundsText = profile.id === '' ? '' : String(profile.maxToolRounds)
         }
     })
 
-    /** @desc 请求路径：自动（本地/白名单 host 直连，其余走站点转发）/ 浏览器直连（永远不走转发） */
     const REQUEST_MODE_TABS = [
         { value: 'auto', label: '自动' },
         { value: 'direct', label: '浏览器直连' }
@@ -84,43 +70,107 @@
     const requestMode = $derived(draft?.directRequest ? 'direct' : 'auto')
     const pickRequestMode = (value: string) => setDraft({ directRequest: value === 'direct' })
 
-    const canSave = $derived(Boolean(draft && draft.label.trim() && draft.baseUrl.trim() && draft.model.trim()))
+    const canSave = $derived(Boolean(draft && draft.label.trim() && draft.baseUrl.trim()))
 
     function setDraft(patch: Partial<AiProfile>) {
         if (!draft) return
         draft = { ...draft, ...patch }
     }
 
+    function addHeaderRow() {
+        headerRows = [...headerRows, { key: '', value: '' }]
+    }
+
+    function updateHeaderRow(index: number, patch: Partial<{ key: string; value: string }>) {
+        headerRows = headerRows.map((row, i) => (i === index ? { ...row, ...patch } : row))
+    }
+
+    function removeHeaderRow(index: number) {
+        headerRows = headerRows.filter((_, i) => i !== index)
+    }
+
+    function restoreDefaultHeaders() {
+        headerRows = Object.entries(DEFAULT_OPENCODE_HEADERS).map(([key, value]) => ({ key, value }))
+        addToast('已填入默认 OpenCode 请求头', 'info')
+    }
+
+    function collectHeaders(): Record<string, string> {
+        const record: Record<string, string> = {}
+        for (const row of headerRows) {
+            const key = row.key.trim()
+            if (key) record[key] = row.value
+        }
+        return normalizeRequestHeaders(record)
+    }
+
+    function addManualModels() {
+        if (!draft) return
+        const names = modelInput
+            .split(/[\n,]/)
+            .map((item) => item.trim())
+            .filter(Boolean)
+        if (names.length === 0) return
+        draft = { ...draft, models: coerceModels([...draft.models, ...names]) }
+        modelInput = ''
+    }
+
+    function removeModel(name: string) {
+        if (!draft) return
+        draft = { ...draft, models: draft.models.filter((item) => item !== name) }
+    }
+
+    async function handleScanModels() {
+        if (!draft || scanning) return
+        if (!draft.baseUrl.trim()) {
+            addToast('请先填写服务地址', 'error')
+            return
+        }
+        scanning = true
+        try {
+            const found = await scanProviderModels({
+                baseUrl: draft.baseUrl,
+                apiKey: draft.apiKey,
+                headers: collectHeaders()
+            })
+            draft = { ...draft, models: coerceModels([...draft.models, ...found]) }
+            addToast(
+                found.length > 0 ? `扫描到 ${found.length} 个模型，已合并到模型列表` : '接口未返回可用模型',
+                found.length > 0 ? 'success' : 'info'
+            )
+        } catch (e) {
+            addToast(e instanceof Error ? e.message : '扫描模型失败', 'error')
+        } finally {
+            scanning = false
+        }
+    }
+
     async function handleSave() {
         if (!draft) return
-        // 上下文窗口在此**唯一写入点**归一：非法/越界回落默认（见 coerceContextWindow）
-        const patch = {
+        const patch: Partial<AiProfile> & { model?: string } = {
             ...draft,
+            headers: collectHeaders(),
+            models: coerceModels(draft.models),
             contextWindow: coerceContextWindow(Number(contextWindowText)),
             maxOutputTokens: coerceMaxOutputTokens(Number(maxOutputText)),
             maxToolRounds: coerceMaxToolRounds(Number(maxToolRoundsText))
         }
-
-        // `id` 为空 = 尚未创建的新配置：**此刻才真正新建**（弹窗打开时不落库，取消即无副作用）
         if (!draft.id) {
-            await addProfile(patch.label, patch)
+            const base = createBlankAiProfile()
+            await addProfile(draft.label, { ...base, ...patch })
         } else if (!(await updateProfile(draft.id, patch))) {
-            // 配置已不存在（被设置页 / AI 的 manage_ai_profile 工具删掉）——必须报错，
-            // 不能在这里无条件弹「已保存」，那会让「保存不生效」看起来像静默失败
             addToast('保存失败：该配置已不存在，请关掉弹窗重新打开设置', 'error')
             return
         }
-
-        addToast('配置文件已保存', 'success')
+        addToast('提供商配置已保存', 'success')
         onsaved?.()
         onclose?.()
     }
 </script>
 
-<Modal {open} {onclose} backdropClose={false} class={className} style="width: min(92vw, 480px); {mergedStyle}">
+<Modal {open} {onclose} backdropClose={false} class={className} style="width: min(94vw, 680px); {mergedStyle}">
     {#snippet title()}
         <Icon icon="mdi:view-grid-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span class="font-black tracking-tight">编辑配置文件</span>
+        <span class="font-black tracking-tight">编辑提供商配置</span>
     {/snippet}
 
     {#snippet footer()}
@@ -148,19 +198,19 @@
             <div class="bento flex flex-col gap-2 p-3" style="--i: 0">
                 <div class="bento-flat p-3">
                     <label class="block">
-                        <FieldLabel label="配置名" class="mb-1" />
+                        <FieldLabel label="提供商名称" class="mb-1" />
                         <input
                             type="text"
                             value={draft.label}
                             oninput={(e) => setDraft({ label: (e.currentTarget as HTMLInputElement).value })}
-                            placeholder="如 本地 Ollama"
+                            placeholder="如 OpenCode Go"
                             class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
                             style="color: var(--theme-modal-text);"
                         />
                     </label>
                 </div>
                 <div class="bento-flat p-3">
-                    <FieldLabel label="AI 服务地址" class="mb-1" />
+                    <FieldLabel label="服务地址" class="mb-1" />
                     <input
                         type="url"
                         value={draft.baseUrl}
@@ -172,43 +222,148 @@
                 </div>
                 <div class="bento-flat p-3">
                     <label class="block">
-                        <FieldLabel label="模型名" class="mb-1" />
+                        <FieldLabel label="API Key" class="mb-1" />
                         <input
-                            type="text"
-                            value={draft.model}
-                            oninput={(e) => setDraft({ model: (e.currentTarget as HTMLInputElement).value })}
-                            placeholder="模型名"
+                            type="password"
+                            value={draft.apiKey}
+                            oninput={(e) => setDraft({ apiKey: (e.currentTarget as HTMLInputElement).value })}
+                            placeholder="sk-..."
                             class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
                             style="color: var(--theme-modal-text);"
                         />
                     </label>
                 </div>
-                <div class="bento-flat p-3">
-                    <label class="block">
-                        <FieldLabel label="AI API Key" class="mb-1" />
-                        <div class="flex items-center gap-2">
-                            <input
-                                type="password"
-                                value={draft.apiKey}
-                                oninput={(e) => setDraft({ apiKey: (e.currentTarget as HTMLInputElement).value })}
-                                placeholder="sk-..."
-                                class="min-w-0 flex-1 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-(--theme-modal-text)/30"
-                                style="color: var(--theme-modal-text);"
-                            />
+
+                <div class="bento-flat flex flex-col gap-2 p-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <FieldLabel
+                            label="自定义请求头"
+                            hint="值为空时自动生成会话编号；默认 OpenCode 头为 x-opencode-session"
+                        />
+                        <div class="flex shrink-0 items-center gap-1.5">
+                            <button
+                                type="button"
+                                onclick={restoreDefaultHeaders}
+                                class="glass rounded-(--radius-sm) px-2 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                            >
+                                默认 OpenCode 头
+                            </button>
+                            <button
+                                type="button"
+                                onclick={addHeaderRow}
+                                class="glass flex items-center gap-1 rounded-(--radius-sm) px-2 py-1 text-xs text-(--theme-modal-text)/60 transition-colors hover:text-(--theme-modal-text)"
+                            >
+                                <Icon icon="mdi:plus" class="size-3" />
+                                添加
+                            </button>
                         </div>
-                    </label>
+                    </div>
+                    {#if headerRows.length === 0}
+                        <div class="text-xs text-(--theme-modal-text)/40">暂无自定义请求头</div>
+                    {:else}
+                        <div class="flex flex-col gap-1.5">
+                            {#each headerRows as row, i (i)}
+                                <div class="flex items-center gap-1.5">
+                                    <input
+                                        type="text"
+                                        value={row.key}
+                                        oninput={(e) =>
+                                            updateHeaderRow(i, { key: (e.currentTarget as HTMLInputElement).value })}
+                                        placeholder="请求头名，如 x-opencode-session"
+                                        aria-label={`第 ${i + 1} 个请求头名称`}
+                                        class="min-w-0 flex-1 rounded-(--radius-sm) border px-2 py-1 text-xs outline-none placeholder:text-(--theme-modal-text)/30"
+                                        style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                                    />
+                                    <input
+                                        type="text"
+                                        value={row.value}
+                                        oninput={(e) =>
+                                            updateHeaderRow(i, { value: (e.currentTarget as HTMLInputElement).value })}
+                                        placeholder={row.key.trim().toLowerCase() === 'x-opencode-session'
+                                            ? '留空自动生成'
+                                            : '值'}
+                                        aria-label={`第 ${i + 1} 个请求头值`}
+                                        class="min-w-0 flex-1 rounded-(--radius-sm) border px-2 py-1 text-xs outline-none placeholder:text-(--theme-modal-text)/30"
+                                        style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                                    />
+                                    <button
+                                        type="button"
+                                        onclick={() => removeHeaderRow(i)}
+                                        title="移除请求头"
+                                        aria-label={`移除第 ${i + 1} 个请求头`}
+                                        class="flex size-7 shrink-0 items-center justify-center rounded-(--radius-sm) text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
+                                    >
+                                        <Icon icon="mdi:close" class="size-3.5" />
+                                    </button>
+                                </div>
+                            {/each}
+                        </div>
+                    {/if}
                 </div>
-                <div class="bento-flat flex items-center justify-between gap-3 p-3">
-                    <FieldLabel label="思考强度" />
-                    <Tabs
-                        items={REASONING_TABS}
-                        value={draft.reasoningEffort ?? 'medium'}
-                        onchange={pickReasoning}
-                        compact
-                        class={ROW_TABS}
-                        {...TAB_ACCENT}
-                    />
+
+                <div class="bento-flat flex flex-col gap-2 p-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <FieldLabel label="模型列表" hint="从 /models 扫描或手动添加，聊天框按提供商折叠选择模型" />
+                        <button
+                            type="button"
+                            onclick={handleScanModels}
+                            disabled={scanning || !draft.baseUrl.trim()}
+                            class="glass flex shrink-0 items-center gap-1 rounded-(--radius-sm) px-2.5 py-1 text-xs text-(--theme-modal-text)/70 transition-colors hover:text-(--theme-modal-text) disabled:opacity-40"
+                        >
+                            <Icon
+                                icon={scanning ? 'mdi:loading' : 'mdi:refresh'}
+                                class="size-3.5 {scanning ? 'animate-spin' : ''}"
+                            />
+                            {scanning ? '扫描中…' : '扫描模型列表'}
+                        </button>
+                    </div>
+                    {#if draft.models.length === 0}
+                        <div class="text-xs text-(--theme-modal-text)/40">尚未添加模型</div>
+                    {:else}
+                        <div class="theme-scrollbar flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                            {#each draft.models as model (model)}
+                                <span
+                                    class="inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-0.5 text-xs"
+                                    style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                                >
+                                    <span class="max-w-52 truncate" title={model}>{model}</span>
+                                    <button
+                                        type="button"
+                                        onclick={() => removeModel(model)}
+                                        title="移除模型"
+                                        aria-label={`移除模型 ${model}`}
+                                        class="shrink-0 text-(--theme-modal-text)/35 transition-colors hover:text-(--theme-danger-text)"
+                                    >
+                                        <Icon icon="mdi:close" class="size-3" />
+                                    </button>
+                                </span>
+                            {/each}
+                        </div>
+                    {/if}
+                    <div class="flex items-center gap-1.5">
+                        <input
+                            type="text"
+                            bind:value={modelInput}
+                            onkeydown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    addManualModels()
+                                }
+                            }}
+                            placeholder="手动添加模型，多个用逗号分隔"
+                            class="min-w-0 flex-1 rounded-(--radius-sm) border px-2 py-1 text-xs outline-none placeholder:text-(--theme-modal-text)/30"
+                            style="border-color: var(--theme-divider-border); color: var(--theme-modal-text);"
+                        />
+                        <button
+                            type="button"
+                            onclick={addManualModels}
+                            class="glass shrink-0 rounded-(--radius-sm) px-2 py-1 text-xs text-(--theme-modal-text)/65 transition-colors hover:text-(--theme-modal-text)"
+                        >
+                            添加模型
+                        </button>
+                    </div>
                 </div>
+
                 <div class="bento-flat p-3">
                     <label class="block">
                         <FieldLabel label="上下文窗口（token）" class="mb-1" />
