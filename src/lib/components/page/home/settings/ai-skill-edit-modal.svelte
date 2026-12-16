@@ -4,6 +4,7 @@
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
     import Modal from '$lib/components/layout/modal.svelte'
+    import { portal } from '$lib/utils/portal'
     import Button from '$lib/components/ui/button.svelte'
     import FieldLabel from '$lib/components/ui/field-label.svelte'
     import Tabs from '$lib/components/ui/tabs.svelte'
@@ -103,103 +104,106 @@
     }
 </script>
 
-<Modal
-    {open}
-    {onclose}
-    backdropClose={false}
-    layer="nested"
-    class={className}
-    style="width: min(96vw, 1180px); {styleProp || ''}"
->
-    {#snippet title()}
-        <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-        <span class="one-line min-w-0 font-black tracking-tight" title={titleText}>{titleText}</span>
-        {#if isBuiltin}
-            <span class="rounded-(--radius-xs) bg-(--theme-accent-bg)/15 px-2 py-0.5 text-sm text-(--theme-accent-text)"
-                >内置</span
-            >
-        {/if}
-    {/snippet}
-
-    {#snippet footer()}
-        <div class="glass flex items-center justify-between gap-2 rounded-(--radius-lg) px-3 py-2">
-            <div class="flex items-center gap-2">
-                <Button variant="text" size="none" bare onclick={onclose} class={ACTION_BTN}>取消</Button>
-                <Button
-                    variant="icon-text"
-                    size="none"
-                    bare
-                    onclick={handleSave}
-                    backgroundImage="var(--theme-accent-bg)"
-                    textColor="var(--theme-accent-text-on-bg)"
-                    class={ACTION_BTN_ACCENT}
+<div use:portal>
+    <Modal
+        {open}
+        {onclose}
+        backdropClose={false}
+        layer="nested"
+        class={className}
+        style="width: min(96vw, 1180px); {styleProp || ''}"
+    >
+        {#snippet title()}
+            <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+            <span class="one-line min-w-0 font-black tracking-tight" title={titleText}>{titleText}</span>
+            {#if isBuiltin}
+                <span
+                    class="rounded-(--radius-xs) bg-(--theme-accent-bg)/15 px-2 py-0.5 text-sm text-(--theme-accent-text)"
+                    >内置</span
                 >
-                    <Icon icon="mdi:content-save-outline" class="size-4" />
-                    保存
-                </Button>
-            </div>
-        </div>
-    {/snippet}
+            {/if}
+        {/snippet}
 
-    <div class="flex gap-3">
-        <div class="bento flex min-w-0 flex-1 flex-col gap-3 p-3" style="--i: 0">
-            <div class="flex flex-wrap gap-2">
-                <label class="flex min-w-48 flex-1 flex-col gap-1">
-                    <FieldLabel label="技能名" />
+        {#snippet footer()}
+            <div class="glass flex items-center justify-between gap-2 rounded-(--radius-lg) px-3 py-2">
+                <div class="flex items-center gap-2">
+                    <Button variant="text" size="none" bare onclick={onclose} class={ACTION_BTN}>取消</Button>
+                    <Button
+                        variant="icon-text"
+                        size="none"
+                        bare
+                        onclick={handleSave}
+                        backgroundImage="var(--theme-accent-bg)"
+                        textColor="var(--theme-accent-text-on-bg)"
+                        class={ACTION_BTN_ACCENT}
+                    >
+                        <Icon icon="mdi:content-save-outline" class="size-4" />
+                        保存
+                    </Button>
+                </div>
+            </div>
+        {/snippet}
+
+        <div class="flex gap-3">
+            <div class="bento flex min-w-0 flex-1 flex-col gap-3 p-3" style="--i: 0">
+                <div class="flex flex-wrap gap-2">
+                    <label class="flex min-w-48 flex-1 flex-col gap-1">
+                        <FieldLabel label="技能名" />
+                        <input
+                            bind:value={draft.name}
+                            placeholder="技能名（唯一）"
+                            class="w-full min-w-0 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30"
+                            style="color: var(--theme-modal-text);"
+                        />
+                    </label>
+                    <div class="flex w-36 shrink-0 flex-col gap-1">
+                        <FieldLabel label="类型" />
+                        <Tabs
+                            items={MODE_TABS}
+                            value={draft.mode}
+                            onchange={pickMode}
+                            compact
+                            class="w-full"
+                            {...TAB_ACCENT}
+                        />
+                    </div>
+                    <div class="flex w-36 shrink-0 flex-col gap-1">
+                        <FieldLabel label="状态" />
+                        <Tabs
+                            items={ENABLED_TABS}
+                            value={draft.enabled ? 'on' : 'off'}
+                            onchange={(v) => (draft.enabled = v === 'on')}
+                            compact
+                            class="w-full"
+                            {...TAB_ACCENT}
+                        />
+                    </div>
+                </div>
+
+                <label class="flex flex-col gap-1">
+                    <FieldLabel label={draft.mode === 'passive' ? '备注' : '一句话描述'} />
                     <input
-                        bind:value={draft.name}
-                        placeholder="技能名（唯一）"
-                        class="w-full min-w-0 rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30"
+                        bind:value={draft.description}
+                        placeholder={draft.mode === 'passive' ? '备注' : '一句话描述'}
+                        class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30"
                         style="color: var(--theme-modal-text);"
                     />
                 </label>
-                <div class="flex w-28 shrink-0 flex-col gap-1">
-                    <FieldLabel label="类型" />
-                    <Tabs
-                        items={MODE_TABS}
-                        value={draft.mode}
-                        onchange={pickMode}
-                        compact
-                        class="w-full"
-                        {...TAB_ACCENT}
-                    />
-                </div>
-                <div class="flex w-28 shrink-0 flex-col gap-1">
-                    <FieldLabel label="状态" />
-                    <Tabs
-                        items={ENABLED_TABS}
-                        value={draft.enabled ? 'on' : 'off'}
-                        onchange={(v) => (draft.enabled = v === 'on')}
-                        compact
-                        class="w-full"
-                        {...TAB_ACCENT}
-                    />
-                </div>
+
+                <label class="flex min-h-0 flex-1 flex-col gap-1">
+                    <FieldLabel label="技能正文" />
+                    <textarea
+                        bind:this={bodyEl}
+                        bind:value={draft.body}
+                        rows="22"
+                        aria-label="技能正文"
+                        class="theme-scrollbar w-full flex-1 resize-y rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none"
+                        style="color: var(--theme-modal-text);"></textarea>
+                </label>
             </div>
 
-            <label class="flex flex-col gap-1">
-                <FieldLabel label={draft.mode === 'passive' ? '备注' : '一句话描述'} />
-                <input
-                    bind:value={draft.description}
-                    placeholder={draft.mode === 'passive' ? '备注' : '一句话描述'}
-                    class="w-full rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-(--theme-modal-text)/30"
-                    style="color: var(--theme-modal-text);"
-                />
-            </label>
-
-            <label class="flex min-h-0 flex-1 flex-col gap-1">
-                <FieldLabel label="技能正文" />
-                <textarea
-                    bind:this={bodyEl}
-                    bind:value={draft.body}
-                    rows="22"
-                    aria-label="技能正文"
-                    class="theme-scrollbar w-full flex-1 resize-y rounded-(--radius-sm) bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none"
-                    style="color: var(--theme-modal-text);"></textarea>
-            </label>
+            <!-- 工具名快速输入（与提示词编辑共用 ToolPicker） -->
+            <ToolPicker onpick={insertTool} />
         </div>
-
-        <!-- 工具名快速输入（与提示词编辑共用 ToolPicker） -->
-        <ToolPicker onpick={insertTool} />
-    </div>
-</Modal>
+    </Modal>
+</div>

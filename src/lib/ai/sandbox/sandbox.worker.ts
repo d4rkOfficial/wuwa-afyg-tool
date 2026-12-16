@@ -27,6 +27,7 @@ import {
     RUN_JS_MAX_LOGS,
     RUN_JS_MAX_OUTPUT_CHARS,
     RUN_JS_MAX_TOOL_CALLS,
+    isToolCallLimitReached,
     type HostToSandbox,
     type RunScriptPayload,
     type SandboxToHost
@@ -69,6 +70,7 @@ let stripped = false
 const pendingCalls = new Map<number, (raw: string) => void>()
 let nextCallId = 1
 let toolCallCount = 0
+let unlimitedToolCalls = false
 const logs: string[] = []
 
 /**
@@ -133,7 +135,7 @@ const fakeConsole = {
 
 /** @desc 把一次工具调用桥回宿主，并解包成脚本能直接用的值（失败即 throw，与普通 await 体验一致） */
 const callTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
-    if (toolCallCount >= RUN_JS_MAX_TOOL_CALLS) {
+    if (isToolCallLimitReached(toolCallCount, unlimitedToolCalls)) {
         throw new Error(`工具调用次数已达上限（${RUN_JS_MAX_TOOL_CALLS}），拒绝继续调用`)
     }
     toolCallCount += 1
@@ -189,8 +191,9 @@ const resetRunState = (): void => {
 }
 
 /** @desc 执行脚本：在持久全局上注入工具 → 跑 → 序列化结果 */
-const execute = async (source: string, toolNames: readonly string[]): Promise<RunScriptPayload> => {
+const execute = async (source: string, toolNames: readonly string[], unlimited = false): Promise<RunScriptPayload> => {
     resetRunState()
+    unlimitedToolCalls = unlimited
     ensureFacilities()
 
     const injectable = toolNames.filter(isInjectableToolName)
@@ -262,7 +265,9 @@ const onHostMessage = (event: MessageEvent<HostToSandbox>): void => {
         // 首个 run 前掏空能力；之后复用 Worker，不重复掏空（否则会误删用户全局设施）
         stripCapabilities()
     }
-    void execute(message.source, message.toolNames).then((payload) => hostPost({ type: 'done', payload }))
+    void execute(message.source, message.toolNames, message.unlimitedToolCalls === true).then((payload) =>
+        hostPost({ type: 'done', payload })
+    )
 }
 
 rawAddEventListener('message', onHostMessage)

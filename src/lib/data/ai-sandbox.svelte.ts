@@ -69,6 +69,15 @@ export function getPersistSandboxSnippets(): Record<string, SandboxSnippet> {
     return _persist
 }
 
+/** @desc 打开快照弹窗时复制的纯值快照，后续读取不订阅实时片段响应式状态 */
+export const snapshotSandboxSnippets = (): {
+    temp: Record<string, SandboxSnippet>
+    persist: Record<string, SandboxSnippet>
+} => ({
+    temp: JSON.parse(JSON.stringify(getTempSandboxSnippets())) as Record<string, SandboxSnippet>,
+    persist: JSON.parse(JSON.stringify(getPersistSandboxSnippets())) as Record<string, SandboxSnippet>
+})
+
 export function getSandboxStats(): SandboxStats {
     return _stats
 }

@@ -5,7 +5,7 @@
 
 AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与执行引擎。
 
-工具按六类组织：当前工程操作、笔记与代码沙箱、Agent 相关、工坊、绘制、工程管理、词条集、设置。
+工具按六类组织：当前工程操作、笔记与脚本、Agent 相关、工坊、绘制、工程管理、词条集、设置。
 
 声明 `requires` 的工具依赖宿主能力（askUser、drawHtml、runSubagent）：能力缺失时既不进工具清单，直接执行也被拒。
 
@@ -126,7 +126,7 @@ AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与
 
 ### `table`
 
-读取或修改当前工程拉表（calculation 阶段）。action=entries 获取伤害条目（按时间轴顺序，每项含序号 no、id、角色、显示名、倍率、属性、伤害类型、已绑 Buff 名）；action=rename_entry 修改伤害条目显示名（entry,name，空串恢复默认）；action=bind_buff 把一条工程 Buff 配置绑定到伤害条目（entry,buffConf 都填序号）；action=unbind_buff 解除绑定（entry,buffConf）；action=buff_sources 查看该条目受哪些跨角色 Buff 影响以及是否已绑定（entry）；action=history 查看撤销、重做状态；action=undo、action=redo 撤销或重做表格变更（只回退表格，不动排轴与词条）。**批量绑定建议在 sandbox 里写代码循环调用本工具**；所有链所有阶的 Buff 都要绑定，不要因为条件不满足就不绑。
+读取或修改当前工程拉表（calculation 阶段）。action=entries 获取伤害条目（按时间轴顺序，每项含序号 no、id、角色、显示名、倍率、属性、伤害类型、已绑 Buff 名）；action=rename_entry 修改伤害条目显示名（entry,name，空串恢复默认）；action=bind_buff 把一条工程 Buff 配置绑定到伤害条目（entry,buffConf 都填序号）；action=unbind_buff 解除绑定（entry,buffConf）；action=buff_sources 查看该条目受哪些跨角色 Buff 影响以及是否已绑定（entry）；action=history 查看撤销、重做状态；action=undo、action=redo 撤销或重做表格变更（只回退表格，不动排轴与词条）。**批量绑定建议在 script 里写代码循环调用本工具**；所有链所有阶的 Buff 都要绑定，不要因为条件不满足就不绑。
 
 | 参数       | 必填 | 类型                                                                                       | 说明                                    |
 | ---------- | ---- | ------------------------------------------------------------------------------------------ | --------------------------------------- |
@@ -148,7 +148,7 @@ AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与
 | `character`   | 否   | string                                 | summary 时只统计该角色（按显示名精确匹配）  |
 | `entryId`     | 否   | string                                 | breakdown 的伤害条目 id                     |
 
-## 笔记与代码沙箱
+## 笔记与脚本
 
 ### `note`
 
@@ -161,9 +161,9 @@ AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与
 | `value`  | 否   | string、number、boolean、object、array、null | set 时保存的值                                            |
 | `scope`  | 否   | string（temp、persist）                      | 笔记范围：temp 临时（默认）、persist 持久化（需用户同意） |
 
-### `sandbox`
+### `script`
 
-在当前 JS 沙箱里运行脚本、保存复用函数（默认临时沙箱；scope="persist" 保存的片段会持久化，首次需用户同意）。沙箱跨调用保留 globalThis，可定义函数并复用；脚本里所有可用工具都注入为全局函数（也可用 tools.xxx），用 await 调用并直接拿 data（失败 throw），可写顶层 await 与 return 返回结果；console.log 日志会一并回传；沙箱没有 DOM、网络、存储和密钥。action=run 执行 code（可用之前 save 的片段；上限 20000 字符输出、120 秒超时、50 次工具调用）；action=save 保存可复用片段（name,code,scope 默认 temp）；action=get 读取片段（name,scope 可省略）；action=list 查看临时、持久化片段和运行状态；action=delete 删除片段（name,scope）；action=clear 清空片段（scope 默认 temp，持久化需同意）。**做批量计算、批量绑定 buff、批量配置时优先写 JS 代码在沙箱里处理，而不是逐条调用工具。**
+在当前 JS 脚本运行环境（隔离 Worker）里运行脚本、保存复用函数（默认临时；scope="persist" 保存的片段会持久化，首次需用户同意）。脚本跨调用保留 globalThis，可定义函数并复用；脚本里所有可用工具都注入为全局函数（也可用 tools.xxx），用 await 调用并直接拿 data（失败 throw），可写顶层 await 与 return 返回结果；console.log 日志会一并回传；运行环境没有 DOM、网络、存储和密钥。action=run 执行 code（可用之前 save 的片段；上限 20000 字符输出、120 秒超时、50 次工具调用，目标（goal）进行中时不限工具调用次数）；action=save 保存可复用片段（name,code,scope 默认 temp）；action=get 读取片段（name,scope 可省略）；action=list 查看临时、持久化片段和运行状态；action=delete 删除片段（name,scope）；action=clear 清空片段（scope 默认 temp，持久化需同意）。**做批量计算、批量绑定 buff、批量配置时优先写 JS 代码在脚本里处理，而不是逐条调用工具。**
 
 | 参数     | 必填 | 类型                                          | 说明                                                      |
 | -------- | ---- | --------------------------------------------- | --------------------------------------------------------- |

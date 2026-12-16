@@ -55,6 +55,12 @@ export function getPersistNotes(): Record<string, NoteEntry> {
     return _persist
 }
 
+/** @desc 打开快照弹窗时复制的纯值快照，后续读取不订阅实时笔记响应式状态 */
+export const snapshotNotes = (): { temp: Record<string, NoteEntry>; persist: Record<string, NoteEntry> } => ({
+    temp: JSON.parse(JSON.stringify(getTempNotes())) as Record<string, NoteEntry>,
+    persist: JSON.parse(JSON.stringify(getPersistNotes())) as Record<string, NoteEntry>
+})
+
 export function getNote(scope: NoteScope, key: string): NoteEntry | undefined {
     return scope === 'persist' ? _persist[key] : getTempNotes()[key]
 }

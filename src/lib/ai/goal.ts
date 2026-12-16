@@ -1,10 +1,5 @@
 /** @desc 目标模式的自动继续判定与续写提示 */
-export const canAutoContinue = (opts: {
-    active: boolean
-    aborted: boolean
-    nextRound: number
-    maxRounds: number
-}): boolean => opts.active && !opts.aborted && opts.nextRound < opts.maxRounds
+export const canAutoContinue = (opts: { active: boolean; aborted: boolean }): boolean => opts.active && !opts.aborted
 
 export const buildGoalContinuation = (count: number, goal: string): string => {
     const lines = [

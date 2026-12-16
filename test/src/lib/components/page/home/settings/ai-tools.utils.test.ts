@@ -28,18 +28,19 @@ test('describeToolCall：普通工具给出清晰中文描述，不泄露原始 
     assert.equal(note.requestText.includes('"scope"'), false)
 })
 
-test('describeToolCall：只有沙箱运行把 JS 代码作为请求展示', () => {
+test('describeToolCall：只有 script 运行把 JS 代码作为请求展示', () => {
     const code = 'const a = 1\nreturn a'
-    const sandbox = describeToolCall('sandbox', { action: 'run', code })
-    assert.equal(sandbox.requestText, code)
+    const script = describeToolCall('script', { action: 'run', code })
+    assert.equal(script.requestText, code)
+    assert.match(script.title, /脚本 · 运行 JS/)
     const detail = formatToolActivityDetail({
         id: 't1',
         kind: 'tool',
-        name: 'sandbox',
+        name: 'script',
         args: { action: 'run', code },
         status: 'done',
         icon: 'mdi:code-braces',
-        title: '代码沙箱 · 运行 JS',
+        title: '脚本 · 运行 JS',
         detail: 'const a = 1',
         requestText: code,
         responseText: '执行成功'
@@ -77,11 +78,7 @@ test('describeToolResult：错误与常见成功结果都转成简短人话', ()
         /当前阶段：排轴/
     )
     assert.match(
-        describeToolResult(
-            'sandbox',
-            { action: 'run' },
-            parseToolResult('{"ok":true,"data":{"value":1,"logs":["a"]}}')
-        ),
+        describeToolResult('script', { action: 'run' }, parseToolResult('{"ok":true,"data":{"value":1,"logs":["a"]}}')),
         /执行成功（1 条日志）/
     )
     assert.match(

@@ -6,7 +6,7 @@ const GROUPS: { label: string; names: string[] }[] = [
         label: '当前工程操作',
         names: ['phase', 'team', 'config', 'timeline', 'timeline_damage', 'buff', 'table', 'result']
     },
-    { label: '笔记与代码沙箱', names: ['note', 'sandbox'] },
+    { label: '笔记与脚本', names: ['note', 'script'] },
     {
         label: 'Agent 相关',
         names: ['set_summary', 'set_goal', 'manage_memory', 'subagent', 'ask_user', 'ask_table']

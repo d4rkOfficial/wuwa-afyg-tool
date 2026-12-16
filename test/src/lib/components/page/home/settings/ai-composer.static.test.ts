@@ -55,11 +55,12 @@ test('附件卡片位于输入框外正上方，正方形且右上角有移除�
     assert.match(assistant, /onOpenStatus=\{\(\) => \(statusOpen = true\)\}/)
 })
 
-test('输入框支持多行并在第 6 行前内部滚动（最多显示 5 行）', () => {
+test('输入框默认 1 行、随行数增高，最多显示 5 行并在第 6 行前内部滚动', () => {
     const source = readFileSync(COMPOSER, 'utf8')
     assert.match(source, /const maxHeight = lineHeight \* 5 \+ padding/)
+    assert.match(source, /const minHeight = lineHeight \+ padding/)
     assert.match(source, /el\.style\.overflowY = el\.scrollHeight > maxHeight \? 'auto' : 'hidden'/)
-    assert.match(source, /rows="2"/)
+    assert.match(source, /rows="1"/)
 })
 
 test('输入第一条内容时聊天框位置变化有动画', () => {

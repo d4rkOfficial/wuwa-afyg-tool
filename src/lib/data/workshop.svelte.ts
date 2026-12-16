@@ -1,5 +1,5 @@
 import { browser } from '$app/environment'
-import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
+import { DEFAULT_WORKSHOP_BASE, SHARE_BASE } from '$lib/api/consts'
 import { dbGet, dbSet } from './db'
 
 export interface WorkshopInstance {
@@ -17,7 +17,8 @@ const KEY = 'workshop'
 /** @desc 鸣算屋转接器：站点同时支持 http/https，默认用 https，避免 https 页面请求明文工坊被浏览器当混合内容拦截 */
 const WUWACALC_CONV_BASE = 'https://wuwacalc-conv.200503.xyz'
 
-const DEFAULT_URLS = [DEFAULT_WORKSHOP_BASE, WUWACALC_CONV_BASE]
+/** @desc 分享源默认列表：本地部署也包含线上椰果工坊，线上构建去重后为线上工坊与鸣算屋转接器 */
+const DEFAULT_URLS = [...new Set([DEFAULT_WORKSHOP_BASE, SHARE_BASE, WUWACALC_CONV_BASE])]
 
 const defaultInstances = (): WorkshopInstance[] => DEFAULT_URLS.map((url, i) => ({ id: `ws-${i}`, url }))
 
@@ -31,7 +32,7 @@ let activeId = $state(instances[0]?.id ?? '')
 /** @desc 同一 URL 的标题只抓一次（并发调用共用同一个 Promise，避免 add/switch/load 重复请求） */
 const titleJobs = new Map<string, Promise<string>>()
 
-const persist = (): Promise<void> => dbSet(KEY, { instances, activeId })
+const persist = (): Promise<void> => dbSet(KEY, { instances, activeId, onlineShareAdded: true })
 
 const fetchWorkshopTitle = (url: string): Promise<string> => {
     // 无服务端的独立静态包没有跨域代理可用：标题抓不到就按「已尝试过」处理（''），不重试
@@ -79,10 +80,17 @@ const ensureAllTitles = async (): Promise<void> => {
 
 export async function loadWorkshop() {
     if (!browser) return
-    const saved = await dbGet<{ instances: WorkshopInstance[]; activeId: string }>(KEY)
+    const saved = await dbGet<{ instances: WorkshopInstance[]; activeId: string; onlineShareAdded?: boolean }>(KEY)
     if (saved?.data?.instances?.length) {
         instances = saved.data.instances
         activeId = instances.some((i) => i.id === saved.data.activeId) ? saved.data.activeId : instances[0].id
+        if (
+            !saved.data.onlineShareAdded &&
+            !instances.some((instance) => normalizeUrl(instance.url) === normalizeUrl(SHARE_BASE))
+        ) {
+            instances = [...instances, { id: `ws-${Date.now()}`, url: SHARE_BASE }]
+            void persist()
+        }
     }
     // 标题抓取是网络请求：读盘返回后后台补齐，不阻塞启动序列
     void ensureAllTitles()

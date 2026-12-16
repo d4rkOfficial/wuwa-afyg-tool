@@ -76,7 +76,7 @@ export interface ToolCallDescription {
 
 /**
  * @desc 把一次工具调用翻译成面向用户的卡片描述。
- * 普通工具的 requestText 是清晰中文说明（不显示原始 JSON）；只有 sandbox 返回 JS 代码。
+ * 普通工具的 requestText 是清晰中文说明（不显示原始 JSON）；只有 script 返回 JS 代码。
  */
 export const describeToolCall = (name: string, args: Record<string, unknown>): ToolCallDescription => {
     const a = action(args)
@@ -324,22 +324,22 @@ export const describeToolCall = (name: string, args: Record<string, unknown>): T
                 requestText: `${title}（${scope}）：${detail}`
             }
         }
-        case 'sandbox': {
+        case 'script': {
             const titles: Record<string, string> = {
                 run: '运行 JS 代码',
                 save: '保存函数片段',
                 get: '读取函数片段',
-                list: '查看代码沙箱',
+                list: '查看脚本片段',
                 delete: '删除函数片段',
                 clear: '清空函数片段'
             }
-            const title = titles[a] ?? '代码沙箱'
+            const title = titles[a] ?? '脚本'
             if (a === 'run') {
                 const code = typeof args.code === 'string' ? args.code : ''
                 const firstLine = code.split('\n').find((l) => l.trim()) ?? ''
                 return {
                     icon: 'mdi:code-braces',
-                    title: '代码沙箱 · 运行 JS',
+                    title: '脚本 · 运行 JS',
                     detail: firstLine.length > 60 ? `${firstLine.slice(0, 60)}…` : firstLine || '（空脚本）',
                     requestText: code
                 }
@@ -347,10 +347,10 @@ export const describeToolCall = (name: string, args: Record<string, unknown>): T
             const parts: string[] = []
             if (args.name) parts.push(`片段「${str(args.name)}」`)
             if (args.scope) parts.push(str(args.scope) === 'persist' ? '持久化' : '临时')
-            const detail = parts.join(' · ') || '查看代码沙箱状态'
+            const detail = parts.join(' · ') || '查看脚本状态'
             return {
                 icon: 'mdi:code-braces',
-                title: `代码沙箱 · ${title}`,
+                title: `脚本 · ${title}`,
                 detail,
                 requestText: a === 'save' && typeof args.code === 'string' ? args.code : `${title}：${detail}`
             }
@@ -774,7 +774,7 @@ export const describeToolResult = (
         if (a === 'delete') return data.removed ? '已删除笔记' : '笔记不存在'
         if (a === 'clear') return `已清空 ${str(data.cleared)} 条${data.scope === 'persist' ? '持久化' : '临时'}笔记`
     }
-    if (name === 'sandbox') {
+    if (name === 'script') {
         if (a === 'run') {
             const logs = Array.isArray(data.logs) ? data.logs.length : 0
             return `执行成功${logs ? `（${logs} 条日志）` : ''}`
@@ -1004,12 +1004,12 @@ export const applyToolEventToActivities = (
     )
 }
 
-/** @desc 工具结果展开详情：sandbox 显示代码与返回值/日志；其它工具显示操作描述与结果说明 */
+/** @desc 工具结果展开详情：script 显示代码与返回值/日志；其它工具显示操作描述与结果说明 */
 export const formatToolActivityDetail = (
     activity: ToolActivity
 ): { requestLabel: string; requestText: string; responseLabel: string; responseText: string } => {
     const isCode =
-        activity.name === 'sandbox' &&
+        activity.name === 'script' &&
         (activity.args.action === undefined || activity.args.action === 'run' || activity.args.action === 'save')
     if (isCode) {
         return {

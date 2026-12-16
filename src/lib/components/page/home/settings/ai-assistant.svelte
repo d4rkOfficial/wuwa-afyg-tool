@@ -692,7 +692,7 @@
                 />
                 <div class="min-w-0 flex-1">
                     <div class="font-black tracking-tight text-(--theme-modal-text)">
-                        请求持久化{consentCard.kind === 'note' ? '笔记' : '代码沙箱片段'}
+                        请求持久化{consentCard.kind === 'note' ? '笔记' : '脚本片段'}
                     </div>
                     <div class="mt-0.5 break-words leading-relaxed text-(--theme-modal-text)/55">
                         {consentCard.detail}

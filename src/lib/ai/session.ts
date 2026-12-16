@@ -35,7 +35,6 @@ import { estimateMessagesTokens, estimateTokens, parseUsage } from './token-usag
 import {
     beginToolCall,
     beginTurn,
-    completeGoal,
     endToolCall,
     finishTurn,
     getAiSessionId,
@@ -335,7 +334,8 @@ export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult>
         signal: options.signal,
         requestView: options.requestView,
         notifyCalc: options.onCalcUpdate,
-        sandboxRun: runInSandbox
+        sandboxRun: runInSandbox,
+        goalActive: () => isGoalActive()
     }
     const toolContext: ToolContext = {
         ...baseToolContext,
@@ -400,22 +400,16 @@ export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult>
     let truncated = false
     let finished = false
     const maxRounds = cfg.maxToolRounds || MAX_TOOL_ROUNDS
-    let goalHitLimit = false
+    let goalUnlimited = false
 
     /**
      * @desc 模型输出停止时，若目标仍激活就追加「继续推进」提示并让回合继续。
      *  续写提示用 ephemeral 标记：只在本回合发给模型，不回传历史。
      */
-    const continueGoal = (round: number, content: string): boolean => {
+    const continueGoal = (content: string): boolean => {
         const active = isGoalActive()
         const aborted = options.signal?.aborted === true
-        if (!canAutoContinue({ active, aborted, nextRound: round + 1, maxRounds })) {
-            if (active && !aborted) {
-                goalHitLimit = true
-                completeGoal()
-            }
-            return false
-        }
+        if (!canAutoContinue({ active, aborted })) return false
         appendTurn({ role: 'assistant', content: content.trim() ? content : '（本轮没有正文输出）' })
         const count = getGoalContinuations() + 1
         appendEphemeral({
@@ -430,7 +424,9 @@ export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult>
 
     beginTurn()
     try {
-        for (let round = 0; round < maxRounds; round++) {
+        for (let round = 0; ; round++) {
+            if (isGoalActive()) goalUnlimited = true
+            if (!goalUnlimited && round >= maxRounds) break
             if (useResponses) {
                 const r = await runResponsesRound(
                     cfg,
@@ -449,7 +445,7 @@ export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult>
                     completionTokens: estimateTokens(r.text + r.reasoning)
                 })
                 if (r.done) {
-                    if (continueGoal(round, r.text)) continue
+                    if (continueGoal(r.text)) continue
                     if (r.text.trim()) appendTurn({ role: 'assistant', content: r.text })
                     finished = true
                     break
@@ -518,22 +514,16 @@ export async function runAiTurn(options: RunTurnOptions): Promise<RunTurnResult>
             if (result.content?.trim()) {
                 text = result.content
             }
-            if (continueGoal(round, result.content ?? '')) continue
+            if (continueGoal(result.content ?? '')) continue
             if (result.content?.trim()) appendTurn({ role: 'assistant', content: result.content })
             finished = true
             break
         }
 
-        if (goalHitLimit) {
-            emit({
-                type: 'error',
-                message: `目标自动继续已达到轮次上限（${maxRounds}）并停止；可在设置 → AI 配置里调大「工具轮次上限」，或稍后让助手继续`
-            })
-        }
         if (!finished) {
             emit({
                 type: 'error',
-                message: `已达到轮次上限（${maxRounds}），本轮提前停止${isGoalActive() ? '（目标仍在进行，可让助手继续）' : ''}；可在设置 → AI 配置里调大「工具轮次上限」`
+                message: `已达到轮次上限（${maxRounds}），本轮提前停止；可在设置 → AI 配置里调大「工具轮次上限」`
             })
         }
         if (truncated) {

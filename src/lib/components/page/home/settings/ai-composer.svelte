@@ -80,7 +80,7 @@
         return () => ro.disconnect()
     })
 
-    /** @desc 多行输入自适应高度：最少 2 行、最多显示 5 行，超出后内部滚动 */
+    /** @desc 多行输入自适应高度：默认 1 行、随内容增高、最多显示 5 行，超出后内部滚动 */
     const resizeInput = () => {
         const el = inputEl
         if (!el) return
@@ -88,7 +88,7 @@
         const style = getComputedStyle(el)
         const lineHeight = Number.parseFloat(style.lineHeight) || 19
         const padding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0)
-        const minHeight = lineHeight * 2 + padding
+        const minHeight = lineHeight + padding
         const maxHeight = lineHeight * 5 + padding
         const next = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight)
         el.style.height = `${next}px`
@@ -325,7 +325,7 @@
                     bind:this={inputEl}
                     bind:value={input}
                     placeholder="描述你的需求。"
-                    rows="2"
+                    rows="1"
                     onpaste={onPaste}
                     oninput={resizeInput}
                     onkeydown={(e) => {

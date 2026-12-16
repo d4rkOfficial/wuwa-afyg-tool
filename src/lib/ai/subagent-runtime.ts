@@ -10,6 +10,7 @@ import {
 import { resolveAiConfig } from './session-overrides.svelte'
 import { toReasoningEffort } from './thinking'
 import { createOpenCodeSessionId } from './provider-headers'
+import { isGoalActive } from './turn-state.svelte'
 
 const DENY_TOOLS = new Set(['subagent', 'ask_user', 'ask_table', 'draw', 'set_summary', 'set_goal', 'manage_memory'])
 
@@ -69,7 +70,16 @@ export const runSubagentTask = async (
     let toolCalls = 0
     const sessionId = createOpenCodeSessionId()
 
-    for (let round = 1; round <= maxRounds; round++) {
+    for (let round = 1; ; round++) {
+        if (!isGoalActive() && round > maxRounds) {
+            return {
+                ok: false,
+                text: '',
+                error: `子代理达到工具轮次上限（${maxRounds}）`,
+                rounds: maxRounds,
+                toolCalls
+            }
+        }
         if (signal?.aborted) return { ok: false, text: '', error: '子代理已取消', rounds: round - 1, toolCalls }
         let result
         try {
@@ -122,5 +132,4 @@ export const runSubagentTask = async (
         }
         return { ok: true, text: (result.content ?? '').trim(), rounds: round, toolCalls }
     }
-    return { ok: false, text: '', error: `子代理达到工具轮次上限（${maxRounds}）`, rounds: maxRounds, toolCalls }
 }

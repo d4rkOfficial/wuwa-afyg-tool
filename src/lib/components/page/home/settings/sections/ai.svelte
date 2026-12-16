@@ -183,9 +183,6 @@
                 </div>
             {/if}
             {#if tab === 'ai'}
-                <div class="bento-flat px-4 py-3 xl:col-span-2">
-                    <FieldLabel label="工作细节" hint="人设提示词、技能卡、笔记与代码沙箱等 Agent 行为配置" />
-                </div>
                 <!-- 提示词设置 -->
                 <div class="bento-flat px-4 py-3">
                     <FieldLabel
@@ -218,8 +215,8 @@
             </div>
             <div class="bento-flat mt-2 px-4 py-3">
                 <FieldLabel
-                    label="笔记与代码沙箱"
-                    hint="助手默认使用临时笔记与临时沙箱；持久化内容需经你同意并保存在本机"
+                    label="笔记与脚本"
+                    hint="助手默认使用临时笔记与临时脚本；持久化内容需经你同意并保存在本机"
                 />
                 <div class="mt-2">
                     <AiWorkspacePanel />

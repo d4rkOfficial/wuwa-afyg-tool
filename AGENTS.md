@@ -65,7 +65,9 @@
 | 2   | `pnpm run lint:eslint`（零错误） |
 | 3   | `pnpm run check`                 |
 
-纯逻辑改动（`calc/` `utils/` `data/` 等）跑 `pnpm test`。
+代理接手后不要默认跑全量 `pnpm test`，按改动范围只跑相关测试（对应 `*.test.ts`、静态契约测试或 `pnpm test <过滤词>`），需要时再扩大范围，以节省时间。
+
+纯逻辑改动（`calc/` `utils/` `data/` 等）跑相关单测。提交前先运行 `pnpm run format` 与 `pnpm run lint:eslint`，发现问题先修改到零错误再提交；`pnpm run check` 按改动风险执行。
 
 环境：目录 ACL 受限（EPERM），不为此改部署配置。
 

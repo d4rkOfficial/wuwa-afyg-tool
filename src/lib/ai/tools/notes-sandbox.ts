@@ -1,4 +1,4 @@
-// 笔记 KV 与代码沙箱工具：默认临时，持久化需用户同意
+// 笔记 KV 与脚本工具：默认临时，持久化需用户同意
 import { defineTool, availableTools, executeTool, type ToolContext } from './registry'
 import {
     loadNotes,
@@ -152,11 +152,11 @@ const toSandboxOutput = (result: {
 const injectableNames = (ctx: ToolContext): string[] =>
     availableTools(ctx)
         .map((d) => d.function.name)
-        .filter((name) => name !== 'sandbox')
+        .filter((name) => name !== 'script')
 
-defineTool('sandbox', {
+defineTool('script', {
     description:
-        '在当前 JS 沙箱里运行脚本、保存复用函数（默认临时沙箱；scope="persist" 保存的片段会持久化，首次需用户同意）。沙箱跨调用保留 globalThis，可定义函数并复用；脚本里所有可用工具都注入为全局函数（也可用 tools.xxx），用 await 调用并直接拿 data（失败 throw），可写顶层 await 与 return 返回结果；console.log 日志会一并回传；沙箱没有 DOM、网络、存储和密钥。action=run 执行 code（可用之前 save 的片段；上限 20000 字符输出 / 120 秒超时 / 50 次工具调用）；action=save 保存可复用片段（name,code,scope 默认 temp）；action=get 读取片段（name,scope 可省略）；action=list 查看临时/持久化片段和运行状态；action=delete 删除片段（name,scope）；action=clear 清空片段（scope 默认 temp，持久化需同意）。**做批量计算、批量绑定 buff、批量配置时优先写 JS 代码在沙箱里处理，而不是逐条调用工具。**',
+        '在当前 JS 脚本运行环境（隔离 Worker）里运行脚本、保存复用函数（默认临时；scope="persist" 保存的片段会持久化，首次需用户同意）。脚本跨调用保留 globalThis，可定义函数并复用；脚本里所有可用工具都注入为全局函数（也可用 tools.xxx），用 await 调用并直接拿 data（失败 throw），可写顶层 await 与 return 返回结果；console.log 日志会一并回传；运行环境没有 DOM、网络、存储和密钥。action=run 执行 code（可用之前 save 的片段；上限 20000 字符输出 / 120 秒超时 / 50 次工具调用，目标（goal）进行中时不限工具调用次数）；action=save 保存可复用片段（name,code,scope 默认 temp）；action=get 读取片段（name,scope 可省略）；action=list 查看临时/持久化片段和运行状态；action=delete 删除片段（name,scope）；action=clear 清空片段（scope 默认 temp，持久化需同意）。**做批量计算、批量绑定 buff、批量配置时优先写 JS 代码在脚本里处理，而不是逐条调用工具。**',
     parameters: {
         type: 'object',
         properties: {
@@ -191,12 +191,13 @@ defineTool('sandbox', {
                         source,
                         toolNames: injectableNames(ctx),
                         invoke: (name, toolArgs) => executeTool(ctx, name, toolArgs),
-                        prelude: getSandboxSnippetSources()
+                        prelude: getSandboxSnippetSources(),
+                        unlimitedToolCalls: ctx.goalActive?.() === true
                     })
                 } else if (windowRun) {
                     result = await windowRun({ source })
                 } else {
-                    throw new Error('当前上下文不支持沙箱执行')
+                    throw new Error('当前上下文不支持脚本执行')
                 }
                 recordSandboxRun(result.ok, Date.now() - startedAt)
                 return toSandboxOutput(result)
@@ -212,7 +213,7 @@ defineTool('sandbox', {
             if (name.length > 80) throw new Error('name 长度不能超过 80')
             if (!code.trim()) throw new Error('缺少 code（函数片段源码）')
             const scope = (scopeRaw ?? 'temp') as SandboxScope
-            if (scope === 'persist') await ensurePersistConsent(ctx, 'sandbox', `保存持久化沙箱片段「${name}」`)
+            if (scope === 'persist') await ensurePersistConsent(ctx, 'sandbox', `保存持久化脚本片段「${name}」`)
             const snippet = await saveSandboxSnippet(scope, name, code)
             return { saved: true, scope, snippet: { ...snippet, code: undefined, chars: snippet.code.length } }
         }
@@ -251,13 +252,13 @@ defineTool('sandbox', {
             const name = str(args.name)
             if (!name) throw new Error('缺少 name')
             const scope = (scopeRaw ?? 'temp') as SandboxScope
-            if (scope === 'persist') await ensurePersistConsent(ctx, 'sandbox', `删除持久化沙箱片段「${name}」`)
+            if (scope === 'persist') await ensurePersistConsent(ctx, 'sandbox', `删除持久化脚本片段「${name}」`)
             const removed = await deleteSandboxSnippet(scope, name)
             return { removed, scope, name }
         }
         if (action === 'clear') {
             const scope = (scopeRaw ?? 'temp') as SandboxScope
-            if (scope === 'persist') await ensurePersistConsent(ctx, 'sandbox', '清空全部持久化沙箱片段')
+            if (scope === 'persist') await ensurePersistConsent(ctx, 'sandbox', '清空全部持久化脚本片段')
             const entries =
                 scope === 'persist' ? Object.keys(getPersistSandboxSnippets()) : Object.keys(getTempSandboxSnippets())
             for (const name of entries) await deleteSandboxSnippet(scope, name)

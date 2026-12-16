@@ -134,7 +134,7 @@ exec set_team_character {"slot":1,"character":"散华"}
 | 类别                   | 工具                                                                                |
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | 当前工程操作           | `phase`、`team`、`config`、`timeline`、`timeline_damage`、`buff`、`table`、`result` |
-| 笔记与代码沙箱         | `note`、`sandbox`                                                                   |
+| 笔记与脚本             | `note`、`script`                                                                    |
 | Agent 相关             | `set_summary`、`set_goal`、`manage_memory`、`subagent`、`ask_user`、`ask_table`     |
 | 工坊                   | `workshop_projects`、`workshop_game`、`workshop_data`                               |
 | 绘制                   | `draw`                                                                              |

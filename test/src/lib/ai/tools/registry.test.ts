@@ -43,7 +43,7 @@ test('新架构只暴露六类工具，旧工具已移除', () => {
         'table',
         'result',
         'note',
-        'sandbox',
+        'script',
         'set_summary',
         'set_goal',
         'manage_memory',

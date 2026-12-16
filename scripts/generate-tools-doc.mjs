@@ -23,7 +23,7 @@ const TOOL_CATEGORIES = [
         label: '当前工程操作',
         names: ['phase', 'team', 'config', 'timeline', 'timeline_damage', 'buff', 'table', 'result']
     },
-    { label: '笔记与代码沙箱', names: ['note', 'sandbox'] },
+    { label: '笔记与脚本', names: ['note', 'script'] },
     {
         label: 'Agent 相关',
         names: ['set_summary', 'set_goal', 'manage_memory', 'subagent', 'ask_user', 'ask_table']
@@ -623,7 +623,7 @@ function buildDoc() {
     lines.push('')
     lines.push('AI 助手与 WS 远程接管（`#websocket=`）共用同一套工具注册表与执行引擎。')
     lines.push('')
-    lines.push('工具按六类组织：当前工程操作、笔记与代码沙箱、Agent 相关、工坊、绘制、工程管理/词条集/设置。')
+    lines.push('工具按六类组织：当前工程操作、笔记与脚本、Agent 相关、工坊、绘制、工程管理/词条集/设置。')
     lines.push('')
     lines.push(
         '声明 `requires` 的工具依赖宿主能力（askUser / drawHtml / runSubagent）：能力缺失时既不进工具清单，直接执行也被拒。'

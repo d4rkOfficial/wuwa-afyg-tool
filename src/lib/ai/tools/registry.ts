@@ -44,6 +44,8 @@ export interface ToolContext {
     runSubagent?: SubagentRunFn
     sandboxRun?: RunScriptFn
     windowRun?: RunScriptFn
+    /** @desc 当前是否处于未完成的目标（goal）模式：目标进行中脚本工具调用不设次数上限 */
+    goalActive?: () => boolean
 }
 
 export interface ToolDefinition {

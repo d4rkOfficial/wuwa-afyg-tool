@@ -13,7 +13,8 @@ export type RunScriptPayload =
 
 /** @desc 宿主 → 沙箱 */
 export type HostToSandbox =
-    { type: 'run'; source: string; toolNames: string[] } | { type: 'tool-result'; callId: number; raw: string }
+    | { type: 'run'; source: string; toolNames: string[]; unlimitedToolCalls?: boolean }
+    | { type: 'tool-result'; callId: number; raw: string }
 
 /** @desc 沙箱 → 宿主 */
 export type SandboxToHost =
@@ -35,6 +36,8 @@ export interface RunScriptRequest {
     invoke?: SandboxInvoke
     /** @desc 仅沙箱路径：保存过的辅助函数片段（新增片段会在下一次执行前加载进 Worker） */
     prelude?: string[]
+    /** @desc 目标（goal）进行中时取消单次脚本工具调用次数上限 */
+    unlimitedToolCalls?: boolean
 }
 
 export type RunScriptResult = RunScriptPayload
@@ -49,6 +52,10 @@ export const RUN_JS_TIMEOUT_MS = 120_000
 
 /** @desc 单次脚本允许的工具调用次数上限（防脚本无限循环调用工具） */
 export const RUN_JS_MAX_TOOL_CALLS = 50
+
+/** @desc 是否已触发单次脚本工具调用次数上限（目标进行中不受限） */
+export const isToolCallLimitReached = (toolCallCount: number, unlimited = false): boolean =>
+    !unlimited && toolCallCount >= RUN_JS_MAX_TOOL_CALLS
 
 /** @desc `console` 日志条数上限 */
 export const RUN_JS_MAX_LOGS = 200

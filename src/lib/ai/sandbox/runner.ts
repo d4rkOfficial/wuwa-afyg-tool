@@ -91,7 +91,7 @@ const ensureWorker = (): Worker => {
 }
 
 const runOnce = async (request: Parameters<RunScriptFn>[0]): Promise<RunScriptPayload> => {
-    const { source, toolNames = [], invoke, prelude = [] } = request
+    const { source, toolNames = [], invoke, prelude = [], unlimitedToolCalls = false } = request
     if (typeof Worker === 'undefined') {
         return { ok: false, error: '当前环境不支持 Worker，无法执行脚本', logs: [] }
     }
@@ -126,7 +126,12 @@ const runOnce = async (request: Parameters<RunScriptFn>[0]): Promise<RunScriptPa
         )
         active = { resolve, invoke, timer }
         try {
-            target.postMessage({ type: 'run', source: fullSource, toolNames: [...toolNames] } satisfies HostToSandbox)
+            target.postMessage({
+                type: 'run',
+                source: fullSource,
+                toolNames: [...toolNames],
+                unlimitedToolCalls
+            } satisfies HostToSandbox)
         } catch (e) {
             settle({ ok: false, error: `无法启动脚本：${e instanceof Error ? e.message : String(e)}`, logs: [] }, true)
         }

@@ -106,11 +106,11 @@
                     <div class="text-xs font-black tracking-wide text-(--theme-modal-text)/40">
                         {toolDetail.requestLabel}
                     </div>
-                    {#if activity.name === 'sandbox' && activity.args.action !== 'save'}
+                    {#if activity.name === 'script' && activity.args.action !== 'save'}
                         <pre
                             class="theme-scrollbar mt-1 max-h-40 overflow-auto rounded-(--radius-xs) p-1.5 font-mono text-xs leading-relaxed"
                             style="background: color-mix(in srgb, var(--theme-modal-text) 6%, transparent);">{toolDetail.requestText}</pre>
-                    {:else if activity.name === 'sandbox' && activity.args.action === 'save'}
+                    {:else if activity.name === 'script' && activity.args.action === 'save'}
                         <pre
                             class="theme-scrollbar mt-1 max-h-40 overflow-auto rounded-(--radius-xs) p-1.5 font-mono text-xs leading-relaxed"
                             style="background: color-mix(in srgb, var(--theme-modal-text) 6%, transparent);">{toolDetail.requestText}</pre>

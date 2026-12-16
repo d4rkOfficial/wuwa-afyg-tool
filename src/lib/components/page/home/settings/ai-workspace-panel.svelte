@@ -1,25 +1,19 @@
 <script lang="ts">
-    /** @desc 笔记与代码沙箱状态面板（设置页与助手上下文面板共用） */
+    /** @desc 笔记与脚本入口：打开各自独立快照弹窗；快照在点击时复制，弹窗不订阅实时 store */
     import { onMount } from 'svelte'
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
     import { mergeClass } from '$lib/utils/component-style'
-    import {
-        loadNotes,
-        getTempNotes,
-        getPersistNotes,
-        deleteNote,
-        clearNotes,
-        type NoteEntry
-    } from '$lib/data/ai-notes.svelte'
+    import { loadNotes, getTempNotes, getPersistNotes, snapshotNotes } from '$lib/data/ai-notes.svelte'
     import {
         loadSandboxSnippets,
         getTempSandboxSnippets,
         getPersistSandboxSnippets,
-        getSandboxStats,
-        deleteSandboxSnippet,
-        type SandboxSnippet
+        snapshotSandboxSnippets
     } from '$lib/data/ai-sandbox.svelte'
+    import { buildNoteSnapshot, buildScriptSnapshot, type SnapshotData } from './ai-snapshot.utils'
+    import AiNotesSnapshotModal from './ai-notes-snapshot-modal.svelte'
+    import AiScriptsSnapshotModal from './ai-scripts-snapshot-modal.svelte'
 
     interface Props extends ComponentsProps {}
 
@@ -30,181 +24,94 @@
         void loadSandboxSnippets()
     })
 
-    const tempNotes = $derived(Object.values(getTempNotes()).sort((a, b) => a.key.localeCompare(b.key)))
-    const persistNotes = $derived(Object.values(getPersistNotes()).sort((a, b) => a.key.localeCompare(b.key)))
-    const tempSnippets = $derived(Object.values(getTempSandboxSnippets()).sort((a, b) => a.name.localeCompare(b.name)))
-    const persistSnippets = $derived(
-        Object.values(getPersistSandboxSnippets()).sort((a, b) => a.name.localeCompare(b.name))
-    )
-    const allSnippets = $derived([
-        ...tempSnippets.map((s) => ({ ...s, scope: 'temp' as const })),
-        ...persistSnippets.map((s) => ({ ...s, scope: 'persist' as const }))
-    ])
-    const stats = $derived(getSandboxStats())
+    const notesCounts = $derived({
+        persist: Object.keys(getPersistNotes()).length,
+        temp: Object.keys(getTempNotes()).length
+    })
+    const scriptCounts = $derived({
+        persist: Object.keys(getPersistSandboxSnippets()).length,
+        temp: Object.keys(getTempSandboxSnippets()).length
+    })
 
-    const formatTime = (ts: number): string => new Date(ts).toLocaleString('zh-CN', { hour12: false })
-    const previewOf = (entry: NoteEntry): string => {
-        const raw = typeof entry.value === 'string' ? entry.value : JSON.stringify(entry.value)
-        return raw.length > 120 ? `${raw.slice(0, 120)}…` : raw
-    }
-    const docSize = (text: string): string =>
-        text.length >= 1024 ? `${(text.length / 1024).toFixed(1)} KB` : `${text.length} 字符`
+    let notesOpen = $state(false)
+    let scriptsOpen = $state(false)
+    let notesSnapshot = $state<SnapshotData>({ persist: [], temp: [] })
+    let scriptsSnapshot = $state<SnapshotData>({ persist: [], temp: [] })
+    let notesTakenAt = $state(0)
+    let scriptsTakenAt = $state(0)
 
-    async function removePersistNote(key: string) {
-        await deleteNote('persist', key)
+    const openNotes = async () => {
+        await loadNotes()
+        const snapshot = snapshotNotes()
+        notesSnapshot = {
+            persist: buildNoteSnapshot(snapshot.persist),
+            temp: buildNoteSnapshot(snapshot.temp)
+        }
+        notesTakenAt = Date.now()
+        notesOpen = true
     }
-    async function clearPersistNotes() {
-        await clearNotes('persist')
-    }
-    async function removePersistSnippet(name: string) {
-        await deleteSandboxSnippet('persist', name)
+
+    const openScripts = async () => {
+        await loadSandboxSnippets()
+        const snapshot = snapshotSandboxSnippets()
+        scriptsSnapshot = {
+            persist: buildScriptSnapshot(snapshot.persist),
+            temp: buildScriptSnapshot(snapshot.temp)
+        }
+        scriptsTakenAt = Date.now()
+        scriptsOpen = true
     }
 </script>
 
-<div class={mergeClass(['flex flex-col gap-2', className])} style={styleProp || ''}>
-    <!-- 笔记 -->
-    <div class="bento-flat flex flex-col gap-1.5 p-2.5">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="flex items-center gap-1 text-sm font-black tracking-tight">
-                <Icon icon="mdi:notebook-outline" class="size-4" style="color: var(--theme-accent-text);" />
-                笔记
+<div class={mergeClass(['grid gap-2 sm:grid-cols-2', className])} style={styleProp}>
+    <button
+        type="button"
+        onclick={openNotes}
+        class="bento-flat flex w-full items-center gap-2.5 p-3 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
+        title="打开笔记（KV）快照弹窗"
+    >
+        <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm) bg-(--theme-accent-bg)/15 text-(--theme-accent-text)"
+        >
+            <Icon icon="mdi:notebook-outline" class="size-5" />
+        </span>
+        <span class="min-w-0 flex-1">
+            <span class="block text-sm font-black tracking-tight">笔记（KV）</span>
+            <span class="block text-xs text-(--theme-modal-text)/45">
+                持久化 {notesCounts.persist} 条 · 临时 {notesCounts.temp} 条
             </span>
-            <span class="text-xs text-(--theme-modal-text)/40">
-                临时 {tempNotes.length} 条（当前对话） · 持久化 {persistNotes.length} 条
+        </span>
+        <Icon icon="mdi:chevron-right" class="size-4 shrink-0 text-(--theme-modal-text)/30" />
+    </button>
+    <button
+        type="button"
+        onclick={openScripts}
+        class="bento-flat flex w-full items-center gap-2.5 p-3 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
+        title="打开脚本代码快照弹窗"
+    >
+        <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-(--radius-sm) bg-(--theme-accent-bg)/15 text-(--theme-accent-text)"
+        >
+            <Icon icon="mdi:code-braces" class="size-5" />
+        </span>
+        <span class="min-w-0 flex-1">
+            <span class="block text-sm font-black tracking-tight">脚本代码</span>
+            <span class="block text-xs text-(--theme-modal-text)/45">
+                持久化 {scriptCounts.persist} 个 · 临时 {scriptCounts.temp} 个
             </span>
-            <span class="min-w-0 flex-1"></span>
-            {#if persistNotes.length > 0}
-                <button
-                    type="button"
-                    onclick={clearPersistNotes}
-                    class="rounded px-1.5 py-0.5 text-xs text-(--theme-modal-text)/40 transition-colors hover:text-(--theme-danger-text)"
-                    title="清空全部持久化笔记"
-                >
-                    清空持久化
-                </button>
-            {/if}
-        </div>
-        {#if tempNotes.length === 0 && persistNotes.length === 0}
-            <div class="text-xs text-(--theme-modal-text)/35">暂无笔记（助手默认使用临时笔记，持久化需你同意）</div>
-        {:else}
-            <div class="flex max-h-44 flex-col gap-1 overflow-y-auto">
-                {#if tempNotes.length > 0}
-                    <div class="text-xs font-black tracking-wide text-(--theme-modal-text)/35">临时笔记</div>
-                    {#each tempNotes as entry (entry.key)}
-                        <div
-                            class="rounded-(--radius-xs) border px-2 py-1 text-xs"
-                            style="border-color: var(--theme-divider-border);"
-                        >
-                            <div class="flex items-center gap-1.5">
-                                <span class="shrink-0 font-mono font-bold text-(--theme-modal-text)/80"
-                                    >{entry.key}</span
-                                >
-                                <span
-                                    class="min-w-0 flex-1 truncate text-(--theme-modal-text)/55"
-                                    title={previewOf(entry)}>{previewOf(entry)}</span
-                                >
-                            </div>
-                        </div>
-                    {/each}
-                {/if}
-                {#if persistNotes.length > 0}
-                    <div class="mt-1 text-xs font-black tracking-wide text-(--theme-modal-text)/35">持久化笔记</div>
-                    {#each persistNotes as entry (entry.key)}
-                        <div
-                            class="rounded-(--radius-xs) border px-2 py-1 text-xs"
-                            style="border-color: var(--theme-divider-border);"
-                        >
-                            <div class="flex items-center gap-1.5">
-                                <Icon
-                                    icon="mdi:database-lock-outline"
-                                    class="size-3.5 shrink-0 text-(--theme-accent-text)"
-                                />
-                                <span class="shrink-0 font-mono font-bold text-(--theme-modal-text)/80"
-                                    >{entry.key}</span
-                                >
-                                <span
-                                    class="min-w-0 flex-1 truncate text-(--theme-modal-text)/55"
-                                    title={previewOf(entry)}>{previewOf(entry)}</span
-                                >
-                                <span
-                                    class="shrink-0 text-xs text-(--theme-modal-text)/30"
-                                    title={formatTime(entry.updatedAt)}
-                                >
-                                    {new Date(entry.updatedAt).toLocaleDateString('zh-CN')}
-                                </span>
-                                <button
-                                    type="button"
-                                    onclick={() => removePersistNote(entry.key)}
-                                    class="shrink-0 rounded p-0.5 text-(--theme-modal-text)/30 transition-colors hover:text-(--theme-danger-text)"
-                                    title="删除持久化笔记"
-                                >
-                                    <Icon icon="mdi:close" class="size-3" />
-                                </button>
-                            </div>
-                        </div>
-                    {/each}
-                {/if}
-            </div>
-        {/if}
-    </div>
-
-    <!-- 代码沙箱 -->
-    <div class="bento-flat flex flex-col gap-1.5 p-2.5">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="flex items-center gap-1 text-sm font-black tracking-tight">
-                <Icon icon="mdi:code-braces" class="size-4" style="color: var(--theme-accent-text);" />
-                代码沙箱
-            </span>
-            <span class="text-xs text-(--theme-modal-text)/40">
-                临时片段 {tempSnippets.length} 个 · 持久化 {persistSnippets.length} 个
-            </span>
-            <span class="min-w-0 flex-1"></span>
-            <span class="text-xs text-(--theme-modal-text)/40 tabular-nums">
-                已运行 {stats.runs} 次{stats.runs > 0
-                    ? ` · 上次${stats.lastOk ? '成功' : '失败'}${stats.lastDurationMs ? `（${stats.lastDurationMs}ms）` : ''}`
-                    : ''}
-            </span>
-        </div>
-        {#if tempSnippets.length === 0 && persistSnippets.length === 0}
-            <div class="text-xs text-(--theme-modal-text)/35">暂无保存的复用函数（临时沙箱状态在页面刷新后清空）</div>
-        {:else}
-            <div class="flex max-h-44 flex-col gap-1 overflow-y-auto">
-                {#each allSnippets as snippet (snippet.scope + ':' + snippet.name)}
-                    {@const isPersist = snippet.scope === 'persist'}
-                    <details
-                        class="rounded-(--radius-xs) border px-2 py-1 text-xs"
-                        style="border-color: var(--theme-divider-border);"
-                    >
-                        <summary class="flex cursor-pointer list-none items-center gap-1.5">
-                            <Icon
-                                icon={isPersist ? 'mdi:database-lock-outline' : 'mdi:function-variant'}
-                                class="size-3.5 shrink-0 text-(--theme-accent-text)"
-                            />
-                            <span class="shrink-0 font-mono font-bold text-(--theme-modal-text)/80">{snippet.name}</span
-                            >
-                            <span class="min-w-0 flex-1 text-(--theme-modal-text)/35"
-                                >{isPersist ? '持久化' : '临时'} · {docSize(snippet.code)}</span
-                            >
-                            {#if isPersist}
-                                <button
-                                    type="button"
-                                    onclick={(e) => {
-                                        e.preventDefault()
-                                        removePersistSnippet(snippet.name)
-                                    }}
-                                    class="shrink-0 rounded p-0.5 text-(--theme-modal-text)/30 transition-colors hover:text-(--theme-danger-text)"
-                                    title="删除持久化片段"
-                                >
-                                    <Icon icon="mdi:close" class="size-3" />
-                                </button>
-                            {/if}
-                        </summary>
-                        <pre
-                            class="theme-scrollbar mt-1 max-h-32 overflow-auto rounded-(--radius-xs) p-1.5 font-mono text-xs leading-relaxed"
-                            style="background: color-mix(in srgb, var(--theme-modal-text) 6%, transparent);">{snippet.code}</pre>
-                    </details>
-                {/each}
-            </div>
-        {/if}
-    </div>
+        </span>
+        <Icon icon="mdi:chevron-right" class="size-4 shrink-0 text-(--theme-modal-text)/30" />
+    </button>
 </div>
+
+{#if notesOpen}
+    <AiNotesSnapshotModal open onclose={() => (notesOpen = false)} snapshot={notesSnapshot} takenAt={notesTakenAt} />
+{/if}
+{#if scriptsOpen}
+    <AiScriptsSnapshotModal
+        open
+        onclose={() => (scriptsOpen = false)}
+        snapshot={scriptsSnapshot}
+        takenAt={scriptsTakenAt}
+    />
+{/if}

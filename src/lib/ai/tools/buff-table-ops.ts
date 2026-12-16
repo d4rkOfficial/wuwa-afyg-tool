@@ -587,7 +587,7 @@ const tableEntriesView = () => {
 
 defineTool('table', {
     description:
-        '读取或修改当前工程拉表（calculation 阶段）。action=entries 获取伤害条目（按时间轴顺序，每项含序号 no、id、角色、显示名、倍率、属性、伤害类型、已绑 Buff 名）；action=rename_entry 修改伤害条目显示名（entry,name，空串恢复默认）；action=bind_buff 把一条工程 Buff 配置绑定到伤害条目（entry,buffConf 都填序号）；action=unbind_buff 解除绑定（entry,buffConf）；action=buff_sources 查看该条目受哪些跨角色 Buff 影响以及是否已绑定（entry）；action=history 查看撤销/重做状态；action=undo / action=redo 撤销或重做表格变更（只回退表格，不动排轴与词条）。**批量绑定建议在 sandbox 里写代码循环调用本工具**；所有链所有阶的 Buff 都要绑定，不要因为条件不满足就不绑。',
+        '读取或修改当前工程拉表（calculation 阶段）。action=entries 获取伤害条目（按时间轴顺序，每项含序号 no、id、角色、显示名、倍率、属性、伤害类型、已绑 Buff 名）；action=rename_entry 修改伤害条目显示名（entry,name，空串恢复默认）；action=bind_buff 把一条工程 Buff 配置绑定到伤害条目（entry,buffConf 都填序号）；action=unbind_buff 解除绑定（entry,buffConf）；action=buff_sources 查看该条目受哪些跨角色 Buff 影响以及是否已绑定（entry）；action=history 查看撤销/重做状态；action=undo / action=redo 撤销或重做表格变更（只回退表格，不动排轴与词条）。**批量绑定建议在 script 里写代码循环调用本工具**；所有链所有阶的 Buff 都要绑定，不要因为条件不满足就不绑。',
     parameters: {
         type: 'object',
         properties: {
