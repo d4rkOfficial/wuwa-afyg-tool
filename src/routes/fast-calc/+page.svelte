@@ -4,7 +4,7 @@
      *  - `?import_project=<工程 JSON 地址>`（浏览器 / 普通 iframe）；
      *  - 宿主在 `fast-calc:ready` 后发送 `{ type: 'fast-calc:load', project }`
      *    （wuwacalc-conv 报告页的本地重算走这条路径）。
-     *  页面上半部是角色 / 敌怪编辑，下半部是计算结果表格；计算全部走 `$coconut-core` 引擎，
+     *  页面上半部是角色摘要卡片、敌怪配置与角色编辑弹窗（链阶、词条），下半部是计算结果表格；计算全部走 `$coconut-core` 引擎，
      *  乘区列由 `ResultEntry.multiplierZones` 动态得出（引擎新增乘区会自动出现，页面不写死乘区清单）。
      *  计算完成后按旧协议回传 `fast-calc:result`，供 conv 报告页对齐逐技能差异。
      *
@@ -20,7 +20,7 @@
      *  - `{ type:'fast-calc:request-state', requestId? }`：取回 `fast-calc:state`（链/阶、词条配置、敌怪、记点）
      *  本页 → 父窗口：`ready` / `project-loaded` / `project-updated` / `result` / `update-ack` / `detail` / `state`
      */
-    import { onDestroy, onMount } from 'svelte'
+    import { onDestroy, onMount, tick } from 'svelte'
     import { getCharacterInfo, getWeaponInfo } from '$lib/api/data-cache'
     import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
     import { computeAll } from '$lib/calc/compute'
@@ -54,6 +54,8 @@
         chainsOf,
         defaultSubstat,
         formatEchoStat,
+        formatFirstEcho,
+        formatTriggerSets,
         initialConfig,
         mainStatFromOption,
         mainStatOptions,
@@ -87,6 +89,23 @@
     let zoneOverrides = $state<Record<string, Record<string, number>>>({})
 
     let project = $derived(loaded?.project ?? null)
+
+    /** @desc 角色链阶与词条编辑弹窗：主界面只保留角色卡片，修改集中在原生 dialog 内 */
+    let characterEditDialog = $state<HTMLDialogElement | undefined>()
+    let editingCharacterIndex = $state<number | null>(null)
+    let editingCharacter = $derived(
+        editingCharacterIndex !== null ? (project?.team[editingCharacterIndex] ?? null) : null
+    )
+
+    const openCharacterEditor = async (index: number) => {
+        editingCharacterIndex = index
+        await tick()
+        if (characterEditDialog && !characterEditDialog.open) characterEditDialog.showModal()
+    }
+
+    const closeCharacterEditor = () => {
+        if (characterEditDialog?.open) characterEditDialog.close()
+    }
 
     /** @desc 角色/武器数据（引擎入参；不参与页面渲染，故不用 `$state`） */
     let charInfoMap: Record<string, CharacterInfo> = {}
@@ -880,12 +899,62 @@
 
         <section class="fc-team">
             {#each project.team as slot, charIndex (charIndex)}
+                {@const chainValue = chains[charIndex] ?? slot.chain ?? 0}
+                {@const refineValue = refinements[charIndex] ?? slot.refinement ?? 1}
                 <section class="fc-card fc-character-card">
                     <div class="fc-card-head">
-                        <h2>{slot.character || `角色 ${charIndex + 1}`}</h2>
+                        <h2>
+                            {slot.character || `角色 ${charIndex + 1}`}
+                            <span class="fc-title-sub">{chainValue} 链</span>
+                        </h2>
                     </div>
-                    {#if config}
-                        {@const character = config.characters[charIndex]}
+                    <div class="fc-summary-list">
+                        <div class="fc-summary-row">
+                            <span class="fc-summary-label">武器</span>
+                            <span class="fc-summary-value">{slot.weapon || '未装备'} · {refineValue} 阶</span>
+                        </div>
+                        <div class="fc-summary-row">
+                            <span class="fc-summary-label">首位声骸</span>
+                            <span class="fc-summary-value">{formatFirstEcho(slot)}</span>
+                        </div>
+                        <div class="fc-summary-row">
+                            <span class="fc-summary-label">触发套装</span>
+                            <span class="fc-summary-value">{formatTriggerSets(slot.triggerSets)}</span>
+                        </div>
+                    </div>
+                    <div class="fc-card-actions">
+                        <button
+                            type="button"
+                            class="fc-btn fc-btn-primary"
+                            onclick={() => openCharacterEditor(charIndex)}
+                        >
+                            编辑链阶与词条
+                        </button>
+                    </div>
+                </section>
+            {/each}
+        </section>
+
+        <dialog
+            bind:this={characterEditDialog}
+            class="fc-dialog fc-edit-dialog"
+            onclose={() => (editingCharacterIndex = null)}
+        >
+            {#if editingCharacterIndex !== null && config && editingCharacter}
+                {@const charIndex = editingCharacterIndex}
+                {@const character = config.characters[charIndex]}
+                <div class="fc-dialog-panel fc-edit-panel">
+                    <div class="fc-dialog-head">
+                        <div class="fc-dialog-title">
+                            {editingCharacter.character || `角色 ${charIndex + 1}`} · 编辑链阶与词条
+                        </div>
+                        <form method="dialog">
+                            <button type="submit" class="fc-btn fc-btn-small" onclick={closeCharacterEditor}>
+                                完成
+                            </button>
+                        </form>
+                    </div>
+                    <div class="fc-dialog-body fc-scrollbar">
                         <div class="fc-form">
                             <div class="fc-field">
                                 <div class="fc-label">共鸣链</div>
@@ -1041,10 +1110,10 @@
                                 </div>
                             </div>
                         </div>
-                    {/if}
-                </section>
-            {/each}
-        </section>
+                    </div>
+                </div>
+            {/if}
+        </dialog>
 
         <section class="fc-card fc-enemy-card">
             <div class="fc-card-head">
@@ -1894,5 +1963,61 @@
             max-height: calc(100dvh - 12px);
             padding: 12px;
         }
+    }
+    .fc-summary-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+    .fc-title-sub {
+        margin-left: 6px;
+        color: var(--fc-muted);
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .fc-summary-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        min-width: 0;
+        padding: 7px 9px;
+        border: 1px solid var(--fc-border);
+        border-radius: 8px;
+        background: var(--fc-soft);
+    }
+    .fc-summary-label {
+        flex: none;
+        color: var(--fc-muted);
+        font-size: 12px;
+    }
+    .fc-summary-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+        text-align: right;
+    }
+    .fc-card-actions {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        margin-top: auto;
+    }
+    .fc-btn-primary {
+        border-color: var(--fc-ink);
+        background: var(--fc-ink);
+        color: var(--fc-surface);
+    }
+    .fc-btn-primary:hover {
+        background: var(--fc-ink);
+    }
+    .fc-edit-dialog {
+        width: min(1040px, calc(100vw - 24px));
+    }
+    .fc-edit-panel {
+        max-height: calc(100dvh - 24px);
     }
 </style>

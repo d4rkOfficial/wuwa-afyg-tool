@@ -49,7 +49,10 @@ describe('fast-calc 溯源弹窗：基础面板来源（baseParts）', () => {
 
 describe('fast-calc 三个 h2 级标题', () => {
     it('角色名 / 敌怪配置 / 时段汇总都用 <h2>', () => {
-        assert.match(flat, /<h2>\{slot\.character \|\| `角色 \$\{charIndex \+ 1\}`\}<\/h2>/)
+        assert.match(
+            flat,
+            /<h2>\s*\{slot\.character \|\| `角色 \$\{charIndex \+ 1\}`\}\s*<span class="fc-title-sub">\{chainValue\} 链<\/span>\s*<\/h2>/
+        )
         assert.match(flat, /<h2>敌怪配置<\/h2>/)
         assert.match(flat, /<h2> \{segment\.time\} · 总伤/)
         // 页面里不该再混入别的标题层级（h1/h3 都清掉，避免层级跳级）

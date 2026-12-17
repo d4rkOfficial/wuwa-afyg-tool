@@ -467,7 +467,9 @@
         <div
             use:portal
             class="pointer-events-none fixed z-(--z-top) w-56"
-            style="left: {dragGhost.x}px; top: {dragGhost.y}px; transform: translate(-50%, -50%);"
+            style="left: {dragGhost.x}px; top: {dragGhost.y}px; transform: translate({dragGhost.x < 260
+                ? '14px'
+                : 'calc(-100% - 14px)'}, -50%);"
         >
             <div class="bento flex flex-col gap-2 p-3 opacity-95 shadow-2xl">
                 <div class="text-sm font-black leading-snug" style="color: var(--theme-card-text);">

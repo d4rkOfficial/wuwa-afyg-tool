@@ -318,8 +318,15 @@
                 ? [selectedNodeId]
                 : []
     )
-    /** @desc 顶部投放区文案：空闲无字，拖拽中显示并入 / 移出全局 */
+    /** @desc 顶部投放区文案：空闲显示灰色引导，拖拽中按来源显示并入 / 移除全局 */
     let globalDropHint = $derived(globalDropHintOf(dragActive, dragSourceTab))
+    let globalZoneText = $derived(
+        dragActive && globalDropHint
+            ? globalDropHint === '并入全局'
+                ? '拖到此处并入全局'
+                : '拖到此处移除全局'
+            : '试试拖动Buff...'
+    )
 
     // ── 持久化 ──
 
@@ -1247,29 +1254,39 @@
 <div class={mergeClass(['flex h-full min-h-0 flex-col gap-3 p-3', className])} style={styleProp}>
     <div class="bento flex shrink-0 flex-wrap items-center gap-2 px-3 py-2" style="--i: 0">
         <div
-            class="glass flex shrink-0 items-center gap-1 rounded-(--radius-lg) p-1"
-            role="tablist"
-            aria-label="作用域"
+            class="flex shrink-0 overflow-hidden transition-[max-width,opacity] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none {dragActive
+                ? 'pointer-events-none max-w-0 opacity-0'
+                : 'max-w-64 opacity-100'}"
+            aria-hidden={dragActive}
         >
-            {#each TAB_ORDER as tab (tab)}
-                {@const on = activeTab === tab}
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={on}
-                    onclick={() => switchTab(tab)}
-                    class={mergeClass([
-                        'flex items-center gap-1.5 rounded-(--radius-sm) px-3 py-1.5 text-sm font-black transition-colors',
-                        dropTab === tab ? 'drop-target' : '',
-                        on ? 'text-(--theme-accent-text)' : 'text-(--theme-muted-text)'
-                    ])}
-                    style={on ? 'background: color-mix(in srgb, var(--theme-accent-bg) 16%, transparent);' : ''}
-                    data-buff-drop={`tab:${tab}`}
-                >
-                    <Icon icon={tab === 'global' ? 'mdi:crown-outline' : 'mdi:folder-account-outline'} class="size-4" />
-                    <span class="one-line">{TAB_LABELS[tab]}</span>
-                </button>
-            {/each}
+            <div
+                class="glass flex shrink-0 items-center gap-1 rounded-(--radius-lg) p-1"
+                role="tablist"
+                aria-label="作用域"
+            >
+                {#each TAB_ORDER as tab (tab)}
+                    {@const on = activeTab === tab}
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={on}
+                        onclick={() => switchTab(tab)}
+                        class={mergeClass([
+                            'flex items-center gap-1.5 rounded-(--radius-sm) px-3 py-1.5 text-sm font-black transition-colors',
+                            dropTab === tab ? 'drop-target' : '',
+                            on ? 'text-(--theme-accent-text)' : 'text-(--theme-muted-text)'
+                        ])}
+                        style={on ? 'background: color-mix(in srgb, var(--theme-accent-bg) 16%, transparent);' : ''}
+                        data-buff-drop={`tab:${tab}`}
+                    >
+                        <Icon
+                            icon={tab === 'global' ? 'mdi:crown-outline' : 'mdi:folder-account-outline'}
+                            class="size-4"
+                        />
+                        <span class="one-line">{TAB_LABELS[tab]}</span>
+                    </button>
+                {/each}
+            </div>
         </div>
 
         <div
@@ -1282,31 +1299,61 @@
                     dropGlobalZone ? 'drop-target' : ''
                 ])}
                 data-buff-drop="global"
-                aria-label={globalDropHint || '拖入全局'}
+                aria-label={globalZoneText}
                 aria-live="polite"
             >
-                <Icon icon="mdi:crown-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
-                <span class="one-line text-sm font-black" style="color: var(--theme-card-text);">
-                    {globalDropHint || '拖入全局'}
+                <Icon
+                    icon="mdi:crown-outline"
+                    class="size-4 shrink-0 transition-colors duration-(--motion-base) ease-(--ease-out) {dragActive
+                        ? 'text-(--theme-accent-text)'
+                        : 'text-(--theme-modal-text)/35'}"
+                />
+                <span
+                    class="one-line text-sm transition-colors duration-(--motion-base) ease-(--ease-out) {dragActive
+                        ? 'font-black text-(--theme-card-text)'
+                        : 'font-medium text-(--theme-modal-text)/45'}"
+                >
+                    {globalZoneText}
                 </span>
             </div>
             <span aria-hidden="true" class="my-1.5 w-px shrink-0 self-stretch bg-(--theme-divider-border)"></span>
-            <button
-                type="button"
+            <div
                 data-buff-drop="delete"
-                disabled={deleteBarIds.length === 0 && !dragActive}
-                onclick={() => requestDeleteIds(deleteBarIds)}
                 class={mergeClass([
-                    'flex shrink-0 items-center gap-1 rounded-(--radius-xs) px-2 text-sm font-medium disabled:opacity-35',
+                    'relative flex shrink-0 overflow-hidden rounded-(--radius-xs) transition-[width] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none',
+                    dragActive ? 'w-36' : 'w-20',
                     dropDeleteZone ? 'drop-target' : ''
                 ])}
-                style="color: var(--theme-danger-text);"
-                title="删除所选 BUFF（需二次确认）"
-                aria-label="删除所选 BUFF"
             >
-                <Icon icon="mdi:trash-can-outline" class="size-4" />
-                <span class="one-line">删除</span>
-            </button>
+                <button
+                    type="button"
+                    disabled={deleteBarIds.length === 0 && !dragActive}
+                    onclick={() => requestDeleteIds(deleteBarIds)}
+                    class="relative flex h-full w-full items-center justify-center overflow-hidden text-sm font-medium disabled:opacity-35"
+                    style="color: var(--theme-danger-text);"
+                    title={dragActive ? '拖到此处删除' : '删除所选 BUFF（需二次确认）'}
+                    aria-label={dragActive ? '拖到此处删除' : '删除所选 BUFF'}
+                >
+                    <span
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center gap-1 transition-opacity duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none {dragActive
+                            ? 'opacity-0'
+                            : 'opacity-100'}"
+                        aria-hidden={dragActive}
+                    >
+                        <Icon icon="mdi:trash-can-outline" class="size-4" />
+                        <span class="one-line">删除</span>
+                    </span>
+                    <span
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center gap-1 transition-opacity duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none {dragActive
+                            ? 'opacity-100'
+                            : 'opacity-0'}"
+                        aria-hidden={!dragActive}
+                    >
+                        <Icon icon="mdi:trash-can-outline" class="size-4" />
+                        <span class="one-line">拖到此处删除</span>
+                    </span>
+                </button>
+            </div>
         </div>
 
         <div class="flex shrink-0 items-center gap-1.5">

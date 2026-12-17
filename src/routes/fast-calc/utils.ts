@@ -7,6 +7,7 @@ import { ECHO_SLOT_COUNT } from '$lib/consts/game-terms'
 import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_MAX, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
 import type { EchoStat } from '$lib/types/game-data'
 import type { EditableProject, FastCalcFile, FastCalcTiming, LoadedProject, SegmentView } from './types'
+import type { CharSlot } from '$lib/types/project'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -267,4 +268,18 @@ export const zoneColumnsOf = (entries: ResultEntry[]): string[] => {
 export const zoneValueOf = (entry: ResultEntry, label: string): { value: number; detail: string } | null => {
     const zone = entry.multiplierZones.find((item) => item.label === label)
     return zone ? { value: zone.value, detail: formatMultiplierDisplay(zone.value, zone.display) } : null
+}
+
+/** @desc 角色卡片：首位声骸文案（名称与 cost；未设置时给出占位） */
+export const formatFirstEcho = (slot: CharSlot): string => {
+    const echo = slot.echoes?.[0]
+    if (!echo?.name) return '未设置'
+    return echo.cost ? `${echo.name}（${echo.cost} cost）` : echo.name
+}
+
+/** @desc 角色卡片：触发套装文案（名称与件数） */
+export const formatTriggerSets = (sets: CharSlot['triggerSets'] | undefined): string => {
+    const list = sets ?? []
+    if (list.length === 0) return '未配置'
+    return list.map((set) => set.name + (set.pieces ? ` ${set.pieces}件` : '')).join('、')
 }
