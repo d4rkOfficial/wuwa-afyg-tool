@@ -12,6 +12,7 @@
     import type { ComponentsProps } from '$lib/types'
     import { BUFF_DROP_ATTR } from '$lib/buff/drag'
     import { mergeClass } from '$lib/utils/component-style'
+    import { portal } from '$lib/utils/portal'
 
     export type BuffGridKind = 'folder' | 'buff' | 'entity' | 'type'
 
@@ -41,6 +42,10 @@
         iconImage?: string
         /** @desc 悬停提示（名称之外的信息一律走 title / aria-label） */
         title?: string
+        /** @desc 卡片摘要：主要内部作用 */
+        effectSummary?: string
+        /** @desc 卡片摘要：作用域与生效条件 */
+        conditionSummary?: string
     }
 
     interface Props extends ComponentsProps {
@@ -167,6 +172,7 @@
     }
 
     let dragSession: DragSession | null = null
+    let dragGhost = $state<{ item: BuffGridItem; x: number; y: number } | null>(null)
 
     /** @desc 触屏拖拽期间阻断滚动：指针事件取消不了滚动，只能拦 `touchmove` */
     const blockTouchScroll = (event: TouchEvent) => {
@@ -183,6 +189,7 @@
         const session = dragSession
         if (!session) return
         dragSession = null
+        dragGhost = null
         if (session.timer !== null) clearTimeout(session.timer)
         window.removeEventListener('pointermove', onDragPointerMove)
         window.removeEventListener('pointerup', onDragPointerUp)
@@ -229,6 +236,7 @@
         }
         if (event.cancelable) event.preventDefault()
         session.target = dropTargetAt(event.clientX, event.clientY)
+        dragGhost = { item: session.item, x: event.clientX, y: event.clientY }
         ondragmove?.(session.target)
     }
 
@@ -300,6 +308,7 @@
 
     $effect(() => () => {
         clearLongPress()
+        dragGhost = null
         endDragSession('quiet')
     })
 </script>
@@ -318,7 +327,10 @@
                 draggingKeys?.has(item.key) ? 'is-dragging' : '',
                 dropTargetKey === item.key ? 'drop-target' : ''
             ])}
-            style="--i: {index}; {item.selected ? 'border-color: var(--theme-accent-bg);' : ''}"
+            style="--i: {index}; {item.selected ? 'border-color: var(--theme-accent-bg);' : ''}{item.kind ===
+                'folder' && item.selected
+                ? ' outline: 1px solid var(--theme-accent-bg); outline-offset: -1px;'
+                : ''}"
             role="button"
             tabindex="0"
             title={item.title ?? item.name}
@@ -430,6 +442,20 @@
                 >
                     {item.name}
                 </div>
+                {#if item.effectSummary || item.conditionSummary}
+                    <div class="mt-1 flex min-w-0 flex-col gap-0.5 text-xs" style="color: var(--theme-muted-text);">
+                        {#if item.effectSummary}
+                            <div class="one-line" title={'作用：' + item.effectSummary}>
+                                作用：{item.effectSummary}
+                            </div>
+                        {/if}
+                        {#if item.conditionSummary}
+                            <div class="one-line" title={'条件：' + item.conditionSummary}>
+                                条件：{item.conditionSummary}
+                            </div>
+                        {/if}
+                    </div>
+                {/if}
             </div>
         </div>
     {:else}
@@ -437,4 +463,27 @@
             <Icon icon="mdi:folder-open-outline" class="size-8" style="color: var(--theme-muted-text);" />
         </div>
     {/each}
+    {#if dragGhost}
+        <div
+            use:portal
+            class="pointer-events-none fixed z-(--z-top) w-56"
+            style="left: {dragGhost.x}px; top: {dragGhost.y}px; transform: translate(-50%, -50%);"
+        >
+            <div class="bento flex flex-col gap-2 p-3 opacity-95 shadow-2xl">
+                <div class="text-sm font-black leading-snug" style="color: var(--theme-card-text);">
+                    {dragGhost.item.name}
+                </div>
+                {#if dragGhost.item.effectSummary}
+                    <div class="one-line text-xs" style="color: var(--theme-muted-text);">
+                        作用：{dragGhost.item.effectSummary}
+                    </div>
+                {/if}
+                {#if dragGhost.item.conditionSummary}
+                    <div class="one-line text-xs" style="color: var(--theme-muted-text);">
+                        条件：{dragGhost.item.conditionSummary}
+                    </div>
+                {/if}
+            </div>
+        </div>
+    {/if}
 </div>

@@ -27,15 +27,12 @@
         overrideZoneIds: Set<string>
         externalOverrides: Record<string, { name: string; later: boolean }[]>
         buffOptions: { id: string; label: string }[]
-        globalAction: { label: string; icon: string; disabled: boolean; title: string }
         /** @desc 新建后直接进入改名 */
         focusRename?: boolean
         onclose: () => void
         onrename: (value: string) => void
-        oncopy: () => void
         onrevert: () => void
         ondelete: () => void
-        onglobal: () => void
         onscope: (scope: 'all' | number[]) => void
         onsaverules: (rules: BuffRule[]) => string | null
         onsetzonevalue: (index: number, value: number) => void
@@ -59,14 +56,11 @@
         overrideZoneIds,
         externalOverrides,
         buffOptions,
-        globalAction,
         focusRename = false,
         onclose,
         onrename,
-        oncopy,
         onrevert,
         ondelete,
-        onglobal,
         onscope,
         onsaverules,
         onsetzonevalue,
@@ -106,14 +100,24 @@
         onrename(next)
     }
 
-    /** @desc 左侧编辑弹窗；右侧作用弹窗独立挂载，二者并列但不共用一个容器 */
+    /** @desc 左侧编辑弹窗；右侧作用弹窗紧贴主体右侧，避免中间留出过大空隙 */
+    const leftInset = 'max(16px, calc(50vw - 600px))'
+    const leftWidthEffect = 'min(58vw, 860px)'
     const leftPanelStyle = $derived(
         tab === 'effect'
-            ? 'position: fixed; left: max(16px, calc(50vw - 600px)); top: max(16px, 7vh); width: min(58vw, 860px); height: min(82vh, 860px); transition: left var(--motion-base) var(--ease-out);'
-            : 'position: fixed; left: calc(50vw - min(47vw, 410px)); top: max(16px, 7vh); width: min(94vw, 820px); height: min(82vh, 860px); transition: left var(--motion-base) var(--ease-out);'
+            ? 'position: fixed; left: ' +
+                  leftInset +
+                  '; top: max(16px, 7vh); width: ' +
+                  leftWidthEffect +
+                  '; height: min(82vh, 860px);'
+            : 'position: fixed; left: calc(50vw - min(47vw, 410px)); top: max(16px, 7vh); width: min(94vw, 820px); height: min(82vh, 860px);'
     )
     const rightPanelStyle =
-        'position: fixed; left: min(calc(100vw - 336px), calc(50vw + 280px)); top: max(16px, 7vh); width: 320px; height: min(82vh, 860px);'
+        'position: fixed; left: min(calc(' +
+        leftInset +
+        ' + ' +
+        leftWidthEffect +
+        ' + 8px), max(8px, calc(100vw - 336px))); top: max(16px, 7vh); width: 320px; height: min(82vh, 860px);'
 </script>
 
 <Modal
@@ -170,31 +174,12 @@
                 {/if}
                 <button
                     type="button"
-                    onclick={oncopy}
-                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-modal-text)/55 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)"
-                    title="复制"
-                >
-                    <Icon icon="mdi:content-copy" class="size-4" />
-                    <span class="one-line">复制</span>
-                </button>
-                <button
-                    type="button"
                     onclick={onrevert}
                     class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-modal-text)/55 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-modal-text)"
                     title="恢复快照"
                 >
                     <Icon icon="mdi:undo-variant" class="size-4" />
                     <span class="one-line">恢复</span>
-                </button>
-                <button
-                    type="button"
-                    disabled={globalAction.disabled}
-                    onclick={onglobal}
-                    class="flex h-9 items-center gap-1.5 rounded-xl bg-transparent px-2 text-sm text-(--theme-accent-text)/75 transition-colors hover:bg-(--theme-card-bg-hover) hover:text-(--theme-accent-text) disabled:opacity-35"
-                    title={globalAction.title}
-                >
-                    <Icon icon={globalAction.icon} class="size-4" />
-                    <span class="one-line">{globalAction.label}</span>
                 </button>
                 <button
                     type="button"
@@ -225,12 +210,9 @@
                 {overrideZoneIds}
                 {externalOverrides}
                 {buffOptions}
-                globalAction={null}
                 showHeader={false}
                 {onrename}
-                {oncopy}
                 {ondelete}
-                onContextGlobal={onglobal}
                 {onscope}
                 {onsaverules}
                 {onsetzonevalue}

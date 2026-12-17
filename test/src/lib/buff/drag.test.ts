@@ -9,8 +9,9 @@ describe('Buff 拖拽落点标记', () => {
         assert.equal(BUFF_DROP_ATTR, 'data-buff-drop')
     })
 
-    it('顶部全局投放区', () => {
+    it('顶部全局投放区与删除投放区', () => {
         assert.deepEqual(parseBuffDropTarget('global'), { kind: 'global' })
+        assert.deepEqual(parseBuffDropTarget('delete'), { kind: 'delete' })
     })
 
     it('三列容器只接受 0 / 1 / 2', () => {

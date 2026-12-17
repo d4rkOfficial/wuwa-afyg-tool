@@ -53,6 +53,7 @@
     import { cyclePathOf } from '$lib/calc/rules'
     import { collectBuffIds, findBuffPlacement, findNode, pathNamesOf } from '$lib/buff/tree-state'
     import { buffLeafName } from '$lib/buff/name'
+    import { summarizeBuffCard } from '$lib/buff/card-summary'
     import {
         clearBuffClipboard,
         readBuffClipboard,
@@ -75,9 +76,6 @@
     import BuffEditorModal from './buff-editor-modal.svelte'
     import BuffFolderSettingsModal from './buff-folder-settings-modal.svelte'
     import ConfirmDialog from '$lib/components/ui/confirm-dialog.svelte'
-    import UnsavedChangesDialog from '$lib/components/ui/unsaved-changes-dialog.svelte'
-    import { diffBuffConfig } from '../calculation/unsaved-changes.utils'
-    import type { UnsavedChangeItem } from '$lib/types/unsaved-change'
     import BuffImportModal from './buff-import-modal.svelte'
     import BuffFolderNameModal from './buff-folder-name-modal.svelte'
     import BuffModalRefModal from './buff-modal-ref-modal.svelte'
@@ -118,8 +116,6 @@
     let editorId = $state<string | null>(null)
     let editorFocusRename = $state(false)
     let editorSnapshot = $state<CalcState | null>(null)
-    let showEditorCloseConfirm = $state(false)
-    let editorCloseChanges = $state<UnsavedChangeItem[]>([])
     let folderSettingsId = $state<string | null>(null)
     let folderNameRequest = $state<
         { mode: 'create'; parentId: string | null; name: string } | { mode: 'rename'; id: string; name: string } | null
@@ -137,6 +133,7 @@
     let dropColumn = $state<ColumnIndex | null>(null)
     let dropTab = $state<'global' | 'nonGlobal' | null>(null)
     let dropGlobalZone = $state(false)
+    let dropDeleteZone = $state(false)
     let dragSourceTab = $state<BuffScopeTab | null>(null)
 
     let hasClipboard = $state(false)
@@ -280,7 +277,9 @@
             checked: checkedIds.has(buff.id),
             selected: selectedKey === `buff:${buff.id}`,
             draggable: true,
-            title: buff.name
+            title: buff.name,
+            effectSummary: summarizeBuffCard(buff, teamNames).effect,
+            conditionSummary: summarizeBuffCard(buff, teamNames).condition
         }))
         return [...folders, ...buffs]
     }
@@ -310,6 +309,15 @@
         )
     )
     let dragActive = $derived(draggingNodeIds.length > 0)
+    let deleteBarIds = $derived(
+        dragActive
+            ? draggingNodeIds
+            : checkedIds.size > 0
+              ? [...checkedIds]
+              : selectedKey && selectedNodeId
+                ? [selectedNodeId]
+                : []
+    )
     /** @desc 顶部投放区文案：空闲无字，拖拽中显示并入 / 移出全局 */
     let globalDropHint = $derived(globalDropHintOf(dragActive, dragSourceTab))
 
@@ -419,22 +427,6 @@
     let editorIsGlobal = $derived(editorBuff ? globalIds.includes(editorBuff.id) : false)
     let editorIsDefaultGlobal = $derived(editorBuff?.id.startsWith(DEFAULT_GLOBAL_PREFIX) ?? false)
 
-    let editorGlobalAction = $derived.by(() => {
-        const isGlobal = editorIsGlobal
-        return {
-            label: isGlobal ? '移出全局' : '并入全局',
-            icon: isGlobal ? 'mdi:minus-circle-outline' : 'mdi:crown-outline',
-            disabled: !editorBuff || editorIsDefaultGlobal,
-            title: !editorBuff
-                ? '没有选中的 BUFF'
-                : editorIsDefaultGlobal
-                  ? '内置默认全局块不可移出全局'
-                  : isGlobal
-                    ? '移出全局'
-                    : '并入全局'
-        }
-    })
-
     /** @desc 覆盖优先于一切：同 Buff 内某乘区存在生效覆盖时，其它条目置灰 */
     let editorOverrideZoneIds = $derived(
         new Set(editorZones.filter((zone) => zone.override && !zone.ref && zone.value !== 0).map((zone) => zone.zoneId))
@@ -471,41 +463,16 @@
         selectedKey = `buff:${id}`
         editorFocusRename = focusRename
         editorId = id
-        showEditorCloseConfirm = false
-        editorCloseChanges = []
         menuOpen = false
     }
 
     const closeEditor = () => {
         editorId = null
         editorFocusRename = false
-        showEditorCloseConfirm = false
-        editorCloseChanges = []
     }
 
-    /**
-     * @desc 关闭编辑器：本次打开后有改动才弹未保存确认（不保存 = 回滚打开时快照），
-     * 与旧 Buff 弹窗的关闭语义一致。
-     */
     const requestCloseEditor = () => {
         if (!editorId) return
-        const changes = editorSnapshot ? diffBuffConfig(editorSnapshot, getCalcState()) : []
-        if (changes.length === 0) {
-            closeEditor()
-            return
-        }
-        editorCloseChanges = changes
-        showEditorCloseConfirm = true
-    }
-
-    const discardEditorAndClose = () => {
-        if (editorSnapshot) restoreCalcSnapshot(editorSnapshot)
-        persistNow()
-        closeEditor()
-        addToast('已恢复打开时快照', 'info')
-    }
-
-    const saveEditorAndClose = () => {
         persistNow()
         closeEditor()
     }
@@ -523,27 +490,9 @@
         persist()
     }
 
-    const copyEditorBuff = () => {
-        if (!editorBuff) return
-        const placement = editorIsGlobal ? undefined : (findBuffPlacement(storedTree, editorBuff.id) ?? undefined)
-        const newId = duplicateBuffSet(
-            editorBuff.id,
-            `${buffLeafName(editorBuff.name)}#`,
-            placement && placement.tab === 'nonGlobal' ? placement : undefined
-        )
-        if (!newId) return
-        persist()
-        openEditor(newId, false)
-    }
-
     const deleteEditorBuff = () => {
         if (!editorBuff) return
         requestDeleteBuffs([editorBuff.id])
-    }
-
-    const toggleEditorGlobal = () => {
-        if (!editorBuff || editorIsDefaultGlobal) return
-        toggleGlobal(editorBuff.id, !editorIsGlobal)
     }
 
     const saveEditorRules = (rules: BuffRule[]): string | null => {
@@ -746,12 +695,13 @@
         }
         const memberIds = collectBuffIds([located.node])
         if (memberIds.length === 0) {
-            deleteBuffTreeFolder(folderId)
-            if (leftFolderId === folderId) leftFolderId = null
-            if (middleFolderId === folderId) middleFolderId = null
-            selectedKey = null
-            persist()
-            addToast('已删除空文件夹', 'info')
+            pendingDelete = {
+                kind: 'folder',
+                folderId,
+                name: located.node.name,
+                memberIds,
+                cascade: []
+            }
             return
         }
         const cascade = buffDeleteCascadeOf(memberIds)
@@ -782,16 +732,27 @@
 
     const requestDeleteBuffs = (ids: string[]) => {
         const roots = ids.filter((id) => !id.startsWith(DEFAULT_GLOBAL_PREFIX))
-        if (roots.length === 0) return
-        const cascade = buffDeleteCascadeOf(roots)
-        if (cascade.length <= roots.length) {
-            deleteBuffSets(roots)
-            cleanupDeleted([...roots, ...cascade])
-            persist()
-            addToast(`已删除 ${roots.length} 条 BUFF`, 'success')
+        if (roots.length === 0) {
+            addToast('内置默认全局块不可删除', 'info')
             return
         }
+        const cascade = buffDeleteCascadeOf(roots)
         pendingDelete = { kind: 'buff', roots, cascade }
+    }
+
+    const requestDeleteIds = (ids: string[]) => {
+        if (ids.length === 0) return
+        const folders = ids.filter((id) => findNode(storedTree, id)?.node.kind === 'folder')
+        if (folders.length === 1 && folders.length === ids.length) {
+            requestDeleteFolder(folders[0])
+            return
+        }
+        const buffIds = expandFolderIds(ids)
+        if (buffIds.length === 0) {
+            addToast('没有可删除的 BUFF', 'info')
+            return
+        }
+        requestDeleteBuffs(buffIds)
     }
 
     const confirmDelete = () => {
@@ -846,6 +807,7 @@
         dropColumn = null
         dropTab = null
         dropGlobalZone = false
+        dropDeleteZone = false
     }
 
     const dragIdsForItem = (item: BuffGridItem): string[] => {
@@ -864,6 +826,7 @@
         dropColumn = null
         dropTab = null
         dropGlobalZone = false
+        dropDeleteZone = false
         menuOpen = false
     }
 
@@ -874,6 +837,7 @@
         dropColumn = target?.kind === 'column' ? target.index : null
         dropTab = target?.kind === 'tab' ? target.tab : null
         dropGlobalZone = target?.kind === 'global'
+        dropDeleteZone = target?.kind === 'delete'
     }
 
     const moveNodesTo = (ids: string[], folderId: string | null): number => {
@@ -965,6 +929,10 @@
         }
         if (target.kind === 'column') {
             dropToColumn(ids, target.index)
+            return
+        }
+        if (target.kind === 'delete') {
+            requestDeleteIds(ids)
             return
         }
         dropToGlobal(ids, target.kind === 'tab' ? target.tab === 'global' : globalDropTargetOf(sourceTab))
@@ -1122,7 +1090,6 @@
 
     const anyModalOpen = $derived(
         !!editorId ||
-            showEditorCloseConfirm ||
             !!folderSettingsId ||
             showImport ||
             !!pendingDelete ||
@@ -1306,19 +1273,40 @@
         </div>
 
         <div
-            class={mergeClass([
-                'bento-flat flex min-w-0 flex-1 items-center gap-1 px-1.5 py-1 transition-colors',
-                dropGlobalZone ? 'drop-target' : ''
-            ])}
-            data-buff-drop="global"
-            aria-label={globalDropHint || undefined}
-            aria-live="polite"
+            class="flex min-h-11 min-w-0 flex-1 items-stretch gap-1 rounded-(--radius-sm) border border-dashed p-1"
+            style="border-color: var(--theme-divider-border);"
         >
-            {#if globalDropHint}
-                <span class="one-line px-2 text-sm font-black" style="color: var(--theme-card-text);"
-                    >{globalDropHint}</span
-                >
-            {/if}
+            <div
+                class={mergeClass([
+                    'flex min-w-0 flex-1 items-center gap-1.5 rounded-(--radius-xs) px-2 transition-colors',
+                    dropGlobalZone ? 'drop-target' : ''
+                ])}
+                data-buff-drop="global"
+                aria-label={globalDropHint || '拖入全局'}
+                aria-live="polite"
+            >
+                <Icon icon="mdi:crown-outline" class="size-4 shrink-0" style="color: var(--theme-accent-text);" />
+                <span class="one-line text-sm font-black" style="color: var(--theme-card-text);">
+                    {globalDropHint || '拖入全局'}
+                </span>
+            </div>
+            <span aria-hidden="true" class="my-1.5 w-px shrink-0 self-stretch bg-(--theme-divider-border)"></span>
+            <button
+                type="button"
+                data-buff-drop="delete"
+                disabled={deleteBarIds.length === 0 && !dragActive}
+                onclick={() => requestDeleteIds(deleteBarIds)}
+                class={mergeClass([
+                    'flex shrink-0 items-center gap-1 rounded-(--radius-xs) px-2 text-sm font-medium disabled:opacity-35',
+                    dropDeleteZone ? 'drop-target' : ''
+                ])}
+                style="color: var(--theme-danger-text);"
+                title="删除所选 BUFF（需二次确认）"
+                aria-label="删除所选 BUFF"
+            >
+                <Icon icon="mdi:trash-can-outline" class="size-4" />
+                <span class="one-line">删除</span>
+            </button>
         </div>
 
         <div class="flex shrink-0 items-center gap-1.5">
@@ -1464,14 +1452,11 @@
         overrideZoneIds={editorOverrideZoneIds}
         externalOverrides={editorExternalOverrides}
         buffOptions={editorBuffOptions}
-        globalAction={editorGlobalAction}
         focusRename={editorFocusRename}
         onclose={requestCloseEditor}
         onrename={renameEditorBuff}
-        oncopy={copyEditorBuff}
         onrevert={revertEditor}
         ondelete={deleteEditorBuff}
-        onglobal={toggleEditorGlobal}
         onscope={changeEditorScope}
         onsaverules={saveEditorRules}
         onsetzonevalue={setEditorZoneValue}
@@ -1480,16 +1465,6 @@
         onremovezone={removeEditorZone}
         onzonecondchange={handleZoneConditionChange}
         onaddzone={addEditorZone}
-    />
-{/if}
-
-{#if showEditorCloseConfirm}
-    <UnsavedChangesDialog
-        open={showEditorCloseConfirm}
-        items={editorCloseChanges}
-        onclose={() => (showEditorCloseConfirm = false)}
-        ondiscard={discardEditorAndClose}
-        onsave={saveEditorAndClose}
     />
 {/if}
 

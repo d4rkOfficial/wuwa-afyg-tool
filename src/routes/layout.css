@@ -265,6 +265,120 @@
         scrollbar-color: color-mix(in srgb, var(--theme-scrollbar-thumb) 72%, var(--theme-accent-bg)) transparent;
     }
 
+    /* fast-calc 独立页的自绘滚动条：页面只使用黑白纸色，不跟随工具箱主题强调色 */
+    .fc-scrollbar {
+        scrollbar-width: thin;
+        scrollbar-color: CanvasText transparent;
+    }
+
+    .fc-scrollbar::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    .fc-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .fc-scrollbar::-webkit-scrollbar-thumb {
+        background: CanvasText;
+        border: 2px solid Canvas;
+        border-radius: 999px;
+    }
+
+    .fc-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: CanvasText;
+    }
+
+    /* fast-calc 自绘下拉菜单 */
+    .fc-select {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+    }
+    .fc-select-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        min-height: 34px;
+        box-sizing: border-box;
+        padding: 6px 10px;
+        border: 1px solid var(--fc-border, CanvasText);
+        border-radius: 8px;
+        background: var(--fc-surface, Canvas);
+        color: var(--fc-ink, CanvasText);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+    .fc-select-trigger:focus-visible {
+        outline: 2px solid var(--fc-ink, CanvasText);
+        outline-offset: 1px;
+    }
+    .fc-select-trigger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .fc-select-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .fc-select-arrow {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-right: 1.5px solid var(--fc-muted, CanvasText);
+        border-bottom: 1.5px solid var(--fc-muted, CanvasText);
+        transform: rotate(45deg) translateY(-2px);
+    }
+    .fc-select-menu {
+        position: fixed;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        box-sizing: border-box;
+        max-height: 248px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 4px;
+        border: 1px solid var(--fc-border-strong, CanvasText);
+        border-radius: 10px;
+        background: var(--fc-surface, Canvas);
+        color: var(--fc-ink, CanvasText);
+        box-shadow: 0 8px 24px color-mix(in srgb, CanvasText 16%, transparent);
+    }
+    .fc-select-option {
+        display: block;
+        width: 100%;
+        min-height: 34px;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+    }
+    .fc-select-option:hover,
+    .fc-select-option:focus-visible {
+        background: var(--fc-hover, Canvas);
+        outline: none;
+    }
+    .fc-select-option[aria-selected='true'] {
+        background: var(--fc-ink, CanvasText);
+        color: var(--fc-surface, Canvas);
+    }
+
     :focus-visible {
         outline: none;
     }

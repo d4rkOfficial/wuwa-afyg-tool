@@ -13,7 +13,6 @@
      */
     import type { Snippet } from 'svelte'
     import Icon from '@iconify/svelte'
-    import Button from '$lib/components/ui/button.svelte'
     import type { ComponentsProps } from '$lib/types'
     import type { CharSlot } from '$lib/types/project'
     import type { BuffCondition, BuffConf, BuffRule, BuffZoneValue } from '$lib/calc/calculation.types'
@@ -51,20 +50,12 @@
         renameInputEl: HTMLInputElement | null
         /** @desc `buffActive` 条件可引用的 Buff 候选 */
         buffOptions: { id: string; label: string }[]
-        /**
-         * @desc 头部「并入全局 / 移出全局」按钮（**非多选时**的唯一入口，放在复制/删除旁边）。
-         * 多选态的批量入口在左栏底部工具栏，那时父组件传 null。
-         */
-        globalAction: { label: string; icon: string; disabled: boolean; title: string } | null
         /** @desc 弹窗模式把改名/复制/删除抬到 Modal 头部，本组件只保留 tab 与内容 */
         showHeader?: boolean
         /** @desc 横向乘区条（弹窗模式挂在 tab 下面；不传则不渲染） */
         zoneStrip?: Snippet
         onrename: (value: string) => void
-        oncopy: () => void
         ondelete: () => void
-        /** @desc 头部「并入/移出全局」点击 */
-        onContextGlobal: () => void
         /** @desc 生效成员（作用域）变更 */
         onscope: (scope: 'all' | number[]) => void
         /** @desc 保存 Buff 级规则；返回错误文案（null = 成功） */
@@ -91,13 +82,10 @@
         expandedZoneIndex = $bindable(),
         renameInputEl = $bindable(),
         buffOptions,
-        globalAction,
         showHeader = true,
         zoneStrip,
         onrename,
-        oncopy,
         ondelete,
-        onContextGlobal,
         onscope,
         onsaverules,
         onsetzonevalue,
@@ -162,17 +150,6 @@
                 />
             {/if}
             {#if !isGlobal}
-                <Button
-                    variant="text"
-                    size="none"
-                    bare
-                    onclick={oncopy}
-                    backgroundImage="transparent"
-                    class="shrink-0 gap-1 border border-(--theme-divider-border) px-2.5 py-2 text-sm text-(--theme-modal-text) transition-colors hover:bg-(--theme-accent-bg)/10"
-                >
-                    <Icon icon="mdi:content-copy" class="size-3.5" />
-                    复制
-                </Button>
                 <button
                     onclick={ondelete}
                     class="shrink-0 flex items-center gap-1 rounded-(--radius-sm) border border-(--theme-danger-border) px-2.5 py-2 text-sm text-(--theme-danger-text) transition-colors hover:bg-(--theme-danger-bg)"
@@ -189,24 +166,6 @@
                     <Icon icon="mdi:crown" class="size-3.5" />
                     全局
                 </span>
-            {/if}
-            <!-- @desc 并入 / 移出全局（非多选时的唯一入口：就在复制、删除旁边；多选态用左栏底部批量按钮） -->
-            {#if globalAction}
-                <button
-                    type="button"
-                    disabled={globalAction.disabled}
-                    onclick={onContextGlobal}
-                    class={[
-                        'shrink-0 flex items-center gap-1 rounded-(--radius-sm) border px-2.5 py-2 text-sm transition-colors',
-                        globalAction.disabled
-                            ? 'cursor-not-allowed border-transparent text-(--theme-modal-text)/25'
-                            : 'border-(--theme-divider-border) text-(--theme-accent-text) hover:bg-(--theme-accent-bg)/10'
-                    ].join(' ')}
-                    title={globalAction.title}
-                >
-                    <Icon icon={globalAction.icon} class="size-3.5" />
-                    {globalAction.label}
-                </button>
             {/if}
         </div>
     {/if}

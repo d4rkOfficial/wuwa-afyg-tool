@@ -27,6 +27,7 @@ export type BuffDropTarget =
     | { kind: 'column'; index: 0 | 1 | 2 }
     | { kind: 'tab'; tab: BuffScopeTab }
     | { kind: 'global' }
+    | { kind: 'delete' }
 
 /**
  * @desc 解析 `data-buff-drop` 标记。
@@ -34,6 +35,7 @@ export type BuffDropTarget =
  * | 标记 | 落点 |
  * | ---- | ---- |
  * | `global` | 顶部全局投放区 |
+ * | `delete` | 顶部删除投放区 |
  * | `column:0..2` | 第 1~3 列 |
  * | `tab:global` / `tab:nonGlobal` | 作用域页签 |
  * | `folder:<id>` / `buff:<id>` | 网格项（key 原样保留） |
@@ -43,6 +45,7 @@ export type BuffDropTarget =
 export const parseBuffDropTarget = (value: string | null | undefined): BuffDropTarget | null => {
     if (!value) return null
     if (value === 'global') return { kind: 'global' }
+    if (value === 'delete') return { kind: 'delete' }
     const column = /^column:([012])$/.exec(value)
     if (column) return { kind: 'column', index: Number(column[1]) as 0 | 1 | 2 }
     if (value.startsWith('column:')) return null

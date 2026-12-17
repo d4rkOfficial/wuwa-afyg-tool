@@ -65,6 +65,7 @@
         zoneColumnsOf,
         zoneValueOf
     } from './utils'
+    import FcSelect from '$lib/components/page/fast-calc/fc-select.svelte'
 
     const CHAIN_OPTIONS = Array.from({ length: CHAIN_MAX + 1 }, (_, index) => index)
     const REFINE_OPTIONS = Array.from({ length: REFINE_MAX + 1 }, (_, index) => index)
@@ -857,215 +858,205 @@
 </script>
 
 <svelte:head>
-    <title>{project ? `${project.name ?? '未命名工程'} · 快速计算` : '快速计算'} · 椰果工具箱</title>
+    <title>{project ? (project.name ?? '未命名工程') + ' · 快速计算' : '快速计算'} · 椰果工具箱</title>
 </svelte:head>
 
 <div class="fast-calc">
     {#if !project}
-        {#if error}
-            <p class="error">{error}</p>
-        {:else}
-            <div class="loading" role="status" aria-live="polite">
-                <span></span><span></span><span></span>
-            </div>
-        {/if}
+        <div class="fc-center">
+            {#if error}
+                <div class="fc-card fc-message fc-error">{error}</div>
+            {:else}
+                <div class="fc-card fc-message" role="status" aria-live="polite">正在载入工程…</div>
+            {/if}
+        </div>
     {:else}
-        {#each project.team as slot, charIndex (charIndex)}
-            <h2>{slot.character || `角色 ${charIndex + 1}`}</h2>
-            {#if config}
-                {@const character = config.characters[charIndex]}
-                <table class="form">
-                    <tbody>
-                        <tr>
-                            <th>共鸣链</th>
-                            <td>
-                                {#each CHAIN_OPTIONS as value (value)}
-                                    <label class="tab">
-                                        <input
-                                            type="radio"
-                                            name={`chain-${charIndex}`}
-                                            {value}
-                                            checked={chains[charIndex] === value}
-                                            onchange={() => setChain(charIndex, value)}
-                                        />
-                                        <span>{value}</span>
-                                    </label>
-                                {/each}
-                            </td>
-                        </tr>
-                        <tr>
-                            <th>武器精炼</th>
-                            <td>
-                                {#each REFINE_OPTIONS as value (value)}
-                                    <label class="tab">
-                                        <input
-                                            type="radio"
-                                            name={`refine-${charIndex}`}
-                                            {value}
-                                            checked={refinements[charIndex] === value}
-                                            onchange={() => setRefinement(charIndex, value)}
-                                        />
-                                        <span>{value}</span>
-                                    </label>
-                                {/each}
-                            </td>
-                        </tr>
-                        <tr>
-                            <th>声骸</th>
-                            <td>
-                                <div class="echo-grid">
-                                    {#each character.echoes as echoSlot, slotIndex (slotIndex)}
-                                        {@const echoLabel = echoName(charIndex, slotIndex)}
-                                        <table class="nested">
-                                            <tbody>
-                                                <tr>
-                                                    <td colspan="2">
-                                                        {#if echoLabel}{echoLabel} ·
-                                                        {/if}{echoSlot.cost} cost
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <th>主词条</th>
-                                                    <td>
-                                                        <table class="fields-table">
-                                                            <tbody>
-                                                                <tr>
-                                                                    <td>
-                                                                        <select
-                                                                            value={echoSlot.mainStat?.type ?? ''}
-                                                                            onchange={(event) =>
-                                                                                setMainStat(
-                                                                                    charIndex,
-                                                                                    slotIndex,
-                                                                                    event.currentTarget.value
-                                                                                )}
-                                                                        >
-                                                                            <option value="">未设置</option>
-                                                                            {#each mainStatOptions(echoSlot.cost) as option (option.label)}
-                                                                                <option value={option.label}>
-                                                                                    {option.label} +{option.maxValue}{option.unit}
-                                                                                </option>
-                                                                            {/each}
-                                                                        </select>
-                                                                    </td>
-                                                                    {#if echoSlot.secondMainStat}
-                                                                        <td>
-                                                                            副：{formatEchoStat(
-                                                                                echoSlot.secondMainStat
-                                                                            )}
-                                                                        </td>
-                                                                    {/if}
-                                                                </tr>
-                                                            </tbody>
-                                                        </table>
-                                                    </td>
-                                                </tr>
-                                                {#each Array.from({ length: SUBSTAT_LIMIT }, (_, index) => index) as subIndex (subIndex)}
-                                                    {@const sub = echoSlot.substats[subIndex]}
-                                                    <tr>
-                                                        <th>副词条 {subIndex + 1}</th>
-                                                        <td>
-                                                            <table class="fields-table">
-                                                                <tbody>
-                                                                    <tr>
-                                                                        {#if sub}
-                                                                            <td>
-                                                                                <select
-                                                                                    aria-label="副词条类型"
-                                                                                    value={sub.type}
-                                                                                    onchange={(event) =>
-                                                                                        setSubstatType(
-                                                                                            charIndex,
-                                                                                            slotIndex,
-                                                                                            subIndex,
-                                                                                            event.currentTarget.value
-                                                                                        )}
-                                                                                >
-                                                                                    {#each availableSubstatLabels(echoSlot, sub.type) as label (label)}
-                                                                                        <option value={label}
-                                                                                            >{label}</option
-                                                                                        >
-                                                                                    {/each}
-                                                                                </select>
-                                                                            </td>
-                                                                            <td>
-                                                                                <input
-                                                                                    aria-label="副词条数值"
-                                                                                    type="number"
-                                                                                    step="0.1"
-                                                                                    value={sub.value}
-                                                                                    onchange={(event) =>
-                                                                                        setSubstatValue(
-                                                                                            charIndex,
-                                                                                            slotIndex,
-                                                                                            subIndex,
-                                                                                            event.currentTarget.value
-                                                                                        )}
-                                                                                />
-                                                                            </td>
-                                                                            <td>{sub.unit}</td>
-                                                                            <td>
-                                                                                <button
-                                                                                    onclick={() =>
-                                                                                        removeSubstat(
-                                                                                            charIndex,
-                                                                                            slotIndex,
-                                                                                            subIndex
-                                                                                        )}
-                                                                                >
-                                                                                    删除
-                                                                                </button>
-                                                                            </td>
-                                                                        {:else}
-                                                                            <td>
-                                                                                <select
-                                                                                    aria-label="副词条类型"
-                                                                                    value=""
-                                                                                    onchange={(event) =>
-                                                                                        addSubstatByLabel(
-                                                                                            charIndex,
-                                                                                            slotIndex,
-                                                                                            event.currentTarget.value
-                                                                                        )}
-                                                                                >
-                                                                                    <option value="">未设置</option>
-                                                                                    {#each availableSubstatLabels(echoSlot, '') as label (label)}
-                                                                                        <option value={label}
-                                                                                            >{label}</option
-                                                                                        >
-                                                                                    {/each}
-                                                                                </select>
-                                                                            </td>
-                                                                            <td></td>
-                                                                            <td></td>
-                                                                            <td></td>
-                                                                        {/if}
-                                                                    </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </td>
-                                                    </tr>
-                                                {/each}
-                                            </tbody>
-                                        </table>
+        <header class="fc-card fc-hero">
+            <div class="fc-hero-main">
+                <div class="fc-hero-title">{project.name ?? '未命名工程'}</div>
+                <div class="fc-hero-sub">快速计算 · 链、精炼、声骸词条与敌怪配置</div>
+            </div>
+        </header>
+
+        <section class="fc-team">
+            {#each project.team as slot, charIndex (charIndex)}
+                <section class="fc-card fc-character-card">
+                    <div class="fc-card-head">
+                        <h2>{slot.character || `角色 ${charIndex + 1}`}</h2>
+                    </div>
+                    {#if config}
+                        {@const character = config.characters[charIndex]}
+                        <div class="fc-form">
+                            <div class="fc-field">
+                                <div class="fc-label">共鸣链</div>
+                                <div class="fc-tabs">
+                                    {#each CHAIN_OPTIONS as value (value)}
+                                        <label class="fc-tab">
+                                            <input
+                                                type="radio"
+                                                name={'chain-' + charIndex}
+                                                {value}
+                                                checked={chains[charIndex] === value}
+                                                onchange={() => setChain(charIndex, value)}
+                                            />
+                                            <span>{value}</span>
+                                        </label>
                                     {/each}
                                 </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            {/if}
-        {/each}
+                            </div>
+                            <div class="fc-field">
+                                <div class="fc-label">武器精炼</div>
+                                <div class="fc-tabs">
+                                    {#each REFINE_OPTIONS as value (value)}
+                                        <label class="fc-tab">
+                                            <input
+                                                type="radio"
+                                                name={'refine-' + charIndex}
+                                                {value}
+                                                checked={refinements[charIndex] === value}
+                                                onchange={() => setRefinement(charIndex, value)}
+                                            />
+                                            <span>{value}</span>
+                                        </label>
+                                    {/each}
+                                </div>
+                            </div>
+                            <div class="fc-field fc-field-block">
+                                <div class="fc-label">声骸</div>
+                                <div class="fc-echo-list">
+                                    {#each character.echoes as echoSlot, slotIndex (slotIndex)}
+                                        {@const echoLabel = echoName(charIndex, slotIndex)}
+                                        <section class="fc-echo-card">
+                                            <div class="fc-echo-head">
+                                                <span class="fc-echo-name"
+                                                    >{echoLabel || '声骸 ' + (slotIndex + 1)}</span
+                                                >
+                                                <span class="fc-badge">{echoSlot.cost} cost</span>
+                                            </div>
+                                            <div class="fc-field fc-field-compact">
+                                                <div class="fc-label">主词条</div>
+                                                <div class="fc-controls">
+                                                    <div class="fc-control-grow">
+                                                        <FcSelect
+                                                            ariaLabel="主词条"
+                                                            value={echoSlot.mainStat?.type ?? ''}
+                                                            placeholder="未设置"
+                                                            options={[
+                                                                { value: '', label: '未设置' },
+                                                                ...mainStatOptions(echoSlot.cost).map((option) => ({
+                                                                    value: option.label,
+                                                                    label:
+                                                                        option.label +
+                                                                        ' +' +
+                                                                        option.maxValue +
+                                                                        option.unit
+                                                                }))
+                                                            ]}
+                                                            onchange={(value) =>
+                                                                setMainStat(charIndex, slotIndex, value)}
+                                                        />
+                                                    </div>
+                                                    {#if echoSlot.secondMainStat}
+                                                        <span class="fc-note"
+                                                            >副：{formatEchoStat(echoSlot.secondMainStat)}</span
+                                                        >
+                                                    {/if}
+                                                </div>
+                                            </div>
+                                            {#each Array.from({ length: SUBSTAT_LIMIT }, (_, index) => index) as subIndex (subIndex)}
+                                                {@const sub = echoSlot.substats[subIndex]}
+                                                <div class="fc-field fc-field-compact">
+                                                    <div class="fc-label">副词条 {subIndex + 1}</div>
+                                                    <div class="fc-controls">
+                                                        {#if sub}
+                                                            <div class="fc-control-grow">
+                                                                <FcSelect
+                                                                    ariaLabel="副词条类型"
+                                                                    value={sub.type}
+                                                                    options={availableSubstatLabels(
+                                                                        echoSlot,
+                                                                        sub.type
+                                                                    ).map((label) => ({ value: label, label }))}
+                                                                    onchange={(value) =>
+                                                                        setSubstatType(
+                                                                            charIndex,
+                                                                            slotIndex,
+                                                                            subIndex,
+                                                                            value
+                                                                        )}
+                                                                />
+                                                            </div>
+                                                            <input
+                                                                class="fc-input fc-input-number"
+                                                                aria-label="副词条数值"
+                                                                type="number"
+                                                                step="0.1"
+                                                                value={sub.value}
+                                                                onchange={(event) =>
+                                                                    setSubstatValue(
+                                                                        charIndex,
+                                                                        slotIndex,
+                                                                        subIndex,
+                                                                        event.currentTarget.value
+                                                                    )}
+                                                            />
+                                                            <span class="fc-unit">{sub.unit}</span>
+                                                            <button
+                                                                type="button"
+                                                                class="fc-btn fc-btn-danger"
+                                                                onclick={() =>
+                                                                    removeSubstat(charIndex, slotIndex, subIndex)}
+                                                            >
+                                                                删除
+                                                            </button>
+                                                        {:else}
+                                                            <div class="fc-control-grow">
+                                                                <FcSelect
+                                                                    ariaLabel="副词条类型"
+                                                                    value=""
+                                                                    placeholder="未设置"
+                                                                    options={[
+                                                                        { value: '', label: '未设置' },
+                                                                        ...availableSubstatLabels(echoSlot, '').map(
+                                                                            (label) => ({ value: label, label })
+                                                                        )
+                                                                    ]}
+                                                                    onchange={(value) => {
+                                                                        if (value)
+                                                                            addSubstatByLabel(
+                                                                                charIndex,
+                                                                                slotIndex,
+                                                                                value
+                                                                            )
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                            <span class="fc-unit fc-unit-empty">—</span>
+                                                        {/if}
+                                                    </div>
+                                                </div>
+                                            {/each}
+                                        </section>
+                                    {/each}
+                                </div>
+                            </div>
+                        </div>
+                    {/if}
+                </section>
+            {/each}
+        </section>
 
-        <h2>敌怪配置</h2>
-        {#if config}
-            <table class="form">
-                <tbody>
-                    <tr>
-                        <th>类型</th>
-                        <td>
+        <section class="fc-card fc-enemy-card">
+            <div class="fc-card-head">
+                <h2>敌怪配置</h2>
+            </div>
+            {#if config}
+                <div class="fc-form">
+                    <div class="fc-field">
+                        <div class="fc-label">类型</div>
+                        <div class="fc-tabs">
                             {#each ENEMY_TYPES as type (type)}
-                                <label class="tab">
+                                <label class="fc-tab">
                                     <input
                                         type="radio"
                                         name="enemy-type"
@@ -1076,273 +1067,312 @@
                                     <span>{type}</span>
                                 </label>
                             {/each}
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>属性</th>
-                        <td>
-                            <table class="fields-table">
-                                <tbody>
-                                    <tr>
-                                        <td>
-                                            等级
-                                            <input
-                                                type="number"
-                                                value={config.enemy.level}
-                                                onchange={(event) => setEnemyNumber('level', event.currentTarget.value)}
-                                            />
-                                        </td>
-                                        <td>
-                                            防御
-                                            <input
-                                                type="number"
-                                                value={config.enemy.defense}
-                                                onchange={(event) =>
-                                                    setEnemyNumber('defense', event.currentTarget.value)}
-                                            />
-                                        </td>
-                                        <td>
-                                            减伤%
-                                            <input
-                                                type="number"
-                                                step="0.1"
-                                                value={config.enemy.dmgReduction}
-                                                onchange={(event) =>
-                                                    setEnemyNumber('dmgReduction', event.currentTarget.value)}
-                                            />
-                                        </td>
-                                        {#each ELEMENTS as element (element)}
-                                            <td>
-                                                {element}%
-                                                <input
-                                                    type="number"
-                                                    step="0.1"
-                                                    value={config.enemy.resistances[element] ?? 0}
-                                                    onchange={(event) =>
-                                                        setResistance(element, event.currentTarget.value)}
-                                                />
-                                            </td>
-                                        {/each}
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        {/if}
-
-        <hr />
+                        </div>
+                    </div>
+                    <div class="fc-field fc-field-block">
+                        <div class="fc-label">属性</div>
+                        <div class="fc-enemy-fields">
+                            <label class="fc-mini-field">
+                                <span>等级</span>
+                                <input
+                                    class="fc-input"
+                                    type="number"
+                                    value={config.enemy.level}
+                                    onchange={(event) => setEnemyNumber('level', event.currentTarget.value)}
+                                />
+                            </label>
+                            <label class="fc-mini-field">
+                                <span>防御</span>
+                                <input
+                                    class="fc-input"
+                                    type="number"
+                                    value={config.enemy.defense}
+                                    onchange={(event) => setEnemyNumber('defense', event.currentTarget.value)}
+                                />
+                            </label>
+                            <label class="fc-mini-field">
+                                <span>减伤%</span>
+                                <input
+                                    class="fc-input"
+                                    type="number"
+                                    step="0.1"
+                                    value={config.enemy.dmgReduction}
+                                    onchange={(event) => setEnemyNumber('dmgReduction', event.currentTarget.value)}
+                                />
+                            </label>
+                            {#each ELEMENTS as element (element)}
+                                <label class="fc-mini-field">
+                                    <span>{element}%</span>
+                                    <input
+                                        class="fc-input"
+                                        type="number"
+                                        step="0.1"
+                                        value={config.enemy.resistances[element] ?? 0}
+                                        onchange={(event) => setResistance(element, event.currentTarget.value)}
+                                    />
+                                </label>
+                            {/each}
+                        </div>
+                    </div>
+                </div>
+            {/if}
+        </section>
 
         {#if error}
-            <p class="error">{error}</p>
+            <div class="fc-card fc-message fc-error">{error}</div>
         {:else if !segments.length}
-            <p>没有可展示的时间段（工程缺少参考线计时）。</p>
+            <div class="fc-card fc-message">没有可展示的时间段（工程缺少参考线计时）。</div>
         {:else}
             {#each segments as segment (segment.key)}
                 {@const columns = zoneColumnsOf(segment.entries)}
-                <h2>
-                    {segment.time} · 总伤 {Math.round(segment.total).toLocaleString()}
-                    {segment.seconds > 0
-                        ? ` · DPS ${Math.round(segment.dps).toLocaleString()} · ${segment.seconds.toFixed(2)}s`
-                        : ''}
-                </h2>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>来源</th>
-                            <th>条目</th>
-                            <th class="num">倍率</th>
-                            <th class="num">命中</th>
-                            {#each columns as label (label)}
-                                <th class="num">{label}</th>
-                            {/each}
-                            <th class="num">期望伤害</th>
-                            <th class="num">暴击伤害</th>
-                            <th class="num">不暴击伤害</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {#each segment.entries as result (result.id)}
-                            {@const trace = traceOf(result)}
-                            {@const edited = hasZoneOverride(result.id)}
-                            <tr>
-                                <td>{result.character || '—'}</td>
-                                <td>
-                                    <strong>{result.displayName}</strong>
-                                </td>
-                                <td class="num">
-                                    {((result.ratioNum / result.hits) * 100).toFixed(2)}%
-                                    {#if result.hits > 1}×{result.hits}{/if}
-                                </td>
-                                <td class="num">{result.hits}</td>
-                                {#each columns as label (label)}
-                                    {@const zone = zoneValueOf(result, label)}
-                                    <td class="num">
-                                        {#if zone}
-                                            <input
-                                                class="zone-input"
-                                                class:manual={zoneOverrides[result.id]?.[label] !== undefined}
-                                                type="number"
-                                                step="0.001"
-                                                value={zone.value}
-                                                onchange={(event) =>
-                                                    setZoneOverride(result.id, label, event.currentTarget.value)}
-                                            />
-                                        {:else}
-                                            —
-                                        {/if}
-                                    </td>
-                                {/each}
-                                <td class="num" class:manual={edited}>
-                                    {Math.round(result.expectedPerHit).toLocaleString()}
-                                </td>
-                                <td class="num" class:manual={edited}>{critOf(result)}</td>
-                                <td class="num" class:manual={edited}>
-                                    {Math.round(result.nonCritPerHit).toLocaleString()}
-                                </td>
-                                <td>
-                                    {#if edited}
-                                        <button onclick={() => resetZoneOverride(result.id)}>复原</button>
-                                    {:else}
-                                        <button onclick={() => openTrace(result.id)}>溯源</button>
-                                        <dialog id={traceDialogId(result.id)} class="trace-dialog">
-                                            <form method="dialog">
-                                                <button>关闭</button>
-                                            </form>
-                                            {#if trace}
-                                                <table class="nested">
-                                                    <tbody>
-                                                        <tr>
-                                                            <th>{trace.baseLabel}</th>
-                                                            <td>
-                                                                白值 {Math.round(trace.baseWhite).toLocaleString()} · 绿值
-                                                                {Math.round(trace.baseGreen).toLocaleString()} · 面板
-                                                                {Math.round(trace.totalStat).toLocaleString()} · 倍率
-                                                                {trace.ratioPct.toFixed(2)}% × {trace.hits} 段 · 基础伤害
-                                                                {Math.round(trace.baseValue).toLocaleString()}
-                                                                <!-- 基础面板（攻击/生命/防御）的来源明细：白值 + 武器 + 声骸固定/百分比 + Buff 各占多少，
-                                                                     合计≈面板才能核对得上（数据来自 trace.baseParts，引擎侧本来就有） -->
-                                                                {#if trace.baseParts.length > 0}
-                                                                    {@render partsTable(trace.baseParts, {
-                                                                        value: sumContribution(trace.baseParts),
-                                                                        panel: trace.totalStat
-                                                                    })}
-                                                                {/if}
-                                                            </td>
-                                                        </tr>
-                                                        {#each trace.segments as seg, segIndex (segIndex)}
-                                                            <tr>
-                                                                <th>{seg.label}</th>
-                                                                <td>
-                                                                    ×{seg.value.toFixed(4)} <small>{seg.detail}</small>
-                                                                    {#if seg.parts.length > 0}
-                                                                        {@render partsTable(seg.parts)}
-                                                                    {/if}
-                                                                </td>
-                                                            </tr>
-                                                        {/each}
-                                                        {#if trace.factors.length > 1}
-                                                            <tr>
-                                                                <th>倍率因子</th>
-                                                                <td>
-                                                                    <table class="nested">
-                                                                        <tbody>
-                                                                            {#each trace.factors as factor, factorIndex (factorIndex)}
-                                                                                <tr>
-                                                                                    <td>{factor.label}</td>
-                                                                                    <td>
-                                                                                        {(factor.share * 100).toFixed(
-                                                                                            2
-                                                                                        )}%
-                                                                                    </td>
-                                                                                    <td>
-                                                                                        {Math.round(
-                                                                                            factor.damage
-                                                                                        ).toLocaleString()}
-                                                                                    </td>
-                                                                                </tr>
-                                                                            {/each}
-                                                                        </tbody>
-                                                                    </table>
-                                                                </td>
-                                                            </tr>
-                                                        {/if}
-                                                    </tbody>
-                                                </table>
+                <section class="fc-card fc-result-card">
+                    <div class="fc-card-head fc-result-head">
+                        <h2>
+                            {segment.time} · 总伤 {Math.round(segment.total).toLocaleString()}
+                            {segment.seconds > 0
+                                ? ' · DPS ' +
+                                  Math.round(segment.dps).toLocaleString() +
+                                  ' · ' +
+                                  segment.seconds.toFixed(2) +
+                                  's'
+                                : ''}
+                        </h2>
+                    </div>
+                    <div class="fc-table-scroll fc-scrollbar">
+                        <table class="fc-table fc-result-table">
+                            <thead>
+                                <tr>
+                                    <th>来源</th>
+                                    <th>条目</th>
+                                    <th class="num">倍率</th>
+                                    <th class="num">命中</th>
+                                    {#each columns as label (label)}
+                                        <th class="num">{label}</th>
+                                    {/each}
+                                    <th class="num">期望伤害</th>
+                                    <th class="num">暴击伤害</th>
+                                    <th class="num">不暴击伤害</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {#each segment.entries as result (result.id)}
+                                    {@const trace = traceOf(result)}
+                                    {@const edited = hasZoneOverride(result.id)}
+                                    <tr>
+                                        <td>{result.character || '—'}</td>
+                                        <td class="fc-item-cell">
+                                            <strong>{result.displayName}</strong>
+                                        </td>
+                                        <td class="num">
+                                            {((result.ratioNum / result.hits) * 100).toFixed(2)}%
+                                            {#if result.hits > 1}×{result.hits}{/if}
+                                        </td>
+                                        <td class="num">{result.hits}</td>
+                                        {#each columns as label (label)}
+                                            {@const zone = zoneValueOf(result, label)}
+                                            <td class="num">
+                                                {#if zone}
+                                                    <input
+                                                        class="fc-input fc-zone-input"
+                                                        class:manual={zoneOverrides[result.id]?.[label] !== undefined}
+                                                        type="number"
+                                                        step="0.001"
+                                                        value={zone.value}
+                                                        onchange={(event) =>
+                                                            setZoneOverride(
+                                                                result.id,
+                                                                label,
+                                                                event.currentTarget.value
+                                                            )}
+                                                    />
+                                                {:else}
+                                                    —
+                                                {/if}
+                                            </td>
+                                        {/each}
+                                        <td class="num" class:manual={edited}>
+                                            {Math.round(result.expectedPerHit).toLocaleString()}
+                                        </td>
+                                        <td class="num" class:manual={edited}>{critOf(result)}</td>
+                                        <td class="num" class:manual={edited}>
+                                            {Math.round(result.nonCritPerHit).toLocaleString()}
+                                        </td>
+                                        <td class="fc-action-cell">
+                                            {#if edited}
+                                                <button
+                                                    type="button"
+                                                    class="fc-btn fc-btn-small"
+                                                    onclick={() => resetZoneOverride(result.id)}
+                                                >
+                                                    复原
+                                                </button>
                                             {:else}
-                                                <p>无溯源信息</p>
+                                                <button
+                                                    type="button"
+                                                    class="fc-btn fc-btn-small"
+                                                    onclick={() => openTrace(result.id)}
+                                                >
+                                                    溯源
+                                                </button>
+                                                <dialog id={traceDialogId(result.id)} class="fc-dialog">
+                                                    <div class="fc-dialog-panel">
+                                                        <div class="fc-dialog-head">
+                                                            <div class="fc-dialog-title">{result.displayName}</div>
+                                                            <form method="dialog">
+                                                                <button type="submit" class="fc-btn fc-btn-small"
+                                                                    >关闭</button
+                                                                >
+                                                            </form>
+                                                        </div>
+                                                        <div class="fc-dialog-body fc-scrollbar">
+                                                            {#if trace}
+                                                                <section class="fc-trace-section">
+                                                                    <div class="fc-trace-head">
+                                                                        <span>{trace.baseLabel}</span>
+                                                                        <span class="fc-trace-value"
+                                                                            >基础伤害 {Math.round(
+                                                                                trace.baseValue
+                                                                            ).toLocaleString()}</span
+                                                                        >
+                                                                    </div>
+                                                                    <div class="fc-trace-summary">
+                                                                        白值 {Math.round(
+                                                                            trace.baseWhite
+                                                                        ).toLocaleString()} · 绿值
+                                                                        {Math.round(trace.baseGreen).toLocaleString()} · 面板
+                                                                        {Math.round(trace.totalStat).toLocaleString()} · 倍率
+                                                                        {trace.ratioPct.toFixed(2)}% × {trace.hits} 段
+                                                                    </div>
+                                                                    {#if trace.baseParts.length > 0}
+                                                                        {@render partsTable(trace.baseParts, {
+                                                                            value: sumContribution(trace.baseParts),
+                                                                            panel: trace.totalStat
+                                                                        })}
+                                                                    {/if}
+                                                                </section>
+                                                                {#each trace.segments as seg, segIndex (segIndex)}
+                                                                    <section class="fc-trace-section">
+                                                                        <div class="fc-trace-head">
+                                                                            <span>{seg.label}</span>
+                                                                            <span class="fc-trace-value"
+                                                                                >×{seg.value.toFixed(4)}
+                                                                                <small>{seg.detail}</small></span
+                                                                            >
+                                                                        </div>
+                                                                        {#if seg.parts.length > 0}
+                                                                            {@render partsTable(seg.parts)}
+                                                                        {/if}
+                                                                    </section>
+                                                                {/each}
+                                                                {#if trace.factors.length > 1}
+                                                                    <section class="fc-trace-section">
+                                                                        <div class="fc-trace-head">倍率因子</div>
+                                                                        <div class="fc-factor-list">
+                                                                            {#each trace.factors as factor, factorIndex (factorIndex)}
+                                                                                <div class="fc-factor-row">
+                                                                                    <span>{factor.label}</span>
+                                                                                    <span
+                                                                                        >{(factor.share * 100).toFixed(
+                                                                                            2
+                                                                                        )}%</span
+                                                                                    >
+                                                                                    <span
+                                                                                        >{Math.round(
+                                                                                            factor.damage
+                                                                                        ).toLocaleString()}</span
+                                                                                    >
+                                                                                </div>
+                                                                            {/each}
+                                                                        </div>
+                                                                    </section>
+                                                                {/if}
+                                                            {:else}
+                                                                <p class="fc-muted">无溯源信息</p>
+                                                            {/if}
+                                                        </div>
+                                                    </div>
+                                                </dialog>
                                             {/if}
-                                        </dialog>
-                                    {/if}
-                                </td>
-                            </tr>
-                        {/each}
-                    </tbody>
-                </table>
+                                        </td>
+                                    </tr>
+                                {/each}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             {/each}
         {/if}
     {/if}
 </div>
 
-<!-- @desc 溯源来源明细。基础面板（攻/生/防）用三列：来源·词条 / 数值 / **贡献**（折算到面板的值，
-     合计≈面板才核对得上）；各乘区（加深/增伤/抗性…）只要两列——那里的「数值」本身就是该区的组成，
-     再列一遍贡献是重复信息，故只在传了 `total`（基础面板）时才出贡献列与合计行 -->
 {#snippet partsTable(parts: TracePart[], total?: { value: number; panel: number })}
-    <table class="nested">
-        <thead>
-            <tr>
-                <th>来源 · 词条</th>
-                <th class="num">数值</th>
-                {#if total}<th class="num">贡献</th>{/if}
-            </tr>
-        </thead>
-        <tbody>
-            {#each parts as part, partIndex (partIndex)}
+    <div class="fc-table-scroll fc-parts-scroll fc-scrollbar">
+        <table class="fc-table nested">
+            <thead>
                 <tr>
-                    <td>{part.source} · {part.label}</td>
-                    <td>{formatPartValue(part)}</td>
-                    {#if total}
+                    <th>来源 · 词条</th>
+                    <th class="num">数值</th>
+                    {#if total}<th class="num">贡献</th>{/if}
+                </tr>
+            </thead>
+            <tbody>
+                {#each parts as part, partIndex (partIndex)}
+                    <tr>
+                        <td>{part.source} · {part.label}</td>
+                        <td>{formatPartValue(part)}</td>
+                        {#if total}
+                            <td class="num">
+                                {part.contribution !== undefined ? part.contribution.toFixed(4) : ''}
+                            </td>
+                        {/if}
+                    </tr>
+                {/each}
+                {#if total}
+                    <tr>
+                        <th>合计</th>
+                        <td></td>
                         <td class="num">
-                            {part.contribution !== undefined ? part.contribution.toFixed(4) : ''}
+                            {total.value.toFixed(4)}
+                            <small>/ 面板 {Math.round(total.panel).toLocaleString()}</small>
                         </td>
-                    {/if}
-                </tr>
-            {/each}
-            {#if total}
-                <tr>
-                    <th>合计</th>
-                    <td></td>
-                    <td class="num">
-                        {total.value.toFixed(4)}
-                        <small>/ 面板 {Math.round(total.panel).toLocaleString()}</small>
-                    </td>
-                </tr>
-            {/if}
-        </tbody>
-    </table>
+                    </tr>
+                {/if}
+            </tbody>
+        </table>
+    </div>
 {/snippet}
 
 <style>
+    :global(html:root) {
+        background: Canvas;
+        color-scheme: light;
+    }
     :global(body) {
         margin: 0;
         background: Canvas;
         color: CanvasText;
     }
-    /**
-     * 全站 `layout.css` 给 `<html>` 设了主题底色 `var(--theme-layout-bg)`；
-     * fast-calc 是纯白独立页、不加载主题，于是回落到兜底的深色 —— 内容不满一屏 / 触底回弹时
-     * 就会从内容下面露出一条**黑底**。这里把 html 一起改白，并改 `color-scheme`（否则滚动条与
-     * 原生控件仍是深色）。用 `html:root` 提一级特异性，不依赖样式注入顺序。
-     */
-    :global(html:root) {
-        background: Canvas;
-        color-scheme: light;
-    }
     .fast-calc {
-        background: Canvas;
-        color: CanvasText;
+        --fc-bg: Canvas;
+        --fc-ink: CanvasText;
+        --fc-surface: Canvas;
+        --fc-border: color-mix(in srgb, CanvasText 14%, Canvas);
+        --fc-border-strong: color-mix(in srgb, CanvasText 30%, Canvas);
+        --fc-muted: color-mix(in srgb, CanvasText 55%, Canvas);
+        --fc-hover: color-mix(in srgb, CanvasText 7%, Canvas);
+        --fc-soft: color-mix(in srgb, CanvasText 3%, Canvas);
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        width: 100%;
+        max-width: 100%;
+        min-height: 100vh;
+        padding: 20px;
+        overflow-x: clip;
+        background: var(--fc-bg);
+        color: var(--fc-ink);
         font:
             13px/1.5 ui-monospace,
             SFMono-Regular,
@@ -1350,160 +1380,519 @@
             Consolas,
             monospace;
     }
-    /**
-     * 三个 h2 级标题：角色名 / 敌怪配置 / 每个时间段的汇总行。
-     * 必须显式写样式：Tailwind preflight 把 h1~h6 归零成 `font-size: inherit; font-weight: inherit`，
-     * 不写的话 <h2> 和正文一模一样（看上去「没生效」，实测就是因为这个才显得很小）。
-     * 正文 13px，标题给到 17px（≈1.3 倍）+ 700 字重 + 下划线，层级一眼看得出。
-     */
+    .fast-calc *,
+    .fast-calc *::before,
+    .fast-calc *::after {
+        box-sizing: border-box;
+    }
     .fast-calc h2 {
-        margin: 20px 0 8px;
-        padding-bottom: 4px;
-        border-bottom: 1px solid CanvasText;
-        font-size: 17px;
+        margin: 0;
+        font-size: 16px;
         font-weight: 700;
         line-height: 1.3;
     }
-    /* 第一个角色标题贴着页面上沿时不要多出一截留白 */
-    .fast-calc h2:first-child {
-        margin-top: 8px;
-    }
-    .loading {
+    .fc-center {
         display: flex;
-        min-height: 100vh;
+        flex: 1;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        min-height: 60vh;
     }
-    .loading span {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: CanvasText;
-        animation: breathe 1s ease-in-out infinite;
+    .fc-card {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+        padding: 16px;
+        border: 1px solid var(--fc-border);
+        border-radius: 14px;
+        background: var(--fc-surface);
+        box-shadow: 0 1px 2px color-mix(in srgb, CanvasText 6%, transparent);
     }
-    .loading span:nth-child(2) {
-        animation-delay: 0.15s;
+    .fc-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        min-width: 0;
     }
-    .loading span:nth-child(3) {
-        animation-delay: 0.3s;
+    .fc-message {
+        align-items: center;
+        text-align: center;
+        color: var(--fc-muted);
     }
-    @keyframes breathe {
-        0%,
-        100% {
-            opacity: 0.2;
-            transform: scale(0.8);
-        }
-        50% {
-            opacity: 1;
-            transform: scale(1);
-        }
+    .fc-error {
+        color: var(--fc-ink);
     }
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 4px 0;
+    .fc-hero {
+        padding: 14px 16px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
     }
-    th,
-    td {
-        border: 1px solid CanvasText;
-        padding: 2px 6px;
-        text-align: left;
-        vertical-align: top;
+    .fc-hero-main {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
     }
-    th {
-        font-weight: 600;
-    }
-    .form th {
-        width: 1%;
+    .fc-hero-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
         white-space: nowrap;
+        font-size: 16px;
+        font-weight: 700;
     }
-    .nested {
-        width: 100%;
+    .fc-hero-sub {
+        color: var(--fc-muted);
+        font-size: 12px;
     }
-    .echo-grid {
-        display: grid;
-        grid-template-columns: 1fr;
+    .fc-team {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 14px;
+        min-width: 0;
+    }
+    .fc-character-card {
+        flex: 1 1 320px;
+        min-width: 0;
+    }
+    .fc-form {
+        display: flex;
+        flex-direction: column;
         gap: 8px;
+        min-width: 0;
     }
-    @media (min-width: 900px) {
-        .echo-grid {
-            grid-template-columns: 1fr 1fr;
-        }
+    .fc-field {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px 12px;
+        flex-wrap: wrap;
+        min-width: 0;
+        padding: 10px 12px;
+        border: 1px solid var(--fc-border);
+        border-radius: 10px;
+        background: var(--fc-soft);
     }
-    .fields-table {
-        margin: 0;
+    .fc-field-block {
+        flex-direction: column;
+        align-items: stretch;
     }
-    .fields-table td {
-        white-space: nowrap;
+    .fc-field-compact {
+        padding: 8px 10px;
+        background: var(--fc-surface);
     }
-    .fields-table input[type='number'] {
-        width: 64px;
+    .fc-label {
+        flex: 0 0 68px;
+        color: var(--fc-muted);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.6;
     }
-    input:not([type='radio']),
-    select {
-        font-style: italic;
+    .fc-field-block > .fc-label {
+        flex: none;
     }
-    button {
-        text-decoration: underline;
+    .fc-tabs {
+        display: flex;
+        flex: 1 1 220px;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-width: 0;
     }
-    .manual {
-        color: CanvasText;
-    }
-    .zone-input {
-        width: 72px;
-        text-align: right;
-    }
-    .zone-input.manual {
-        border-color: CanvasText;
-    }
-    .tab {
+    .fc-tab {
         position: relative;
-        display: inline-block;
-        margin: 0 4px 4px 0;
+        display: inline-flex;
         cursor: pointer;
     }
-    .tab input {
+    .fc-tab input {
         position: absolute;
         width: 1px;
         height: 1px;
         opacity: 0;
     }
-    .tab span {
-        display: inline-block;
-        border: 1px solid CanvasText;
-        padding: 1px 6px;
+    .fc-tab span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        height: 30px;
+        padding: 0 9px;
+        border: 1px solid var(--fc-border);
+        border-radius: 8px;
+        background: var(--fc-surface);
+        color: var(--fc-ink);
+        font-size: 12px;
+        font-weight: 600;
     }
-    .tab input:checked + span {
-        background: CanvasText;
-        color: Canvas;
+    .fc-tab input:checked + span {
+        border-color: var(--fc-ink);
+        background: var(--fc-ink);
+        color: var(--fc-surface);
     }
-    .tab input:focus-visible + span {
-        outline: 2px solid CanvasText;
+    .fc-tab input:focus-visible + span {
+        outline: 2px solid var(--fc-ink);
         outline-offset: 1px;
     }
-    .num {
+    .fc-controls {
+        display: flex;
+        flex: 1 1 220px;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-width: 0;
+    }
+    .fc-control-grow {
+        flex: 1 1 160px;
+        min-width: 0;
+    }
+    .fc-echo-list {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 10px;
+        min-width: 0;
+    }
+    .fc-echo-card {
+        display: flex;
+        flex: 1 1 280px;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+        padding: 10px;
+        border: 1px solid var(--fc-border);
+        border-radius: 10px;
+        background: var(--fc-surface);
+    }
+    .fc-echo-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+    }
+    .fc-echo-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 700;
+    }
+    .fc-badge {
+        flex: none;
+        padding: 2px 7px;
+        border: 1px solid var(--fc-border);
+        border-radius: 999px;
+        color: var(--fc-muted);
+        font-size: 11px;
+    }
+    .fc-note {
+        color: var(--fc-muted);
+        font-size: 12px;
+    }
+    .fc-input {
+        width: 100%;
+        min-width: 0;
+        min-height: 34px;
+        padding: 6px 8px;
+        border: 1px solid var(--fc-border);
+        border-radius: 8px;
+        background: var(--fc-surface);
+        color: var(--fc-ink);
+        font: inherit;
+        outline: none;
+    }
+    .fc-input:focus-visible {
+        border-color: var(--fc-ink);
+        outline: 2px solid var(--fc-ink);
+        outline-offset: 1px;
+    }
+    .fc-input-number {
+        flex: 0 0 84px;
+        width: 84px;
         text-align: right;
     }
-    .error {
-        color: CanvasText;
+    .fc-unit {
+        flex: none;
+        min-width: 14px;
+        color: var(--fc-muted);
+        font-size: 12px;
     }
-    .trace-dialog {
-        position: fixed;
-        inset: 8px;
-        width: auto;
-        height: auto;
-        max-width: none;
-        max-height: none;
-        margin: 0;
-        border: 1px solid CanvasText;
-        background: Canvas;
-        color: CanvasText;
+    .fc-unit-empty {
+        color: var(--fc-muted);
+    }
+    .fc-enemy-fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+    }
+    .fc-mini-field {
+        display: flex;
+        flex: 1 1 108px;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
         padding: 8px;
-        overflow: auto;
-        box-sizing: border-box;
+        border: 1px solid var(--fc-border);
+        border-radius: 10px;
+        background: var(--fc-surface);
     }
-    .trace-dialog::backdrop {
-        background: color-mix(in srgb, CanvasText 25%, transparent);
+    .fc-mini-field > span {
+        color: var(--fc-muted);
+        font-size: 12px;
+    }
+    .fc-result-card {
+        gap: 10px;
+    }
+    .fc-result-head h2 {
+        font-size: 14px;
+    }
+    .fc-table-scroll {
+        width: 100%;
+        max-width: 100%;
+        max-height: min(68vh, 720px);
+        overflow: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--fc-border);
+        border-radius: 10px;
+        background: var(--fc-surface);
+    }
+    .fc-parts-scroll {
+        max-height: min(50vh, 420px);
+    }
+    .fc-table {
+        width: max-content;
+        min-width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-variant-numeric: tabular-nums;
+    }
+    .fc-table th,
+    .fc-table td {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--fc-border);
+        text-align: left;
+        vertical-align: middle;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+    .fc-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--fc-surface);
+        color: var(--fc-muted);
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .fc-table tbody tr:last-child td,
+    .fc-table tbody tr:last-child th {
+        border-bottom: 0;
+    }
+    .fc-table tbody tr:hover td {
+        background: var(--fc-soft);
+    }
+    .fc-table .num {
+        text-align: right;
+    }
+    .fc-item-cell {
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .fc-zone-input {
+        width: 76px;
+        min-height: 30px;
+        padding: 3px 6px;
+        text-align: right;
+    }
+    .fc-zone-input.manual {
+        border-color: var(--fc-ink);
+        font-weight: 700;
+    }
+    .fc-table td.manual {
+        font-weight: 700;
+    }
+    .fc-action-cell {
+        display: table-cell;
+    }
+    .fc-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 32px;
+        padding: 4px 10px;
+        border: 1px solid var(--fc-border-strong);
+        border-radius: 8px;
+        background: var(--fc-surface);
+        color: var(--fc-ink);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .fc-btn:hover {
+        background: var(--fc-hover);
+    }
+    .fc-btn:focus-visible {
+        outline: 2px solid var(--fc-ink);
+        outline-offset: 1px;
+    }
+    .fc-btn-danger {
+        border-color: var(--fc-border-strong);
+        color: var(--fc-ink);
+    }
+    .fc-btn-small {
+        min-height: 28px;
+        padding: 3px 8px;
+    }
+    .fc-dialog {
+        width: min(920px, calc(100vw - 24px));
+        max-width: calc(100vw - 24px);
+        max-height: calc(100dvh - 24px);
+        margin: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 16px;
+        background: transparent;
+        color: var(--fc-ink);
+        overflow: hidden;
+    }
+    .fc-dialog::backdrop {
+        background: color-mix(in srgb, CanvasText 45%, transparent);
+    }
+    .fc-dialog-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-height: calc(100dvh - 24px);
+        padding: 16px;
+        border: 1px solid var(--fc-border-strong);
+        border-radius: 16px;
+        background: var(--fc-surface);
+        overflow: hidden;
+    }
+    .fc-dialog-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+    .fc-dialog-title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: 16px;
+        font-weight: 700;
+    }
+    .fc-dialog-body {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding-right: 2px;
+    }
+    .fc-trace-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid var(--fc-border);
+        border-radius: 10px;
+        background: var(--fc-soft);
+    }
+    .fc-trace-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        min-width: 0;
+        font-weight: 700;
+    }
+    .fc-trace-value {
+        color: var(--fc-muted);
+        font-weight: 600;
+    }
+    .fc-trace-summary {
+        color: var(--fc-muted);
+        line-height: 1.6;
+    }
+    .fc-trace-section > .fc-table-scroll {
+        background: var(--fc-surface);
+    }
+    .fc-factor-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .fc-factor-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 8px;
+        border: 1px solid var(--fc-border);
+        border-radius: 8px;
+        background: var(--fc-surface);
+    }
+    .fc-muted {
+        color: var(--fc-muted);
+    }
+    .fc-note,
+    .fc-unit {
+        overflow-wrap: anywhere;
+    }
+    @media (max-width: 720px) {
+        .fast-calc {
+            gap: 10px;
+            padding: 10px;
+        }
+        .fc-card {
+            padding: 12px;
+            border-radius: 12px;
+        }
+        .fc-label {
+            flex-basis: 56px;
+        }
+        .fc-field {
+            padding: 8px;
+        }
+        .fc-team {
+            gap: 10px;
+        }
+        .fc-character-card {
+            flex-basis: 100%;
+        }
+        .fc-input-number {
+            flex-basis: 76px;
+            width: 76px;
+        }
+        .fc-echo-card {
+            flex-basis: 100%;
+        }
+        .fc-table th,
+        .fc-table td {
+            padding: 7px 8px;
+        }
+        .fc-dialog {
+            width: calc(100vw - 12px);
+            max-width: calc(100vw - 12px);
+            max-height: calc(100dvh - 12px);
+        }
+        .fc-dialog-panel {
+            max-height: calc(100dvh - 12px);
+            padding: 12px;
+        }
     }
 </style>
