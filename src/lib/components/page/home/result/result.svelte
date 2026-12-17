@@ -47,6 +47,7 @@
     import { MOTION_MS, slideParams } from '$lib/utils/motion'
     import Icon from '@iconify/svelte'
     import { getComparisonEligibility } from '$lib/result/comparison'
+    import { applyEntryModes, defaultCritModeOf, effectiveNoCritIds, type EntryMode } from '$lib/result/entry-mode'
     import DataAnalysisModal from './data-analysis-modal.svelte'
     import ComparisonModal from './comparison-modal.svelte'
     import DamageTraceView from './damage-trace-view.svelte'
@@ -102,6 +103,16 @@
     let rigCritEntryIds = $state<string[]>([])
     let noCritEntryIds = $state<string[]>([])
     let missEntryIds = $state<string[]>([])
+    let expectEntryIds = $state<string[]>([])
+    let effectiveNoCritEntryIds = $derived(
+        effectiveNoCritIds(cleanEntries, {
+            rigCritEntryIds,
+            noCritEntryIds,
+            missEntryIds,
+            expectEntryIds
+        })
+    )
+    let effectiveNoCritSet = $derived(new Set(effectiveNoCritEntryIds))
 
     // 分段还原/乘区溯源上下文：与 computeAll 同源（拉表/配置 store），保证口径一致
     let traceCtx = $derived<DamageTraceCtx>({
@@ -118,7 +129,16 @@
     /** @desc 条目的暴击展示口径：按用户勾选（凹暴/不暴）判定，不看数值——
      *  暴击率≥100% 时期望值天然等于全暴击值，用数值反推会把「必暴」误显示成「凹暴」 */
     const critModeOf = (entryId: string): CritDisplayMode =>
-        rigCritEntryIds.includes(entryId) ? 'rig' : noCritEntryIds.includes(entryId) ? 'noCrit' : 'expected'
+        rigCritEntryIds.includes(entryId) ? 'rig' : effectiveNoCritSet.has(entryId) ? 'noCrit' : 'expected'
+
+    const modeOfId = (entryId: string): EntryMode =>
+        missEntryIds.includes(entryId)
+            ? 'miss'
+            : rigCritEntryIds.includes(entryId)
+              ? 'rig'
+              : effectiveNoCritSet.has(entryId)
+                ? 'noCrit'
+                : 'expected'
 
     $effect(() => {
         calcState
@@ -195,6 +215,7 @@
         rigCritEntryIds = getActiveProject()?.analysis?.rigCritEntryIds ?? []
         noCritEntryIds = getActiveProject()?.analysis?.noCritEntryIds ?? []
         missEntryIds = getActiveProject()?.analysis?.missEntryIds ?? []
+        expectEntryIds = getActiveProject()?.analysis?.expectEntryIds ?? []
         loading = false
         refreshAll()
     }
@@ -278,21 +299,11 @@
     }
 
     function applyModes(sourceEntries: ResultEntry[]) {
-        const rigIds = new Set(rigCritEntryIds)
-        const noCritIds = new Set(noCritEntryIds)
-        const missIds = new Set(missEntryIds)
-        entries = sourceEntries.map((e) => {
-            // 未命中优先：该段伤害恒为 0（暴击/不暴击列保留理论值，期望/总伤/基准归零）
-            if (missIds.has(e.id)) {
-                return { ...e, expectedPerHit: 0, totalDamage: 0, totalDamageRaw: 0 }
-            }
-            if (rigIds.has(e.id)) {
-                return { ...e, expectedPerHit: e.critPerHit, totalDamage: e.critPerHit }
-            }
-            if (noCritIds.has(e.id)) {
-                return { ...e, expectedPerHit: e.nonCritPerHit, totalDamage: e.nonCritPerHit }
-            }
-            return e
+        entries = applyEntryModes(sourceEntries, {
+            rigCritEntryIds,
+            noCritEntryIds,
+            missEntryIds,
+            expectEntryIds
         })
     }
 
@@ -300,17 +311,24 @@
         let rig = rigCritEntryIds.includes(id) ? rigCritEntryIds.filter((i) => i !== id) : rigCritEntryIds
         let noCrit = noCritEntryIds.includes(id) ? noCritEntryIds.filter((i) => i !== id) : noCritEntryIds
         let miss = missEntryIds.includes(id) ? missEntryIds.filter((i) => i !== id) : missEntryIds
+        let expect = expectEntryIds.includes(id) ? expectEntryIds.filter((i) => i !== id) : expectEntryIds
         if (mode === 'crit' && !rig.includes(id)) rig = [...rig, id]
         if (mode === 'nocrit' && !noCrit.includes(id)) noCrit = [...noCrit, id]
         if (mode === 'miss' && !miss.includes(id)) miss = [...miss, id]
+        if (mode === 'expect') {
+            const entry = cleanEntries.find((item) => item.id === id)
+            if (entry && defaultCritModeOf(entry) === 'noCrit') expect = [...expect, id]
+        }
         rigCritEntryIds = rig
         noCritEntryIds = noCrit
         missEntryIds = miss
+        expectEntryIds = expect
         updateResultAnalysis({
             timings: resultAnalysis?.timings ?? [],
             rigCritEntryIds: rig,
             noCritEntryIds: noCrit,
-            missEntryIds: miss
+            missEntryIds: miss,
+            expectEntryIds: expect
         })
         applyModes(cleanEntries)
     }
@@ -420,7 +438,7 @@
             charInfoRef: charInfoMap,
             weaponInfoRef: weaponInfoMap,
             echoTextRef: getEchoSkillText(),
-            crit: `${rigCritEntryIds.join(',')}|${noCritEntryIds.join(',')}|${missEntryIds.join(',')}`,
+            crit: `${rigCritEntryIds.join(',')}|${effectiveNoCritEntryIds.join(',')}|${missEntryIds.join(',')}|${expectEntryIds.join(',')}`,
             refresh: refreshKey
         }
     }
@@ -508,7 +526,7 @@
             charInfoMap,
             weaponInfoMap,
             rigCritEntryIds,
-            noCritEntryIds,
+            noCritEntryIds: effectiveNoCritEntryIds,
             missEntryIds,
             conditionProfile: getConditionProfile(),
             echoSkillText: getEchoSkillText(),
@@ -603,7 +621,7 @@
                     algorithmsInfo={ALGORITHMS_INFO}
                     {selectedAlgorithm}
                     {rigCritEntryIds}
-                    {noCritEntryIds}
+                    noCritEntryIds={effectiveNoCritEntryIds}
                     comparisonEligible={comparisonEligibility.eligible}
                     comparisonReason={comparisonEligibility.reason}
                     oncompare={() => {
@@ -771,132 +789,17 @@
                                                 {#if fixedFactors.length > 1}
                                                     <DamageFactorList factors={fixedFactors} canCrit={entry.canCrit} />
                                                 {/if}
-                                            {:else if entry.baseUnit.startsWith('偏谐系数') || entry.baseUnit === '效应系数'}
-                                                <DamageTraceView
-                                                    {entry}
-                                                    ctx={traceCtx}
-                                                    missed={missEntryIds.includes(entry.id)}
-                                                    critMode={critModeOf(entry.id)}
-                                                />
-                                                <div
-                                                    class="glass inline-flex shrink-0 items-center gap-1 self-start rounded-full p-1"
-                                                >
-                                                    <button
-                                                        onclick={(e) => {
-                                                            e.stopPropagation()
-                                                            setEntryMode(entry.id, 'expect')
-                                                        }}
-                                                        class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                                                        style="background: {!missEntryIds.includes(entry.id)
-                                                            ? 'var(--theme-accent-bg)'
-                                                            : 'transparent'}; color: {!missEntryIds.includes(entry.id)
-                                                            ? 'var(--theme-accent-text-on-bg)'
-                                                            : 'var(--theme-modal-text)/40'};"
-                                                    >
-                                                        期望
-                                                    </button>
-                                                    <button
-                                                        onclick={(e) => {
-                                                            e.stopPropagation()
-                                                            setEntryMode(entry.id, 'miss')
-                                                        }}
-                                                        class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                                                        title="该段伤害直接归零（未命中）"
-                                                        style="background: {missEntryIds.includes(entry.id)
-                                                            ? 'color-mix(in srgb, var(--theme-modal-text) 24%, transparent)'
-                                                            : 'transparent'}; color: {missEntryIds.includes(entry.id)
-                                                            ? 'var(--theme-modal-text)'
-                                                            : 'var(--theme-modal-text)/40'};"
-                                                    >
-                                                        未命中
-                                                    </button>
-                                                </div>
                                             {:else}
-                                                <!-- Direct damage entry -->
                                                 <DamageTraceView
                                                     {entry}
                                                     ctx={traceCtx}
                                                     missed={missEntryIds.includes(entry.id)}
                                                     critMode={critModeOf(entry.id)}
                                                 />
-                                                <div class="flex items-start gap-4">
-                                                    <div
-                                                        class="glass inline-flex shrink-0 items-center gap-1 self-start rounded-full p-1"
-                                                    >
-                                                        <button
-                                                            onclick={(e) => {
-                                                                e.stopPropagation()
-                                                                setEntryMode(entry.id, 'expect')
-                                                            }}
-                                                            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                                                            style="background: {!rigCritEntryIds.includes(entry.id) &&
-                                                            !noCritEntryIds.includes(entry.id) &&
-                                                            !missEntryIds.includes(entry.id)
-                                                                ? 'var(--theme-accent-bg)'
-                                                                : 'transparent'}; color: {!rigCritEntryIds.includes(
-                                                                entry.id
-                                                            ) &&
-                                                            !noCritEntryIds.includes(entry.id) &&
-                                                            !missEntryIds.includes(entry.id)
-                                                                ? 'var(--theme-accent-text-on-bg)'
-                                                                : 'var(--theme-modal-text)/40'};"
-                                                        >
-                                                            期望
-                                                        </button>
-                                                        <button
-                                                            onclick={(e) => {
-                                                                e.stopPropagation()
-                                                                setEntryMode(entry.id, 'crit')
-                                                            }}
-                                                            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                                                            style="background: {rigCritEntryIds.includes(entry.id)
-                                                                ? 'var(--theme-rigcrit-grad)'
-                                                                : 'transparent'}; color: {rigCritEntryIds.includes(
-                                                                entry.id
-                                                            )
-                                                                ? 'var(--theme-accent-text-on-bg)'
-                                                                : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
-                                                        >
-                                                            凹暴
-                                                        </button>
-                                                        <button
-                                                            onclick={(e) => {
-                                                                e.stopPropagation()
-                                                                setEntryMode(entry.id, 'nocrit')
-                                                            }}
-                                                            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                                                            style="background: {noCritEntryIds.includes(entry.id)
-                                                                ? 'var(--theme-nocrit-grad)'
-                                                                : 'transparent'}; color: {noCritEntryIds.includes(
-                                                                entry.id
-                                                            )
-                                                                ? 'var(--theme-accent-text-on-bg)'
-                                                                : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
-                                                        >
-                                                            不暴
-                                                        </button>
-                                                        <button
-                                                            onclick={(e) => {
-                                                                e.stopPropagation()
-                                                                setEntryMode(entry.id, 'miss')
-                                                            }}
-                                                            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                                                            title="该段伤害直接归零（未命中）"
-                                                            style="background: {missEntryIds.includes(entry.id)
-                                                                ? 'color-mix(in srgb, var(--theme-modal-text) 24%, transparent)'
-                                                                : 'transparent'}; color: {missEntryIds.includes(
-                                                                entry.id
-                                                            )
-                                                                ? 'var(--theme-modal-text)'
-                                                                : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
-                                                        >
-                                                            未命中
-                                                        </button>
-                                                    </div>
-                                                </div>
                                             {/if}
-                                        </div>
-                                    </td>
+                                            {@render entryModeButtons(entry)}
+                                        </div></td
+                                    >
                                 </tr>
                             {/if}
                         {/each}
@@ -906,3 +809,66 @@
         {/if}
     {/if}
 </div>
+
+{#snippet entryModeButtons(entry: ResultEntry)}
+    {@const mode = modeOfId(entry.id)}
+    <div class="glass inline-flex shrink-0 items-center gap-1 self-start rounded-full p-1">
+        <button
+            type="button"
+            onclick={(e) => {
+                e.stopPropagation()
+                setEntryMode(entry.id, 'expect')
+            }}
+            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
+            style="background: {mode === 'expected' ? 'var(--theme-accent-bg)' : 'transparent'}; color: {mode ===
+            'expected'
+                ? 'var(--theme-accent-text-on-bg)'
+                : 'var(--theme-modal-text)/40'};"
+        >
+            期望
+        </button>
+        <button
+            type="button"
+            onclick={(e) => {
+                e.stopPropagation()
+                setEntryMode(entry.id, 'crit')
+            }}
+            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
+            style="background: {mode === 'rig' ? 'var(--theme-rigcrit-grad)' : 'transparent'}; color: {mode === 'rig'
+                ? 'var(--theme-accent-text-on-bg)'
+                : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
+        >
+            凹暴
+        </button>
+        <button
+            type="button"
+            onclick={(e) => {
+                e.stopPropagation()
+                setEntryMode(entry.id, 'nocrit')
+            }}
+            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
+            style="background: {mode === 'noCrit' ? 'var(--theme-nocrit-grad)' : 'transparent'}; color: {mode ===
+            'noCrit'
+                ? 'var(--theme-accent-text-on-bg)'
+                : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
+        >
+            不暴
+        </button>
+        <button
+            type="button"
+            onclick={(e) => {
+                e.stopPropagation()
+                setEntryMode(entry.id, 'miss')
+            }}
+            class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
+            title="该段伤害直接归零（未命中）"
+            style="background: {mode === 'miss'
+                ? 'color-mix(in srgb, var(--theme-modal-text) 24%, transparent)'
+                : 'transparent'}; color: {mode === 'miss'
+                ? 'var(--theme-modal-text)'
+                : 'var(--theme-modal-text)/40'}; border-color: var(--theme-divider-border);"
+        >
+            未命中
+        </button>
+    </div>
+{/snippet}

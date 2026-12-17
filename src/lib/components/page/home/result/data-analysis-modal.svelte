@@ -104,7 +104,7 @@
     })
 
     function handleClose() {
-        onUpdateResultAnalysis({ timings })
+        onUpdateResultAnalysis({ ...resultAnalysis, timings })
         onclose()
     }
 
@@ -494,6 +494,7 @@
         onclick={() => {
             // 切换前先把局部 timings（含模式）写回，保证对比弹窗读到最新时间记点
             onUpdateResultAnalysis({
+                ...resultAnalysis,
                 timings,
                 rigCritEntryIds,
                 noCritEntryIds,

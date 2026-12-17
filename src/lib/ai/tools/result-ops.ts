@@ -12,6 +12,7 @@ import {
 import { getConfig } from '$lib/project/config.store.svelte'
 import { defaultConfig } from '$lib/project/config.consts'
 import { buildDamageSegments } from '$lib/calc/damage-trace'
+import { applyEntryModes, effectiveNoCritIds, resolveEntryMode } from '$lib/result/entry-mode'
 import { aggregateDirectDamageByType } from '$lib/calc/utils'
 import { ALGORITHMS_INFO } from '$lib/substat'
 import type { AlgorithmId } from '$lib/substat/types'
@@ -106,16 +107,7 @@ function applyModes(
     sourceEntries: ResultEntry[],
     analysis: NonNullable<ReturnType<typeof getActiveProject>>['analysis'] | undefined
 ): ResultEntry[] {
-    const ra = analysis
-    const rigIds = new Set(ra?.rigCritEntryIds ?? [])
-    const noCritIds = new Set(ra?.noCritEntryIds ?? [])
-    const missIds = new Set(ra?.missEntryIds ?? [])
-    return sourceEntries.map((e) => {
-        if (missIds.has(e.id)) return { ...e, expectedPerHit: 0, totalDamage: 0, totalDamageRaw: 0 }
-        if (rigIds.has(e.id)) return { ...e, expectedPerHit: e.critPerHit, totalDamage: e.critPerHit }
-        if (noCritIds.has(e.id)) return { ...e, expectedPerHit: e.nonCritPerHit, totalDamage: e.nonCritPerHit }
-        return e
-    })
+    return applyEntryModes(sourceEntries, analysis ?? {})
 }
 
 defineTool('result', {
@@ -171,12 +163,9 @@ defineTool('result', {
             const entry = entries.find((e) => e.id === entryId)
             if (!entry) throw new Error(`未找到伤害条目：${entryId}（先用 result(action="summary") 查询）`)
             const ra = project.analysis
-            const missed = new Set(ra?.missEntryIds ?? []).has(entry.id)
-            const critMode = ra?.rigCritEntryIds?.includes(entry.id)
-                ? 'rig'
-                : ra?.noCritEntryIds?.includes(entry.id)
-                  ? 'noCrit'
-                  : 'expected'
+            const mode = resolveEntryMode(entry, ra ?? {})
+            const missed = mode === 'miss'
+            const critMode = mode === 'rig' ? 'rig' : mode === 'noCrit' ? 'noCrit' : 'expected'
             const segments = buildDamageSegments(entry, ctx, missed, critMode)
             return {
                 ...(projectId ? { projectId, projectName: project.name } : {}),
@@ -309,7 +298,7 @@ defineTool('result', {
                 }
             }
             const rigIds = project.analysis?.rigCritEntryIds ?? []
-            const noCritIds = project.analysis?.noCritEntryIds ?? []
+            const noCritIds = effectiveNoCritIds(entries, project.analysis ?? {})
             const missIds = project.analysis?.missEntryIds ?? []
             const analysisReq: ContributionAnalysisRequest = {
                 damageEntries,

@@ -67,6 +67,9 @@ export const DAMAGE_TYPES = [
     '其它类型伤害'
 ] as const
 
+/** @desc 效应伤害类型名（效应结算与视为效应伤害的直伤共用） */
+export const DAMAGE_TYPE_EFFECT = '效应伤害'
+
 export const DAMAGE_TYPE_SHORT: Record<string, string> = {
     普攻伤害: '普攻',
     重击伤害: '重击',

@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { migrateProject } from '$src/migration'
-import type { Project } from '$lib/types/project'
+import { PROJECT_VERSION, type Project } from '$lib/types/project'
 
 const rawProject = (): Record<string, unknown> => ({
     version: 10,
@@ -43,7 +43,7 @@ const rawProject = (): Record<string, unknown> => ({
 describe('v10 → v11：增益 / 拉表拆分', () => {
     it('Buff 实例进增益阶段，绑定与显示名进拉表阶段', () => {
         const project: Project = migrateProject(rawProject())
-        assert.equal(project.version, 11)
+        assert.equal(project.version, PROJECT_VERSION)
         assert.equal(project.encounter.buff.data?.buffSets[0]?.id, 'b1')
         assert.deepEqual(project.encounter.calculation.data?.damageEntryBuffSetIds, { e1: ['b1'] })
         assert.deepEqual(project.encounter.calculation.data?.damageEntryDisplayNames, { e1: '改名后' })

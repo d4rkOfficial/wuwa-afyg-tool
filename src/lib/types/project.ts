@@ -68,9 +68,9 @@ export interface EncounterState {
     config: PhaseStateV2<ConfigState>
 }
 
-// ── 新工程结构（version 11：拉表拆分为增益 + 拉表）──
+// ── 新工程结构（拉表拆分为增益 + 拉表后进入当前版本）──
 
-export const PROJECT_VERSION = 11
+export const PROJECT_VERSION = 12
 
 export interface ProjectV2 {
     version: number
@@ -118,4 +118,6 @@ export interface ResultAnalysisData {
     rigCritEntryIds?: string[]
     noCritEntryIds?: string[]
     missEntryIds?: string[]
+    /** @desc 对默认不暴击条目的显式「期望」覆盖 */
+    expectEntryIds?: string[]
 }
