@@ -20,7 +20,6 @@ import {
     type Migration
 } from './shared'
 import { migrateHeavyPressOpBlocks } from './timeline'
-import { legacyEntryModeTargetsOf } from './result-modes'
 
 /** @desc 迁移 v0（无版本号的 phases[].data 结构）→ v1（显式 encounter + 链阶落到角色槽位 + variant 归一化） */
 const migrateV0toV1: Migration = {
@@ -391,85 +390,6 @@ const migrateV10toV11: Migration = {
     }
 }
 
-/**
- * @desc 迁移 v11 → v12：效应 / 角色处决 / 响应伤害的默认暴击展示从期望改为不暴击。
- *
- * 旧工程里这些品类没有被显式标记为凹暴 / 不暴 / 未命中的，按旧默认视为期望：
- * - 新规则下改为不暴击（写入 `noCritEntryIds`）；
- * - 若条目绑定了带 `critRate` 覆盖的 Buff，则写入 `expectEntryIds` 保持期望。
- */
-const migrateV11toV12: Migration = {
-    from: 11,
-    to: 12,
-    migrate(raw) {
-        const encounter = asRecord(raw.encounter)
-        const phases = asRecord(raw.phases)
-        const timelineCandidates = [
-            asRecord(asRecord(encounter.timeline).data),
-            asRecord(asRecord(phases.timeline).data),
-            asRecord(raw.timeline)
-        ]
-        const timeline = timelineCandidates.find((item) => Array.isArray(item.damageBlocks)) ?? {}
-        const buffCandidates = [
-            asRecord(asRecord(encounter.buff).data),
-            asRecord(asRecord(phases.buff).data),
-            asRecord(asRecord(encounter.calculation).data),
-            asRecord(asRecord(phases.calculation).data),
-            asRecord(raw.calc)
-        ]
-        let buffs: unknown[] = []
-        for (const candidate of buffCandidates) {
-            if (Array.isArray(candidate.buffSets)) {
-                buffs = candidate.buffSets
-                break
-            }
-        }
-        if (buffs.length === 0 && Array.isArray(raw.buffs)) buffs = raw.buffs
-        let bindings: Record<string, unknown> = {}
-        for (const candidate of buffCandidates) {
-            if (isRecord(candidate.damageEntryBuffSetIds)) {
-                bindings = candidate.damageEntryBuffSetIds
-                break
-            }
-        }
-
-        const targets = legacyEntryModeTargetsOf({ timeline, bindings, buffs })
-        const rawAnalysis = isRecord(raw.analysis) ? raw.analysis : undefined
-        let nextAnalysis = rawAnalysis
-        if (targets.size > 0) {
-            const stringList = (value: unknown): string[] =>
-                Array.isArray(value)
-                    ? value.filter((item): item is string => typeof item === 'string' && item.length > 0)
-                    : []
-            const rigSet = new Set(stringList(rawAnalysis?.rigCritEntryIds))
-            const missSet = new Set(stringList(rawAnalysis?.missEntryIds))
-            const noCritSet = new Set(stringList(rawAnalysis?.noCritEntryIds))
-            const expectSet = new Set(stringList(rawAnalysis?.expectEntryIds))
-            let changed = false
-            for (const [entryId, hasCritRateOverride] of targets) {
-                if (rigSet.has(entryId) || missSet.has(entryId) || noCritSet.has(entryId) || expectSet.has(entryId)) {
-                    continue
-                }
-                if (hasCritRateOverride) expectSet.add(entryId)
-                else noCritSet.add(entryId)
-                changed = true
-            }
-            if (changed || !rawAnalysis) {
-                nextAnalysis = {
-                    ...(rawAnalysis ?? { timings: [] }),
-                    noCritEntryIds: [...noCritSet],
-                    ...(expectSet.size > 0 ? { expectEntryIds: [...expectSet] } : {})
-                }
-            }
-        }
-        return {
-            ...raw,
-            version: 12,
-            ...(nextAnalysis !== rawAnalysis ? { analysis: nextAnalysis as unknown as Record<string, unknown> } : {})
-        }
-    }
-}
-
 export const PROJECT_MIGRATIONS: Migration[] = [
     migrateV0toV1,
     migrateV1toV2,
@@ -481,6 +401,5 @@ export const PROJECT_MIGRATIONS: Migration[] = [
     migrateV7toV8,
     migrateV8toV9,
     migrateV9toV10,
-    migrateV10toV11,
-    migrateV11toV12
+    migrateV10toV11
 ]

@@ -10,8 +10,8 @@ import {
 /**
  * @desc 结果页伤害条目的暴击展示模式。
  *
- * 默认值由条目类型决定：效应伤害、角色造成的处决与响应伤害默认不暴击；
- * 其余条目默认期望。用户可对任意条目选择期望、凹暴、不暴、未命中。
+ * 所有条目默认期望；用户可对任意条目选择期望、凹暴、不暴、未命中。
+ * 不按条目类型（效应 / 处决 / 响应）自动把默认展示改成不暴击。
  */
 export type EntryMode = 'expected' | 'rig' | 'noCrit' | 'miss'
 export type EntryCritMode = Exclude<EntryMode, 'miss'>
@@ -20,7 +20,7 @@ export interface EntryModeIds {
     rigCritEntryIds?: readonly string[]
     noCritEntryIds?: readonly string[]
     missEntryIds?: readonly string[]
-    /** @desc 对默认不暴击条目的显式「期望」覆盖 */
+    /** @desc 对显式不暴条目的「期望」覆盖 */
     expectEntryIds?: readonly string[]
 }
 
@@ -48,26 +48,20 @@ export const isCharacterExecutionOrResponse = (entry: EntryModeSubject): boolean
         (entry.baseUnit?.startsWith(BASE_STAT_TUNE) ?? false) ||
         (entry.damageTypes?.includes('处决') ?? false))
 
-/** @desc 条目未显式选择模式时的默认暴击展示模式 */
-export const defaultCritModeOf = (entry: EntryModeSubject): EntryCritMode =>
-    isEffectDamageEntry(entry) || isCharacterExecutionOrResponse(entry) ? 'noCrit' : 'expected'
+/** @desc 条目未显式选择模式时的默认暴击展示模式：统一为期望 */
+export const defaultCritModeOf = (_entry: EntryModeSubject): EntryCritMode => 'expected'
 
 /**
- * @desc 实际生效的「不暴」ID 集合：合并显式不暴与默认不暴条目，
- * 并让显式期望、凹暴、未命中优先覆盖默认值。
+ * @desc 实际生效的「不暴」ID 集合：只取工程里显式保存的不暴条目，
+ * 并让显式期望、凹暴、未命中优先覆盖它（不再按条目类型自动补默认不暴）。
  */
-export const effectiveNoCritIds = (entries: readonly EntryModeSubject[], ids: EntryModeIds): string[] => {
+export const effectiveNoCritIds = (_entries: readonly EntryModeSubject[], ids: EntryModeIds): string[] => {
     const excluded = new Set([
         ...(ids.rigCritEntryIds ?? []),
         ...(ids.missEntryIds ?? []),
         ...(ids.expectEntryIds ?? [])
     ])
-    const result = new Set(ids.noCritEntryIds ?? [])
-    for (const entry of entries) {
-        if (defaultCritModeOf(entry) === 'noCrit') result.add(entry.id)
-    }
-    for (const id of excluded) result.delete(id)
-    return [...result]
+    return [...new Set(ids.noCritEntryIds ?? [])].filter((id) => !excluded.has(id))
 }
 
 /** @desc 解析单条目的最终模式（未命中 > 凹暴 > 不暴 > 期望） */

@@ -34,7 +34,7 @@ const entryOf = (overrides: Partial<ResultEntry>): ResultEntry =>
         ...overrides
     }) as ResultEntry
 
-test('效应伤害默认不暴击', () => {
+test('效应伤害默认仍为期望', () => {
     const pure = entryOf({
         id: 'effect',
         character: undefined as unknown as string,
@@ -46,11 +46,11 @@ test('效应伤害默认不暴击', () => {
     const typed = entryOf({ id: 'typed', formula: 'direct', baseUnit: '攻击', damageTypes: ['效应伤害'] })
     assert.equal(isEffectDamageEntry(pure), true)
     assert.equal(isEffectDamageEntry(typed), true)
-    assert.equal(defaultCritModeOf(pure), 'noCrit')
-    assert.equal(defaultCritModeOf(typed), 'noCrit')
+    assert.equal(defaultCritModeOf(pure), 'expected')
+    assert.equal(defaultCritModeOf(typed), 'expected')
 })
 
-test('角色造成的处决与响应伤害默认不暴击，其他直伤默认期望', () => {
+test('角色处决 / 响应不再自动默认不暴击', () => {
     const response = entryOf({
         id: 'response',
         character: '甲',
@@ -71,14 +71,14 @@ test('角色造成的处决与响应伤害默认不暴击，其他直伤默认�
     const direct = entryOf({ id: 'direct', formula: 'direct', baseUnit: '攻击', damageTypes: ['热熔伤害'] })
     assert.equal(isCharacterExecutionOrResponse(response), true)
     assert.equal(isCharacterExecutionOrResponse(execution), true)
-    assert.equal(defaultCritModeOf(response), 'noCrit')
-    assert.equal(defaultCritModeOf(execution), 'noCrit')
+    assert.equal(defaultCritModeOf(response), 'expected')
+    assert.equal(defaultCritModeOf(execution), 'expected')
     assert.equal(isCharacterExecutionOrResponse(noCharacter), false)
     assert.equal(defaultCritModeOf(noCharacter), 'expected')
     assert.equal(defaultCritModeOf(direct), 'expected')
 })
 
-test('默认不暴击生效，并可被期望、凹暴、不暴、未命中覆盖', () => {
+test('显式不暴 / 凹暴 / 未命中 / 期望覆盖生效，默认期望', () => {
     const effect = entryOf({
         id: 'eff',
         formula: 'effect',
@@ -88,22 +88,28 @@ test('默认不暴击生效，并可被期望、凹暴、不暴、未命中覆�
     })
     const direct = entryOf({ id: 'direct' })
     const defaults = applyEntryModes([effect, direct], {})
-    assert.equal(defaults[0].expectedPerHit, 60)
-    assert.equal(defaults[0].totalDamage, 60)
+    assert.equal(defaults[0].expectedPerHit, 100)
+    assert.equal(defaults[0].totalDamage, 100)
     assert.equal(defaults[0].totalDamageRaw, 100)
     assert.equal(defaults[1].expectedPerHit, 100)
     assert.equal(defaults[1].totalDamage, 100)
 
+    const explicitNoCrit = applyEntryModes([effect], { noCritEntryIds: ['eff'] })
+    assert.equal(explicitNoCrit[0].expectedPerHit, 60)
+    assert.equal(explicitNoCrit[0].totalDamage, 60)
+
     const overridden = applyEntryModes([effect, direct], {
         expectEntryIds: ['eff'],
+        noCritEntryIds: ['eff'],
         rigCritEntryIds: ['direct']
     })
     assert.equal(overridden[0].expectedPerHit, 100)
     assert.equal(overridden[0].totalDamage, 100)
     assert.equal(overridden[1].totalDamage, 140)
 
-    assert.equal(resolveEntryMode(effect, {}), 'noCrit')
-    assert.equal(resolveEntryMode(effect, { expectEntryIds: ['eff'] }), 'expected')
+    assert.equal(resolveEntryMode(effect, {}), 'expected')
+    assert.equal(resolveEntryMode(effect, { noCritEntryIds: ['eff'] }), 'noCrit')
+    assert.equal(resolveEntryMode(effect, { expectEntryIds: ['eff'], noCritEntryIds: ['eff'] }), 'expected')
     assert.equal(resolveEntryMode(effect, { rigCritEntryIds: ['eff'] }), 'rig')
     assert.equal(resolveEntryMode(effect, { missEntryIds: ['eff'] }), 'miss')
     assert.deepEqual(effectiveNoCritIds([effect, direct], { expectEntryIds: ['eff'], noCritEntryIds: ['direct'] }), [
