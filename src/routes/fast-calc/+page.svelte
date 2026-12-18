@@ -5,6 +5,7 @@
      *  - 宿主在 `fast-calc:ready` 后发送 `{ type: 'fast-calc:load', project }`
      *    （wuwacalc-conv 报告页的本地重算走这条路径）。
      *  页面上半部是角色摘要卡片、敌怪配置与角色编辑弹窗（链阶、词条），下半部是计算结果表格；计算全部走 `$coconut-core` 引擎，
+     *  工程先走与工具箱一致的版本迁移，结果再应用 `analysis` 的凹暴 / 不暴 / 未命中 / 显式期望模式，
      *  乘区列由 `ResultEntry.multiplierZones` 动态得出（引擎新增乘区会自动出现，页面不写死乘区清单）。
      *  计算完成后按旧协议回传 `fast-calc:result`，供 conv 报告页对齐逐技能差异。
      *
@@ -49,6 +50,7 @@
     import {
         SUBSTAT_LIMIT,
         applyEdits,
+        applyProjectEntryModes,
         availableSubstatLabels,
         calculationOf,
         chainsOf,
@@ -318,17 +320,20 @@
             if (missing.length) throw new Error(`角色数据加载失败：${missing.join('、')}`)
             const calc = getCalcState()
             const computeStarted = performance.now()
-            const computed = computeAll(
-                getAllDamageEntries(),
-                calc.buffSets,
-                calc.damageEntryBuffSetIds,
-                {},
-                config,
-                project.team,
-                charInfoMap,
-                weaponInfoMap,
-                { chains: [...chains], refinements: [...refinements] },
-                getEchoSkillText()
+            const computed = applyProjectEntryModes(
+                computeAll(
+                    getAllDamageEntries(),
+                    calc.buffSets,
+                    calc.damageEntryBuffSetIds,
+                    {},
+                    config,
+                    project.team,
+                    charInfoMap,
+                    weaponInfoMap,
+                    { chains: [...chains], refinements: [...refinements] },
+                    getEchoSkillText()
+                ),
+                project
             )
             const computeMs = performance.now() - computeStarted
             baseResults = computed
@@ -844,7 +849,11 @@
         if (!Number.isFinite(value)) return
         if (key === 'level') {
             const level = Math.min(150, Math.max(0, value))
-            config.enemy = { ...config.enemy, level, defense: enemyDefenseForLevel(level) }
+            config.enemy = {
+                ...config.enemy,
+                level,
+                defense: enemyDefenseForLevel(level, config.enemy.defenseLevel)
+            }
         } else {
             config.enemy = { ...config.enemy, [key]: value }
         }

@@ -48,7 +48,14 @@ export interface EditableProject {
         config?: EditablePhase<ConfigState>
         [key: string]: unknown
     }
-    analysis?: { timings?: { refLineId: string; seconds: number | null }[]; [key: string]: unknown }
+    analysis?: {
+        timings?: { refLineId: string; seconds: number | null }[]
+        rigCritEntryIds?: string[]
+        noCritEntryIds?: string[]
+        missEntryIds?: string[]
+        expectEntryIds?: string[]
+        [key: string]: unknown
+    }
     [key: string]: unknown
 }
 

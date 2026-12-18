@@ -3,6 +3,8 @@ import type { CharEchoConfig, ConfigState, EchoSlotConfig } from '$lib/calc/conf
 import { autoConfigureTimings } from '$lib/timeline/ref-line-timing'
 import type { ResultEntry } from '$lib/calc/result.types'
 import { formatMultiplierDisplay } from '$lib/result/styles'
+import { applyEntryModes, type EntryModeIds } from '$lib/result/entry-mode'
+import { migrateProject } from '$src/migration'
 import { ECHO_SLOT_COUNT } from '$lib/consts/game-terms'
 import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_MAX, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
 import type { EchoStat } from '$lib/types/game-data'
@@ -49,10 +51,57 @@ export const readProjectFile = (text: string): LoadedProject => {
         throw new Error('不是合法的 JSON 文件')
     }
     const wrapped = isRecord(raw) && isRecord(raw.project)
-    const project = (wrapped ? (raw as FastCalcFile).project : raw) as EditableProject
-    if (!isRecord(project) || !Array.isArray(project.team)) throw new Error('工程文件缺少 team 字段')
-    return { root: raw, project }
+    const source = (wrapped ? (raw as FastCalcFile).project : raw) as Record<string, unknown>
+    if (!isRecord(source) || !Array.isArray(source.team)) throw new Error('工程文件缺少 team 字段')
+    /**
+     * @desc 与工具箱导入同口径：先迁移到当前工程版本再参与计算。
+     * 旧版的模式默认值、Buff 条件 / 绑定、时间线清洗等都在迁移链里，跳过它会让条目 id 与数据口径漂移。
+     */
+    const envelopeExportedAt =
+        wrapped && typeof (raw as FastCalcFile).exportedAt === 'number' ? (raw as FastCalcFile).exportedAt : undefined
+    const withStamp =
+        envelopeExportedAt !== undefined && typeof source.exportedAt !== 'number'
+            ? { ...source, exportedAt: envelopeExportedAt }
+            : source
+    /** @desc 兼容旧工程的 conditionProfile 视图：team 槽位缺链 / 阶时先在迁移前补齐（等价 v0→v1 的档位回填） */
+    const profile = isRecord(withStamp.conditionProfile) ? withStamp.conditionProfile : null
+    const profileChains = Array.isArray(profile?.chains) ? profile.chains : []
+    const profileRefinements = Array.isArray(profile?.refinements) ? profile.refinements : []
+    const teamWithProfile = Array.isArray(withStamp.team)
+        ? withStamp.team.map((slot, index) => {
+              if (!isRecord(slot)) return slot
+              return {
+                  ...slot,
+                  ...(typeof slot.chain !== 'number' && typeof profileChains[index] === 'number'
+                      ? { chain: profileChains[index] }
+                      : {}),
+                  ...(typeof slot.refinement !== 'number' && typeof profileRefinements[index] === 'number'
+                      ? { refinement: profileRefinements[index] }
+                      : {})
+              }
+          })
+        : withStamp.team
+    const project = migrateProject({ ...withStamp, team: teamWithProfile }) as unknown as EditableProject
+    const root = wrapped ? { ...(raw as FastCalcFile), project } : project
+    return { root, project }
 }
+
+/** @desc 工程里保存的伤害展示模式（凹暴 / 不暴 / 未命中 / 显式期望），与工具箱结果页共用同一份 analysis */
+export const entryModeIdsOf = (project: EditableProject): EntryModeIds => {
+    const analysis = isRecord(project.analysis) ? project.analysis : {}
+    const listOf = (value: unknown): string[] =>
+        Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+    return {
+        rigCritEntryIds: listOf(analysis.rigCritEntryIds),
+        noCritEntryIds: listOf(analysis.noCritEntryIds),
+        missEntryIds: listOf(analysis.missEntryIds),
+        expectEntryIds: listOf(analysis.expectEntryIds)
+    }
+}
+
+/** @desc 按工具箱结果页同口径应用条目模式（凹暴 / 不暴 / 未命中 / 显式期望） */
+export const applyProjectEntryModes = (entries: ResultEntry[], project: EditableProject): ResultEntry[] =>
+    applyEntryModes(entries, entryModeIdsOf(project))
 
 export const chainsOf = (project: EditableProject): number[] =>
     project.team.map((slot, index) => slot.chain ?? project.conditionProfile?.chains?.[index] ?? 0)
@@ -224,8 +273,10 @@ export const segmentsOf = (
     }
     anchors.sort((a, b) => a.pos - b.pos)
     const segments: SegmentView[] = []
+    const assigned = new Set<string>()
     let prevPos = 0
     let prevSeconds = 0
+    let lastSeconds = 0
     for (const anchor of anchors) {
         const span = anchor.seconds - prevSeconds
         if (span <= 0) continue
@@ -233,6 +284,7 @@ export const segmentsOf = (
             const pos = posOf(entry)
             return pos !== null && pos >= prevPos && pos < anchor.pos
         })
+        for (const entry of list) assigned.add(entry.id)
         const total = list.reduce((sum, entry) => sum + entry.totalDamage, 0)
         segments.push({
             key: anchor.refLineId,
@@ -246,6 +298,26 @@ export const segmentsOf = (
         })
         prevPos = anchor.pos
         prevSeconds = anchor.seconds
+        lastSeconds = anchor.seconds
+    }
+    /**
+     * @desc 未落入任何计时窗口的条目（如正好落在最后计时参考线上、在最后计时之后，
+     * 或时间线位置缺失）必须归入兜底段；否则逐条目结果会比工具箱结果页少条目，
+     * 页面合计 / `fast-calc:detail` 也会与 `fast-calc:result.entries` 不一致。
+     */
+    const unassigned = entries.filter((entry) => !assigned.has(entry.id))
+    if (unassigned.length > 0) {
+        const total = unassigned.reduce((sum, entry) => sum + entry.totalDamage, 0)
+        segments.push({
+            key: '__unassigned__',
+            time: '未落入时段',
+            start: lastSeconds,
+            end: lastSeconds,
+            total,
+            dps: 0,
+            seconds: 0,
+            entries: unassigned
+        })
     }
     return segments
 }
