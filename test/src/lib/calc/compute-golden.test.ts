@@ -330,9 +330,8 @@ const entries: DamageEntry[] = [
     entry({ id: 'e10' }),
     entry({ id: 'e11' }),
     /**
-     * @desc e12：**同一轮结算里有两条引用**。
-     * 第二条转模必须读到「回写前」的面板 —— 若面板被浅拷贝（`{...panel}`）导致
-     * 第一条引用的回写泄漏进来，这条的数值就会变。
+     * @desc e12：**同一条目里两条引用沿依赖链依次生效**。
+     * b18 先把由 totalAtk 转模得到的攻击力百分比写进面板，b24 再读 totalAtk 时已包含这次写入。
      */
     entry({ id: 'e12' })
 ]
@@ -925,11 +924,11 @@ describe('数值基线：工程 fixture 的逐条目快照（重构期间必须�
         baseUnit: '攻击',
         ratioNum: 2,
         baseValue: 6652,
-        totalMultiplier: 1.977359,
-        expectedPerHit: 6577,
+        totalMultiplier: 2.138324,
+        expectedPerHit: 7112,
         nonCritPerHit: 5832,
-        critPerHit: 8590,
-        totalDamage: 6577,
+        critPerHit: 10573,
+        totalDamage: 7112,
         canCrit: true,
         damageTypes: ['普攻伤害'],
         elBonus: 30,
@@ -944,7 +943,7 @@ describe('数值基线：工程 fixture 的逐条目快照（重构期间必须�
             ['同奏区', 1],
             ['终伤区', 1],
             ['特殊区', 1],
-            ['暴击区', 1.12771]
+            ['暴击区', 1.21951]
         ],
         traces: [
             ['deepen', 1],
@@ -956,7 +955,7 @@ describe('数值基线：工程 fixture 的逐条目快照（重构期间必须�
             ['unison', 1],
             ['final', 1],
             ['special', 1],
-            ['crit', 1.127743]
+            ['crit', 1.219479]
         ]
     }
 ]

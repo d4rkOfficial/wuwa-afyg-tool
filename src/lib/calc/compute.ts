@@ -684,14 +684,18 @@ const refZonesOf = (
 ): {
     zoneId: string
     ref: ZoneRef
+    buffId: string
+    zoneIndex: number
 }[] =>
-    collectZones(buffs).flatMap((z) =>
-        z.ref &&
-        !ZONE_NO_REF_IDS.has(z.zoneId) &&
-        (!ctx || zoneConditionMet(z, ctx)) &&
-        formulaAcceptsRef(critBase, z.zoneId)
-            ? [{ zoneId: z.zoneId as string, ref: z.ref }]
-            : []
+    buffs.flatMap((b) =>
+        b.zones.flatMap((z, zoneIndex) =>
+            z.ref &&
+            !ZONE_NO_REF_IDS.has(z.zoneId) &&
+            (!ctx || zoneConditionMet(z, ctx)) &&
+            formulaAcceptsRef(critBase, z.zoneId)
+                ? [{ zoneId: z.zoneId as string, ref: z.ref, buffId: b.id, zoneIndex }]
+                : []
+        )
     )
 
 /**
@@ -1284,41 +1288,73 @@ export function makeStubEntry(entry: DamageEntry): ResultEntry {
 // ── 引用转模：按「本条目可见面板」解析（写入口径统一走 applyZone）──
 
 /**
- * @desc 按「本条目可见面板」解析 ref（转模）。
+ * @desc 读取来源 `sourceId` 时，哪些「引用写入目标」作用会改变其读数。
  *
- * 口径：**伤害是当下的，buff 也是当下的** —— 被引用角色的面板只由**绑定到本条目**的 Buff 组成
- * （作用域指向被引用角色的 Buff 被勾到本条目上，就参与该角色在这一段的面板；未勾选的其它条目绑定不参与）。
- * 本角色槽位直接用本条目面板 `partialStats`；其它角色槽位按需现算（`panelOf` 内部带缓存）。
- *
- * 系数口径下双暴的引用写入被 `refZonesOf` 剔除（`formulaAcceptsRef`）。
+ * 依赖声明在 `REF_SOURCE_MAP` 的 `readDeps`（与来源定义同处，见 `src/coconut-config/data.ts`），
+ * 这里只做读取；未声明的来源退化为只依赖自身同名写入。
  */
-function resolveRefsForEntry(
-    stats: AppPanel,
-    panelOf: (charIdx: number) => AppPanel,
-    target: TargetPanel,
-    boundBuffs: BuffInstance[],
-    ctx?: ZoneCtx,
-    critBase: CritBase = 'panel'
-): void {
-    for (const { zoneId, ref } of refZonesOf(boundBuffs, ctx, critBase)) {
-        const resolved = resolveRefValue(ref, panelOf(ref.characterIdx), target)
-        if (resolved === 0) continue
-        applyZone(stats, zoneId, resolved)
-        recomputeTotals(stats)
-    }
+const refReadDepsOf = (sourceId: string): readonly string[] => {
+    const source = REF_SOURCE_MAP.get(sourceId)
+    if (!source) return []
+    return source.readDeps?.map(String) ?? [sourceId]
+}
+
+/** @desc 一条待解析的引用：owner 槽位、写入目标、来源槽位与来源作用。 */
+interface RefNode {
+    slot: number
+    buffId: string
+    zoneIndex: number
+    zoneId: string
+    ref: ZoneRef
+    sourceSlot: number
+    sourceId: string
 }
 
 /**
- * @desc 构建「本条目可见」的某角色槽位面板：装备/词条 + 绑定到本条目的、作用域指向该角色的 Buff。
- * 与角色槽位级面板（把该角色全部条目上的绑定取并集）的区别：这里严格只看这一段伤害勾了什么。
+ * @desc 强连通分量（Tarjan）。返回顺序即**依赖优先**的拓扑序：依赖（被读的一方）在前、被依赖方在后。
  *
- * 被引用角色的面板恒按**角色口径**构建（含双暴）：系数基类条目的双暴是它自己临时的一份，
- * 不接受把别的面板搬过来（`formulaAcceptsRef`）。
+ * `edges[v]` = 节点 v 的依赖（v 读数受其影响、必须在其之前解析的节点）。
  */
-function buildEntryPanel(
+const stronglyConnectedComponents = (n: number, edges: readonly (readonly number[])[]): number[][] => {
+    let index = 0
+    const indices = new Array<number>(n).fill(-1)
+    const low = new Array<number>(n).fill(0)
+    const onStack = new Array<boolean>(n).fill(false)
+    const stack: number[] = []
+    const sccs: number[][] = []
+    const dfs = (v: number): void => {
+        indices[v] = low[v] = index++
+        stack.push(v)
+        onStack[v] = true
+        for (const w of edges[v]) {
+            if (indices[w] === -1) {
+                dfs(w)
+                low[v] = Math.min(low[v], low[w])
+            } else if (onStack[w]) {
+                low[v] = Math.min(low[v], indices[w])
+            }
+        }
+        if (low[v] === indices[v]) {
+            const scc: number[] = []
+            let w: number
+            do {
+                w = stack.pop()!
+                onStack[w] = false
+                scc.push(w)
+            } while (w !== v)
+            sccs.push(scc)
+        }
+    }
+    for (let v = 0; v < n; v++) if (indices[v] === -1) dfs(v)
+    return sccs
+}
+
+/**
+ * @desc 被引用角色槽位的**基准面板**（装备/词条 + 字面量 Buff + 覆盖），不含引用。
+ * 引用一律由 `resolveEntryRefs` 按依赖序追加写入，此处只负责静态部分。
+ */
+function referencedBasePanel(
     refIdx: number,
-    ownStats: AppPanel,
-    charIndex: number,
     entry: DamageEntry,
     candidates: BuffInstance[],
     profile: ConditionProfile,
@@ -1327,9 +1363,8 @@ function buildEntryPanel(
     configState: ConfigState,
     charInfoMap: Record<string, CharacterInfo>,
     weaponInfoMap: Record<string, WeaponInfo>,
-    deps: EntryRuleDeps = {}
+    deps: EntryRuleDeps
 ): AppPanel {
-    if (refIdx === charIndex) return ownStats
     const slot = team[refIdx]
     if (!slot?.character || !charInfoMap[slot.character]) return emptyPanel('panel')
     const bound = activeBoundForChar(candidates, refIdx, isEffectEntry(entry), profile, ctx, deps)
@@ -1344,6 +1379,130 @@ function buildEntryPanel(
     for (const z of overrideZonesOf(bound, ctx)) applyZone(panel, z.zoneId, z.value, 'override')
     recomputeTotals(panel)
     return panel
+}
+
+/**
+ * @desc 按属性依赖**拓扑排序**解析本条目可见的全部引用，返回出伤槽位最终面板与转模数值。
+ *
+ * 口径：**伤害是当下的，buff 也是当下的** —— 被引用角色的面板只由**绑定到本条目**的 Buff 组成。
+ * 旧实现把所有引用一次性「读回写前面板再统一写入」，导致引用链断在半途：
+ * 「甲引乙、乙引丙」时甲读到的是乙**不含引用**的静态面板。这里改为：
+ *
+ * 1. 收集出伤槽位 + 被引用槽位（递归闭包）的全部引用节点；
+ * 2. 按 `refReadDepsOf` 建依赖边（写 `totalAtk` 影响读 `totalAtk`/`baseAtk` 的一方，跨槽位同理）；
+ * 3. Tarjan 找强连通分量、按依赖序解析，每写一条 `applyZone` 后 `recomputeTotals`；
+ * 4. 环（含自引用，如 `atkPct ← totalAtk`）回退到**环开始前的快照**读数，禁止自反馈；
+ * 5. 出伤槽位的覆盖最后应用（覆盖恒胜出），被引用槽位覆盖仍在其基准面板里（与旧口径一致）。
+ */
+function resolveEntryRefs(input: {
+    charIndex: number
+    ownStats: AppPanel
+    boundBuffs: BuffInstance[]
+    entry: DamageEntry
+    candidates: BuffInstance[]
+    profile: ConditionProfile
+    zoneCtx: ZoneCtx
+    critBase: CritBase
+    target: TargetPanel
+    team: CharSlot[]
+    configState: ConfigState
+    charInfoMap: Record<string, CharacterInfo>
+    weaponInfoMap: Record<string, WeaponInfo>
+    deps: EntryRuleDeps
+}): { panel: AppPanel; refValues: Map<string, number> } {
+    const {
+        charIndex,
+        ownStats,
+        boundBuffs,
+        entry,
+        candidates,
+        profile,
+        zoneCtx,
+        critBase,
+        target,
+        team,
+        configState,
+        charInfoMap,
+        weaponInfoMap,
+        deps
+    } = input
+
+    // 1. 收集引用节点：出伤槽位 + 被引用槽位的递归闭包（`slotBounds` 兼作「已收集」去重）
+    const nodes: RefNode[] = []
+    const slotBounds = new Map<number, BuffInstance[]>()
+    const collectSlot = (slot: number): void => {
+        if (slotBounds.has(slot)) return
+        const bound =
+            slot === charIndex
+                ? boundBuffs
+                : activeBoundForChar(candidates, slot, isEffectEntry(entry), profile, zoneCtx, deps)
+        slotBounds.set(slot, bound)
+        const refCritBase: CritBase = slot === charIndex ? critBase : 'panel'
+        for (const { zoneId, ref, buffId, zoneIndex } of refZonesOf(bound, zoneCtx, refCritBase)) {
+            const sourceSlot = ref.characterIdx < 0 ? charIndex : ref.characterIdx
+            nodes.push({ slot, buffId, zoneIndex, zoneId, ref, sourceSlot, sourceId: ref.zoneId })
+            if (sourceSlot !== charIndex) collectSlot(sourceSlot)
+        }
+    }
+    collectSlot(charIndex)
+
+    // 2. 涉及槽位的基准面板（出伤槽位用克隆的静态面板，引用写入都落在这份克隆上）
+    const panels = new Map<number, AppPanel>()
+    panels.set(charIndex, clonePanel(ownStats))
+    for (const slot of slotBounds.keys()) {
+        if (slot === charIndex) continue
+        panels.set(
+            slot,
+            referencedBasePanel(
+                slot,
+                entry,
+                candidates,
+                profile,
+                zoneCtx,
+                team,
+                configState,
+                charInfoMap,
+                weaponInfoMap,
+                deps
+            )
+        )
+    }
+
+    // 3. 依赖边：节点 i 依赖节点 j，当且仅当 j 写进 i 的来源槽位、且 j 的写入目标会影响 i 的来源读数
+    const n = nodes.length
+    const edges: number[][] = nodes.map((node) => {
+        const affected = refReadDepsOf(node.sourceId)
+        const depsOf: number[] = []
+        for (let j = 0; j < n; j++) {
+            const m = nodes[j]
+            if (m.slot === node.sourceSlot && affected.includes(m.zoneId)) depsOf.push(j)
+        }
+        return depsOf
+    })
+
+    // 4. 按依赖序解析；环（多节点或自引用）回退到环开始前的快照
+    const refValues = new Map<string, number>()
+    for (const scc of stronglyConnectedComponents(n, edges)) {
+        const isCycle = scc.length > 1 || edges[scc[0]].includes(scc[0])
+        const readPanel = isCycle
+            ? new Map([...panels].map(([slot, panel]) => [slot, clonePanel(panel)] as const))
+            : panels
+        for (const idx of scc) {
+            const node = nodes[idx]
+            const resolved = resolveRefValue(node.ref, readPanel.get(node.sourceSlot)!, target)
+            if (node.slot === charIndex) refValues.set(`${node.buffId}#${node.zoneIndex}`, resolved)
+            if (resolved === 0) continue
+            applyZone(panels.get(node.slot)!, node.zoneId, resolved)
+            recomputeTotals(panels.get(node.slot)!)
+        }
+    }
+
+    // 5. 出伤槽位覆盖最后应用（覆盖恒胜出）
+    const panel = panels.get(charIndex)!
+    for (const z of overrideZonesOf(boundBuffs, zoneCtx)) {
+        applyZone(panel, z.zoneId, z.value, 'override')
+    }
+    return { panel, refValues }
 }
 
 // ── main entry point ──
@@ -1573,45 +1732,23 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
 
     const target = buildTargetPanel(candidates, ctx.conditionProfile, zoneCtx, ctx.configState.enemy, ruleDeps)
 
-    // 被引用角色面板：与 computeAll 同一套「按需现算 + 缓存」；引用一律读**回写前**的面板
-    const panelCache = new Map<number, AppPanel>()
-    const panelOf = (refIdx: number): AppPanel => {
-        const idx = refIdx < 0 ? charIndex : refIdx
-        if (idx === charIndex) return partialStats
-        const cached = panelCache.get(idx)
-        if (cached) return cached
-        const built = buildEntryPanel(
-            idx,
-            partialStats,
-            charIndex,
-            entry,
-            candidates,
-            ctx.conditionProfile,
-            zoneCtx,
-            ctx.team,
-            ctx.configState,
-            ctx.charInfoMap,
-            ctx.weaponInfoMap,
-            ruleDeps
-        )
-        panelCache.set(idx, built)
-        return built
-    }
-
-    const refValues = new Map<string, number>()
-    for (const buff of boundBuffs) {
-        buff.zones.forEach((z, zoneIndex) => {
-            if (!z.ref || ZONE_NO_REF_IDS.has(z.zoneId) || !zoneConditionMet(z, zoneCtx)) return
-            if (!formulaAcceptsRef(critBase, z.zoneId)) return
-            refValues.set(`${buff.id}#${zoneIndex}`, resolveRefValue(z.ref, panelOf(z.ref.characterIdx), target))
-        })
-    }
-
-    const panel = clonePanel(partialStats)
-    resolveRefsForEntry(panel, panelOf, target, boundBuffs, zoneCtx, critBase)
-    for (const z of overrideZonesOf(boundBuffs, zoneCtx)) {
-        applyZone(panel, z.zoneId, z.value, 'override')
-    }
+    // 引用（转模）按属性依赖拓扑解析：出伤槽位 + 被引用槽位一份面板，引用链一次性解到底
+    const { panel, refValues } = resolveEntryRefs({
+        charIndex,
+        ownStats: partialStats,
+        boundBuffs,
+        entry,
+        candidates,
+        profile: ctx.conditionProfile,
+        zoneCtx,
+        critBase,
+        target,
+        team: ctx.team,
+        configState: ctx.configState,
+        charInfoMap: ctx.charInfoMap,
+        weaponInfoMap: ctx.weaponInfoMap,
+        deps: entryRuleDeps
+    })
 
     const stub = !isEffectEntry(entry) && (!charName || !charInfo || charIndex < 0)
     return {
@@ -1733,39 +1870,23 @@ export function computeOneEntry(
         : emptyPanel(critBase)
     withEffectCoeffBase(entry, partialStats)
 
-    // 被引用角色面板：按需现算（同一槽位只算一次）
-    const panelCache = new Map<number, AppPanel>()
-    const panelOf = (refIdx: number): AppPanel => {
-        // 出伤者（`characterIdx = -1`）= 本条目所属角色；其余按槽位
-        const idx = refIdx < 0 ? charIndex : refIdx
-        if (idx === charIndex) return partialStats
-        const cached = panelCache.get(idx)
-        if (cached) return cached
-        const built = buildEntryPanel(
-            idx,
-            partialStats,
-            charIndex,
-            entry,
-            candidates,
-            conditionProfile,
-            zoneCtx,
-            team,
-            configState,
-            charInfoMap,
-            weaponInfoMap,
-            entryRuleDeps
-        )
-        panelCache.set(idx, built)
-        return built
-    }
-
-    // resolve ref zones
-    const stats = clonePanel(partialStats)
-    const targetPanel = buildTargetPanel(candidates, conditionProfile, zoneCtx, enemy, entryRuleDeps)
-    resolveRefsForEntry(stats, panelOf, targetPanel, bound, zoneCtx, critBase)
-    for (const z of overrideZonesOf(bound, zoneCtx)) {
-        applyZone(stats, z.zoneId, z.value, 'override')
-    }
+    // 引用（转模）按属性依赖拓扑解析：出伤槽位 + 被引用槽位一份面板，引用链一次性解到底
+    const { panel: stats } = resolveEntryRefs({
+        charIndex,
+        ownStats: partialStats,
+        boundBuffs: bound,
+        entry,
+        candidates,
+        profile: conditionProfile,
+        zoneCtx,
+        critBase,
+        target: buildTargetPanel(candidates, conditionProfile, zoneCtx, enemy, entryRuleDeps),
+        team,
+        configState,
+        charInfoMap,
+        weaponInfoMap,
+        deps: entryRuleDeps
+    })
 
     // 系数基类条目（效应）不吃面板，无角色也能算；其余条目缺角色时给占位结果
     if (!isEffectEntry(entry) && (!charName || !charInfo || charIndex < 0)) return makeStubEntry(entry)

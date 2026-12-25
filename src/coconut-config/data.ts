@@ -352,14 +352,19 @@ const REF_ACTIONS: readonly CalcActionId[] = [
 
 const REF_ACTION_SET = new Set<string>(REF_ACTIONS)
 
-/** @desc 白值 / 合计引用：不来自作用表，恒在 */
+/**
+ * @desc 白值 / 合计引用：不来自作用表，恒在。
+ *
+ * `readDeps` 是「哪些引用写入目标会改变该来源读数」：白值只看 `base` 写入，合计看该维度的
+ * `base`、`flat`、`pct` 三种写入（`recomputeTotals` 用它们聚合）。
+ */
 const BASE_REF_SOURCES: readonly RefSourceDef[] = [
-    { id: 'baseAtk', get: (p) => p.base.atk, writes: 'atk' },
-    { id: 'totalAtk', get: (p) => p.total.atk, writes: 'atk' },
-    { id: 'baseHp', get: (p) => p.base.hp, writes: 'hp' },
-    { id: 'totalHp', get: (p) => p.total.hp, writes: 'hp' },
-    { id: 'baseDef', get: (p) => p.base.def, writes: 'def' },
-    { id: 'totalDef', get: (p) => p.total.def, writes: 'def' }
+    { id: 'baseAtk', get: (p) => p.base.atk, writes: 'atk', readDeps: ['atkBase'] },
+    { id: 'totalAtk', get: (p) => p.total.atk, writes: 'atk', readDeps: ['atkBase', 'atkFlat', 'atkPct'] },
+    { id: 'baseHp', get: (p) => p.base.hp, writes: 'hp', readDeps: ['hpBase'] },
+    { id: 'totalHp', get: (p) => p.total.hp, writes: 'hp', readDeps: ['hpBase', 'hpFlat', 'hpPct'] },
+    { id: 'baseDef', get: (p) => p.base.def, writes: 'def', readDeps: ['defBase'] },
+    { id: 'totalDef', get: (p) => p.total.def, writes: 'def', readDeps: ['defBase', 'defFlat', 'defPct'] }
 ]
 
 /**
@@ -373,7 +378,8 @@ export const refSourcesOf = (actions: readonly BuffActionDef[]): readonly RefSou
         .filter((action) => REF_ACTION_SET.has(String(action.id)) && action.targetField === undefined)
         .map((action): RefSourceDef => ({
             id: action.id,
-            get: (p, t) => (action.side === 'target' ? (t.zones[action.id] ?? 0) : (p.zones[action.id] ?? 0))
+            get: (p, t) => (action.side === 'target' ? (t.zones[action.id] ?? 0) : (p.zones[action.id] ?? 0)),
+            readDeps: action.side === 'target' ? [] : [action.id]
         })),
     ...actions
         .filter((action) => action.targetField !== undefined)
@@ -383,7 +389,8 @@ export const refSourcesOf = (actions: readonly BuffActionDef[]): readonly RefSou
             return {
                 id: action.id,
                 get: (_p, t) =>
-                    kind === 'scalar' ? (t.scalars[field] ?? 0) : kind === 'map' ? 0 : Number(t.text[field] ?? 0) || 0
+                    kind === 'scalar' ? (t.scalars[field] ?? 0) : kind === 'map' ? 0 : Number(t.text[field] ?? 0) || 0,
+                readDeps: []
             }
         })
 ]

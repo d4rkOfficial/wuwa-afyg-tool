@@ -78,11 +78,12 @@ const core = new CoconutCore().init(config)
 
 ## `RefSourceDef`
 
-| 字段      | 类型                                                     | 作用                                               |
-| --------- | -------------------------------------------------------- | -------------------------------------------------- |
-| `id`      | `ActionId`                                               | 引用 id，即 `StatRef.refStat` 用的名字             |
-| `get`     | `(panel: CharacterPanel, target: TargetPanel) => number` | 取值函数，按该段伤害当时的面板实时调用             |
-| `writes?` | `PanelDim`                                               | 该引用描述的面板维度，用于推导「哪些作用会改写它」 |
+| 字段        | 类型                                                     | 作用                                                                         |
+| ----------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `id`        | `ActionId`                                               | 引用 id，即 `StatRef.refStat` 用的名字                                       |
+| `get`       | `(panel: CharacterPanel, target: TargetPanel) => number` | 取值函数，按该段伤害当时的面板实时调用                                       |
+| `writes?`   | `PanelDim`                                               | 该引用描述的面板维度，用于推导「哪些作用会改写它」                           |
+| `readDeps?` | `readonly ActionId[]`                                    | 会改变该来源读数的「引用写入目标」作用，用于引用链的依赖排序；缺省为来源自身 |
 
 ## `FormulaHandle`（乘子）
 

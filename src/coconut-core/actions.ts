@@ -37,6 +37,7 @@ export interface RefSourceDef {
     id: ActionId
     get: (panel: CharacterPanel, target: TargetPanel) => number
     writes?: PanelDim
+    readDeps?: readonly ActionId[]
 }
 
 export interface ActionRegistry {
