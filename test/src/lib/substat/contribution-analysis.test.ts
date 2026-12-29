@@ -7,7 +7,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import { buildDamageSegments, type DamageTraceCtx } from '$lib/calc/damage-trace'
 import type { BuffConf, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -110,7 +111,7 @@ describe('副词条贡献：三种算法在线性词条上一致', () => {
     it('单条攻击%：三算法都给出「移除后损失」那一份伤害', () => {
         const base = (atkPct: number) => {
             const cfg = configWith(echoWithSubstats([{ type: '攻击%', value: atkPct, unit: '%' }]))
-            return computeOneEntry(
+            return computeOneEntryCore(
                 entry,
                 0,
                 cfg.characters[0].echoes,
@@ -246,7 +247,7 @@ describe('Buff 贡献：只看凹暴 / 不暴 / 未命中生效后的实际伤�
 
     /** @desc 直接走引擎算同一条目，用来钉住「分析面板 = 结果页 applyModes 后」的口径 */
     const engineEntry = () =>
-        computeOneEntry(
+        computeOneEntryCore(
             entry,
             0,
             config.characters[0].echoes,
@@ -304,7 +305,7 @@ describe('Buff 贡献：文件夹整组移除', () => {
     })
 
     it('文件夹贡献 = 把该文件夹内全部 Buff 一起移除后的损失', () => {
-        const withoutFolder = computeOneEntry(
+        const withoutFolder = computeOneEntryCore(
             entry,
             0,
             config.characters[0].echoes,
@@ -418,7 +419,7 @@ describe('多段数条目：单成分也提取「技能单段」', () => {
         ratioParts: [{ ratioNum: 27.36, baseType: '攻击' }]
     })
     const config = configWith(emptyEcho())
-    const result = computeOneEntry(
+    const result = computeOneEntryCore(
         entry,
         0,
         config.characters[0].echoes,
@@ -475,7 +476,7 @@ describe('复合倍率因子：单段伤害 × 因子段数之和 = 条目期望
     const bExtra = buff('b-extra', '额外倍率 buff', [{ zoneId: 'extraRatio', value: 50 }])
     const bindings = { [ENTRY_ID]: ['b-extra'] }
 
-    const result = computeOneEntry(
+    const result = computeOneEntryCore(
         entry,
         0,
         config.characters[0].echoes,

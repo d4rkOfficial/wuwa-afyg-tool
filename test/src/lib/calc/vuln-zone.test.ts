@@ -13,7 +13,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import { buildDamageSegments, type DamageTraceCtx } from '$lib/calc/damage-trace'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -73,7 +74,7 @@ const run = (buffs: BuffInstance[], enemyDmgReduction = 0) => {
     const config = configOf(enemyDmgReduction)
     const boundIds = { [entry.id]: buffs.map((buff) => buff.id) }
     const damageTypes = { [entry.id]: [] as string[] }
-    const result = computeOneEntry(
+    const result = computeOneEntryCore(
         entry,
         0,
         config.characters[0]!.echoes,

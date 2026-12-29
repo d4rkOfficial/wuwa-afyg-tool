@@ -3,7 +3,7 @@
 // 口径（见 docs/buff-engine.md「系数基类条目（处决 / 响应 / 效应）的双暴」）：
 // - 基准 0% / 100%（等价「额外暴击伤害 +0%」）：面板双暴（基础 5%/150%、声骸/武器副词条、转模引用）都不计入；
 // - 只有**绑定到该条目**的双暴 buff 参与暴击区 = 1 + 暴击率 × (暴击伤害 - 1)；
-//   这类条目的双暴是它自己临时的一份（`critBase: coefficient`），**追加 / 覆盖都直接生效**，
+//   这类条目的双暴是它自己临时的一份（`profile: coefficient`），**追加 / 覆盖都直接生效**，
 //   只有引用写入被 `formulaAcceptsRef` 剔除；
 // - 暴击率为 0 ⇒ canCrit=false：结果页「暴击 / 不暴击」两列显示占位符、溯源不出「暴击区」段，期望 = 不暴击；
 // - 直伤（面板基类）口径不变，仍以 5%/150% + 装备双暴为基准。
@@ -12,7 +12,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeAll, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeAllCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import { buildDamageSegments, type DamageTraceCtx } from '$lib/calc/damage-trace'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -128,7 +129,7 @@ const critOverrideBuff = (scope: 'all' | number[], rate?: number, dmg?: number):
 
 const run = (entry: DamageEntry, buffs: BuffInstance[]) => {
     const boundIds = Object.fromEntries(buffs.map((b) => [entry.id, [b.id]]))
-    const [result] = computeAll(
+    const [result] = computeAllCore(
         [entry],
         buffs,
         boundIds,

@@ -1,32 +1,30 @@
 <script lang="ts">
     /**
-     * @desc 图鉴二级弹窗：左侧实体 info（富文本），右侧相关 Buff。
+     * @desc 图鉴二级弹窗：胶囊切换实体 info（富文本）与相关 Buff。
      */
-    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Icon from '@iconify/svelte'
+    import CachedImage from '$lib/components/ui/cached-image.svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import RichText from '$lib/components/ui/rich-text.svelte'
+    import Tabs from '$lib/components/ui/tabs.svelte'
     import type { ComponentsProps } from '$lib/types'
     import type { CharacterInfo, EchoInfo, EchoSetInfo, WeaponInfo } from '$lib/api/types'
     import {
         getCharacterInfo,
         getEchoInfo,
         getEchoSetInfo,
-        getElementIcons,
         getTagIcons,
         getWeaponInfo,
-        getWeaponList,
-        getWeaponTypeIcons
+        getWeaponList
     } from '$lib/api/data-cache'
     import { getBuffEntities } from '$lib/data/buff-library.svelte'
-    import { ELEMENT_COLORS } from '$lib/consts/game-terms'
+    import { ELEMENT_COLORS } from '$knowledge/data/game-terms'
     import { getAccent, getActiveId as getThemeMode, tagColorOf } from '$lib/theme'
     import { hexToOklch } from '$lib/theme/tag-ink'
     import CodexBuffPanel from './codex-buff-panel.svelte'
     import {
         codexCorrectionPath,
         collectBuffRows,
-        damageTypeIcon,
         damageTypeText,
         type CodexCorrectionKind,
         type CodexType
@@ -36,27 +34,35 @@
         type: CodexType
         name: string
         icon?: string
-        portrait?: string
         onclose: () => void
         /** @desc 点「纠错」并把工坊编辑页深链交给上层（由 iframe 打开默认工坊对应界面） */
         oncorrect?: (path: string, kind: CodexCorrectionKind) => void
     }
 
-    let {
-        type,
-        name,
-        icon = '',
-        portrait = '',
-        onclose,
-        oncorrect,
-        class: className,
-        style: styleProp
-    }: Props = $props()
+    let { type, name, icon = '', onclose, oncorrect, class: className, style: styleProp }: Props = $props()
+
+    const TYPE_LABELS: Record<CodexType, string> = {
+        character: '角色',
+        weapon: '武器',
+        echo: '声骸',
+        'echo-set': '套装'
+    }
+
+    let view = $state<'info' | 'buff'>('info')
+    let correctionOpen = $state(false)
 
     /** @desc 纠正目标：实体 info 或该实体的 Buff 集，均跳工坊对应编辑页 */
     const correct = (kind: CodexCorrectionKind) => {
+        correctionOpen = false
         oncorrect?.(codexCorrectionPath(kind, type, name), kind)
     }
+
+    $effect(() => {
+        void type
+        void name
+        view = 'info'
+        correctionOpen = false
+    })
 
     const formatWeaponSubstat = (value: string): string => {
         const text = value.trim()
@@ -70,9 +76,7 @@
     let loading = $state(true)
     let error = $state('')
     let weaponFallback = $state(false)
-    /** @desc 元素 / 武器类型 / 角色标签图标（静态资源 + 工坊 batch-images） */
-    let elementIcons = $state<Record<string, string>>({})
-    let weaponTypeIcons = $state<Record<string, string>>({})
+    /** @desc 角色标签图标（工坊 batch-images） */
     let tagIcons = $state<Record<string, string>>({})
 
     const load = async () => {
@@ -114,13 +118,7 @@
     })
 
     const loadIcons = async () => {
-        const [elements, weaponTypes, tags] = await Promise.allSettled([
-            getElementIcons(),
-            getWeaponTypeIcons(),
-            getTagIcons()
-        ])
-        if (elements.status === 'fulfilled') elementIcons = elements.value
-        if (weaponTypes.status === 'fulfilled') weaponTypeIcons = weaponTypes.value
+        const [tags] = await Promise.allSettled([getTagIcons()])
         if (tags.status === 'fulfilled') tagIcons = tags.value
     }
 
@@ -129,6 +127,10 @@
     })
 
     const rows = $derived(collectBuffRows(getBuffEntities(), type, name))
+    const viewTabs = $derived([
+        { value: 'info', label: '实体信息' },
+        { value: 'buff', label: 'Buff 集', suffix: String(rows.length) }
+    ])
 
     const elementColor = (element: string | undefined): string =>
         element ? (ELEMENT_COLORS[element] ?? 'var(--theme-muted-text)') : 'var(--theme-muted-text)'
@@ -153,9 +155,9 @@
         Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '')
 </script>
 
-<Modal open layer="nested" noScroll class="w-[min(112rem,97vw)] {className}" style={styleProp} {onclose}>
+<Modal open layer="nested" noScroll class="w-[min(84rem,97vw)] {className}" style={styleProp} {onclose}>
     {#snippet title()}
-        <span class="flex min-w-0 items-center gap-3">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
             <CachedImage
                 src={icon}
                 alt=""
@@ -163,517 +165,511 @@
                 loading="lazy"
                 fallback={iconFallback()}
             />
-            <span class="one-line text-lg font-black leading-tight tracking-tight">{name}</span>
+            <span class="one-line min-w-0 text-lg font-black leading-tight tracking-tight">{name}</span>
+            <div class="w-56 shrink-0 sm:w-64">
+                <Tabs
+                    items={viewTabs}
+                    value={view}
+                    onchange={(next) => (view = next === 'buff' ? 'buff' : 'info')}
+                    compact
+                />
+            </div>
             {#if oncorrect}
-                <span class="flex shrink-0 items-center gap-1.5">
-                    <button
-                        type="button"
-                        onclick={() => correct('entity')}
-                        class="flex items-center gap-1 rounded-(--radius-sm) border border-(--theme-divider-border) px-2 py-1 text-sm font-medium text-(--theme-modal-text)/60 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-accent-text)"
-                        title="跳到工坊编辑该实体的资料"
-                    >
-                        <Icon icon="mdi:comment-edit" class="size-4" />
-                        信息纠错
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => correct('buff')}
-                        class="flex items-center gap-1 rounded-(--radius-sm) border border-(--theme-divider-border) px-2 py-1 text-sm font-medium text-(--theme-modal-text)/60 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-accent-text)"
-                        title="跳到工坊编辑该实体的 Buff 集"
-                    >
-                        <Icon icon="mdi:lightning-bolt-outline" class="size-4" />
-                        Buff纠错
-                    </button>
-                </span>
+                <button
+                    type="button"
+                    onclick={() => (correctionOpen = true)}
+                    class="min-h-0 shrink-0 border-b border-(--theme-modal-text)/30 pb-px text-xs leading-4 font-medium text-(--theme-modal-text)/55 transition-colors hover:border-(--theme-accent-bg) hover:text-(--theme-accent-text)"
+                    title="选择要纠错的内容"
+                >
+                    有错误？点击帮助我们纠正。
+                </button>
             {/if}
-        </span>
+        </div>
     {/snippet}
 
-    <div class="flex h-[82vh] min-h-0">
-        <div class="theme-scrollbar min-w-0 flex-1 overflow-y-auto p-3">
-            {#if loading}
-                <div class="flex h-full items-center justify-center gap-2 text-sm text-(--theme-modal-text)/40">
-                    <Icon icon="mdi:loading" class="size-5 animate-spin" /> 读取工坊 info…
-                </div>
-            {:else if error}
-                <div
-                    class="flex h-full flex-col items-center justify-center gap-2 text-sm text-(--theme-modal-text)/40"
-                >
-                    <Icon icon="mdi:alert-circle-outline" class="size-8" />
-                    {error}
-                </div>
-            {:else if info && type === 'character'}
-                {@const char = info as CharacterInfo}
-                {@const inherentSkills = char.inherentSkills ?? []}
-                <header class="bento flex flex-wrap items-start gap-5 p-4">
-                    <div
-                        class="bento-flat relative h-64 w-44 shrink-0 overflow-hidden rounded-2xl"
-                        style="border-color: var(--theme-divider-border); background: color-mix(in srgb, var(--theme-accent-bg) 8%, transparent);"
-                    >
-                        <CachedImage
-                            src={portrait}
-                            alt={name}
-                            class="h-full w-full object-contain object-bottom drop-shadow-xl"
-                            loading="lazy"
-                            fallback="/icons/placeholder-character.svg"
-                        />
+    <div class="flex h-[82vh] min-h-0 flex-col p-3">
+        {#if view === 'info'}
+            <div class="theme-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto">
+                {#if loading}
+                    <div class="flex h-full items-center justify-center gap-2 text-sm text-(--theme-modal-text)/40">
+                        读取工坊 info…
                     </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-3xl font-black tracking-tight" style="color: {elementColor(char.element)};">
-                                {name}
-                            </h2>
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold text-(--theme-warning-text)"
-                                style="border-color: color-mix(in srgb, currentColor 30%, transparent);"
-                            >
-                                <Icon icon="mdi:star" class="size-3 shrink-0" />
-                                {char.rarity}
-                            </span>
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
-                                style="color: {elementColor(
-                                    char.element
-                                )}; border-color: color-mix(in srgb, {elementColor(char.element)} 35%, transparent);"
-                            >
-                                {#if elementIcons[char.element]}
-                                    <img
-                                        src={elementIcons[char.element]}
-                                        alt=""
-                                        class="size-3.5 shrink-0 object-contain"
-                                    />
-                                {/if}
-                                {char.element}
-                            </span>
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
-                            >
-                                {#if weaponTypeIcons[char.weaponType]}
-                                    <img
-                                        src={weaponTypeIcons[char.weaponType]}
-                                        alt=""
-                                        class="size-3.5 shrink-0 object-contain"
-                                        style="filter: var(--theme-w-icon-filter)"
-                                    />
-                                {/if}
-                                {char.weaponType}
-                            </span>
+                {:else if error}
+                    <div
+                        class="flex h-full flex-col items-center justify-center gap-2 text-sm text-(--theme-modal-text)/40"
+                    >
+                        {error}
+                    </div>
+                {:else if info && type === 'character'}
+                    {@const char = info as CharacterInfo}
+                    {@const inherentSkills = char.inherentSkills ?? []}
+                    <header class="bento flex flex-wrap items-start gap-5 p-4">
+                        <div
+                            class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
+                            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                        >
+                            <CachedImage
+                                src={icon}
+                                alt={name}
+                                class="size-20 object-contain"
+                                loading="lazy"
+                                fallback={iconFallback()}
+                            />
                         </div>
-                        {#if char.tags.length > 0}
-                            <div class="mt-3 flex flex-wrap gap-1.5">
-                                {#each char.tags as tag, tagIndex (tag.id + ':' + tagIndex)}
-                                    {@const tagColor = tagColorOfRaw(tag.color)}
-                                    <span
-                                        class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium"
-                                        style="border-color: {tagColor}; color: {tagColor}; background: color-mix(in srgb, {tagColor} 10%, transparent);"
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2
+                                    class="text-3xl font-black tracking-tight"
+                                    style="color: {elementColor(char.element)};"
+                                >
+                                    {name}
+                                </h2>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold text-(--theme-warning-text)"
+                                    style="border-color: color-mix(in srgb, currentColor 30%, transparent);"
+                                >
+                                    {char.rarity}
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                    style="color: {elementColor(
+                                        char.element
+                                    )}; border-color: color-mix(in srgb, {elementColor(
+                                        char.element
+                                    )} 35%, transparent);"
+                                >
+                                    {char.element}
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
+                                >
+                                    {char.weaponType}
+                                </span>
+                            </div>
+                            {#if char.tags.length > 0}
+                                <div class="mt-3 flex flex-wrap gap-1.5">
+                                    {#each char.tags as tag, tagIndex (tag.id + ':' + tagIndex)}
+                                        {@const tagColor = tagColorOfRaw(tag.color)}
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium"
+                                            style="border-color: {tagColor}; color: {tagColor}; background: color-mix(in srgb, {tagColor} 10%, transparent);"
+                                        >
+                                            {#if tagIcons[tag.icon]}
+                                                <span
+                                                    class="inline-block size-3 shrink-0"
+                                                    style="-webkit-mask: url('{tagIcons[
+                                                        tag.icon
+                                                    ]}') center / contain no-repeat; mask: url('{tagIcons[
+                                                        tag.icon
+                                                    ]}') center / contain no-repeat; background-color: currentColor;"
+                                                ></span>
+                                            {/if}
+                                            {tag.name}
+                                        </span>
+                                    {/each}
+                                </div>
+                            {/if}
+                            <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                                {#each [['生命', char.lv90BaseStats.hp], ['攻击', char.lv90BaseStats.atk], ['防御', char.lv90BaseStats.def], ['谐度增幅', char.lv90BaseStats.tuneBreakBoost]] as [label, value] (label)}
+                                    <div
+                                        class="bento-flat rounded-xl px-3 py-2.5"
+                                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
                                     >
-                                        {#if tagIcons[tag.icon]}
-                                            <span
-                                                class="inline-block size-3 shrink-0"
-                                                style="-webkit-mask: url('{tagIcons[
-                                                    tag.icon
-                                                ]}') center / contain no-repeat; mask: url('{tagIcons[
-                                                    tag.icon
-                                                ]}') center / contain no-repeat; background-color: currentColor;"
-                                            ></span>
+                                        <div class="text-xs font-bold tracking-[0.14em] text-(--theme-modal-text)/35">
+                                            {label}
+                                        </div>
+                                        <div class="mt-0.5 text-lg font-black tabular-nums text-(--theme-modal-text)">
+                                            {numberText(value as number)}
+                                        </div>
+                                    </div>
+                                {/each}
+                            </div>
+                        </div>
+                    </header>
+
+                    <section class="bento mt-3 p-4">
+                        <div class="space-y-2">
+                            {#each char.skills as skill (skill.name + skill.type)}
+                                <article
+                                    class="bento-flat overflow-hidden rounded-xl"
+                                    style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                                >
+                                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-4 py-3">
+                                        <span class="text-lg font-black tracking-tight text-(--theme-modal-text)">
+                                            {skill.name || skill.type}
+                                        </span>
+                                        <span class="text-sm text-(--theme-modal-text)/40">{skill.type}</span>
+                                    </div>
+                                    <div class="px-4 pb-3 pt-1">
+                                        {#if skill.desc}
+                                            <RichText text={skill.desc} class="mb-3" />
                                         {/if}
-                                        {tag.name}
+                                        <div
+                                            class="bento-flat overflow-hidden rounded-lg"
+                                            style="border-color: var(--theme-divider-border);"
+                                        >
+                                            <table class="w-full text-left text-xs">
+                                                <thead
+                                                    class="bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/35"
+                                                >
+                                                    <tr>
+                                                        <th class="px-2.5 py-2 font-bold">倍率</th>
+                                                        <th class="px-2.5 py-2 font-bold">数值</th>
+                                                        <th class="px-2.5 py-2 font-bold">属性</th>
+                                                        <th class="px-2.5 py-2 font-bold">伤害类型</th>
+                                                        <th class="px-2.5 py-2 font-bold">能量 / 偏谐</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {#each skill.values as row, rowIndex (row[0] + rowIndex)}
+                                                        <tr
+                                                            class="border-t"
+                                                            style="border-color: var(--theme-divider-border);"
+                                                        >
+                                                            <td class="px-2.5 py-2 text-(--theme-modal-text)/70"
+                                                                >{row[0]}</td
+                                                            >
+                                                            <td
+                                                                class="px-2.5 py-2 font-bold tabular-nums text-(--theme-modal-text)"
+                                                                >{row[1]}</td
+                                                            >
+                                                            <td
+                                                                class="px-2.5 py-2"
+                                                                style="color: {elementColor(row[2])};"
+                                                                >{row[2] || '—'}</td
+                                                            >
+                                                            <td class="px-2.5 py-2">
+                                                                {#if damageTypeText(skill.damageTypes?.[rowIndex])}
+                                                                    <span
+                                                                        class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
+                                                                    >
+                                                                        {damageTypeText(skill.damageTypes?.[rowIndex])}
+                                                                    </span>
+                                                                {:else}
+                                                                    <span
+                                                                        class="inline-flex items-center gap-1 text-(--theme-modal-text)/25"
+                                                                    >
+                                                                        非伤害
+                                                                    </span>
+                                                                {/if}
+                                                            </td>
+                                                            <td
+                                                                class="px-2.5 py-2 text-xs tabular-nums text-(--theme-modal-text)/40"
+                                                            >
+                                                                {row[3] || '—'} / {row[4] || '—'}
+                                                            </td>
+                                                        </tr>
+                                                    {/each}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </article>
+                            {/each}
+                        </div>
+                    </section>
+
+                    {#if inherentSkills.length > 0}
+                        <section class="bento mt-3 p-4">
+                            <div class="grid gap-2">
+                                {#each inherentSkills as node, index (node.name + index)}
+                                    <article
+                                        class="bento-flat rounded-xl px-4 py-3"
+                                        style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                                    >
+                                        <div class="text-xs font-bold">{node.name}</div>
+                                        {#if node.desc}
+                                            <RichText text={node.desc} class="mt-1 text-sm" />
+                                        {/if}
+                                    </article>
+                                {/each}
+                            </div>
+                        </section>
+                    {/if}
+
+                    {#if char.statNodes.length > 0}
+                        <section class="bento mt-3 p-4">
+                            <div class="grid grid-cols-2 gap-2">
+                                {#each char.statNodes as node, index (node.name + index)}
+                                    <article
+                                        class="bento-flat rounded-xl px-4 py-3"
+                                        style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                                    >
+                                        <div class="text-xs font-bold">{node.name}</div>
+                                        {#if node.desc}
+                                            <RichText text={node.desc} class="mt-1 text-sm" />
+                                        {/if}
+                                    </article>
+                                {/each}
+                            </div>
+                        </section>
+                    {/if}
+
+                    {#if char.chains.length > 0}
+                        <section class="bento mt-3 p-4">
+                            <div class="grid gap-2">
+                                {#each char.chains as chain, index (chain.name + index)}
+                                    <article
+                                        class="bento-flat rounded-xl px-4 py-3"
+                                        style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                                    >
+                                        <div class="flex items-center gap-2">
+                                            <span
+                                                class="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-black text-(--theme-accent-text)/60"
+                                            >
+                                                S{index + 1}
+                                            </span>
+                                            <span class="text-xs font-bold">{chain.name}</span>
+                                        </div>
+                                        {#if chain.desc}
+                                            <RichText text={chain.desc} class="mt-1 text-sm" />
+                                        {/if}
+                                    </article>
+                                {/each}
+                            </div>
+                        </section>
+                    {/if}
+                {:else if info && type === 'weapon'}
+                    {@const weapon = info as WeaponInfo}
+                    <header class="bento flex items-center gap-4 p-4">
+                        <div
+                            class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
+                            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                        >
+                            <CachedImage
+                                src={icon}
+                                alt={name}
+                                class="size-20 object-contain"
+                                loading="lazy"
+                                fallback={iconFallback()}
+                            />
+                        </div>
+                        <div>
+                            <h2 class="text-3xl font-black tracking-tight">{name}</h2>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-warning-border) px-2.5 py-0.5 text-xs font-bold text-(--theme-warning-text)"
+                                >
+                                    {weapon.rarity}
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
+                                >
+                                    {weapon.type}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="ml-auto shrink-0 text-right">
+                            <div class="text-xs font-medium text-(--theme-modal-text)/45">90 级攻击</div>
+                            <div class="mt-1 text-3xl font-black tabular-nums text-(--theme-accent-text)">
+                                {weaponFallback ? '—' : weapon.lv90BaseAtk}
+                            </div>
+                        </div>
+                    </header>
+                    <section class="bento mt-3 grid gap-3 p-4">
+                        {#if weaponFallback}
+                            <div
+                                class="bento-flat flex items-center gap-2 rounded-xl px-4 py-3 text-sm text-(--theme-modal-text)/45"
+                            >
+                                <span class="one-line">详情暂不可用</span>
+                            </div>
+                        {:else}
+                            <div
+                                class="bento-flat rounded-xl px-4 py-3"
+                                style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                            >
+                                <div class="flex items-center gap-2">
+                                    <span class="one-line text-sm font-black">{weapon.substat.name}</span>
+                                    <span class="one-line text-lg font-black text-(--theme-accent-text)"
+                                        >{formatWeaponSubstat(weapon.substat.value)}</span
+                                    >
+                                </div>
+                            </div>
+                            <div
+                                class="bento-flat rounded-xl px-4 py-3"
+                                style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                            >
+                                <div class="text-sm font-black">{weapon.effect.name}</div>
+                                <RichText text={weapon.effect.desc} class="mt-2" />
+                            </div>
+                        {/if}
+                    </section>
+                {:else if info && type === 'echo'}
+                    {@const echo = info as EchoInfo}
+                    <header class="bento flex items-center gap-4 p-4">
+                        <div
+                            class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
+                            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                        >
+                            <CachedImage
+                                src={icon}
+                                alt={name}
+                                class="size-20 object-contain"
+                                loading="lazy"
+                                fallback={iconFallback()}
+                            />
+                        </div>
+                        <div>
+                            <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-accent-bg)/30 px-2.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
+                                >
+                                    {echo.cost} cost
+                                </span>
+                                {#each echo.groups as group, groupIndex (group + ':' + groupIndex)}
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
+                                    >
+                                        {group}
                                     </span>
                                 {/each}
                             </div>
-                        {/if}
-                        <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                            {#each [['生命', char.lv90BaseStats.hp], ['攻击', char.lv90BaseStats.atk], ['防御', char.lv90BaseStats.def], ['谐度增幅', char.lv90BaseStats.tuneBreakBoost]] as [label, value] (label)}
+                        </div>
+                    </header>
+                    <section class="bento mt-3 p-4">
+                        <div
+                            class="bento-flat rounded-xl px-4 py-3"
+                            style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                        >
+                            <RichText text={echo.skill.desc} />
+                            {#if echo.skill.values.length > 0}
                                 <div
-                                    class="bento-flat rounded-xl px-3 py-2.5"
-                                    style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                                    class="mt-3 overflow-hidden rounded-lg bento-flat"
+                                    style="border-color: var(--theme-divider-border);"
                                 >
-                                    <div class="text-xs font-bold tracking-[0.14em] text-(--theme-modal-text)/35">
-                                        {label}
-                                    </div>
-                                    <div class="mt-0.5 text-lg font-black tabular-nums text-(--theme-modal-text)">
-                                        {numberText(value as number)}
-                                    </div>
-                                </div>
-                            {/each}
-                        </div>
-                    </div>
-                </header>
-
-                <section class="bento mt-3 p-4">
-                    <div class="space-y-2">
-                        {#each char.skills as skill (skill.name + skill.type)}
-                            <article
-                                class="bento-flat overflow-hidden rounded-xl"
-                                style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                            >
-                                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-4 py-3">
-                                    <span class="text-lg font-black tracking-tight text-(--theme-modal-text)">
-                                        {skill.name || skill.type}
-                                    </span>
-                                    <span class="text-sm text-(--theme-modal-text)/40">{skill.type}</span>
-                                </div>
-                                <div class="px-4 pb-3 pt-1">
-                                    {#if skill.desc}
-                                        <RichText text={skill.desc} class="mb-3" />
-                                    {/if}
-                                    <div
-                                        class="bento-flat overflow-hidden rounded-lg"
-                                        style="border-color: var(--theme-divider-border);"
-                                    >
-                                        <table class="w-full text-left text-xs">
-                                            <thead class="bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/35">
-                                                <tr>
-                                                    <th class="px-2.5 py-2 font-bold">倍率</th>
-                                                    <th class="px-2.5 py-2 font-bold">数值</th>
-                                                    <th class="px-2.5 py-2 font-bold">属性</th>
-                                                    <th class="px-2.5 py-2 font-bold">伤害类型</th>
-                                                    <th class="px-2.5 py-2 font-bold">能量 / 偏谐</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {#each skill.values as row, rowIndex (row[0] + rowIndex)}
-                                                    <tr
-                                                        class="border-t"
-                                                        style="border-color: var(--theme-divider-border);"
+                                    <table class="w-full text-left text-xs">
+                                        <thead class="bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/35">
+                                            <tr
+                                                ><th class="px-2.5 py-2 font-bold">倍率</th><th
+                                                    class="px-2.5 py-2 font-bold">数值</th
+                                                ><th class="px-2.5 py-2 font-bold">属性</th><th
+                                                    class="px-2.5 py-2 font-bold">伤害类型</th
+                                                ></tr
+                                            >
+                                        </thead>
+                                        <tbody>
+                                            {#each echo.skill.values as row, rowIndex (row[0] + rowIndex)}
+                                                <tr class="border-t" style="border-color: var(--theme-divider-border);">
+                                                    <td class="px-2.5 py-2 text-(--theme-modal-text)/70">{row[0]}</td>
+                                                    <td class="px-2.5 py-2 font-bold tabular-nums">{row[1]}</td>
+                                                    <td class="px-2.5 py-2" style="color: {elementColor(row[2])};"
+                                                        >{row[2] || '—'}</td
                                                     >
-                                                        <td class="px-2.5 py-2 text-(--theme-modal-text)/70"
-                                                            >{row[0]}</td
-                                                        >
-                                                        <td
-                                                            class="px-2.5 py-2 font-bold tabular-nums text-(--theme-modal-text)"
-                                                            >{row[1]}</td
-                                                        >
-                                                        <td class="px-2.5 py-2" style="color: {elementColor(row[2])};"
-                                                            >{row[2] || '—'}</td
-                                                        >
-                                                        <td class="px-2.5 py-2">
-                                                            {#if damageTypeText(skill.damageTypes?.[rowIndex])}
-                                                                <span
-                                                                    class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
-                                                                >
-                                                                    <Icon
-                                                                        icon={damageTypeIcon(
-                                                                            skill.damageTypes?.[rowIndex]
-                                                                        )}
-                                                                        class="size-3 shrink-0"
-                                                                    />
-                                                                    {damageTypeText(skill.damageTypes?.[rowIndex])}
-                                                                </span>
-                                                            {:else}
-                                                                <span
-                                                                    class="inline-flex items-center gap-1 text-(--theme-modal-text)/25"
-                                                                >
-                                                                    <Icon
-                                                                        icon="mdi:minus-circle-outline"
-                                                                        class="size-3 shrink-0"
-                                                                    />
-                                                                    非伤害
-                                                                </span>
-                                                            {/if}
-                                                        </td>
-                                                        <td
-                                                            class="px-2.5 py-2 text-xs tabular-nums text-(--theme-modal-text)/40"
-                                                        >
-                                                            {row[3] || '—'} / {row[4] || '—'}
-                                                        </td>
-                                                    </tr>
-                                                {/each}
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                                    <td class="px-2.5 py-2">
+                                                        {#if damageTypeText(echo.skill.damageTypes?.[rowIndex])}
+                                                            <span
+                                                                class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
+                                                            >
+                                                                {damageTypeText(echo.skill.damageTypes?.[rowIndex])}
+                                                            </span>
+                                                        {:else}
+                                                            <span
+                                                                class="inline-flex items-center gap-1 text-(--theme-modal-text)/25"
+                                                            >
+                                                                非伤害
+                                                            </span>
+                                                        {/if}
+                                                    </td>
+                                                </tr>
+                                            {/each}
+                                        </tbody>
+                                    </table>
                                 </div>
-                            </article>
-                        {/each}
-                    </div>
-                </section>
-
-                {#if inherentSkills.length > 0}
-                    <section class="bento mt-3 p-4">
-                        <div class="grid gap-2">
-                            {#each inherentSkills as node, index (node.name + index)}
-                                <article
-                                    class="bento-flat rounded-xl px-4 py-3"
-                                    style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                                >
-                                    <div class="text-xs font-bold">{node.name}</div>
-                                    {#if node.desc}
-                                        <RichText text={node.desc} class="mt-1 text-sm" />
-                                    {/if}
-                                </article>
-                            {/each}
+                            {/if}
                         </div>
                     </section>
-                {/if}
-
-                {#if char.statNodes.length > 0}
-                    <section class="bento mt-3 p-4">
-                        <div class="grid grid-cols-2 gap-2">
-                            {#each char.statNodes as node, index (node.name + index)}
-                                <article
-                                    class="bento-flat rounded-xl px-4 py-3"
-                                    style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                                >
-                                    <div class="text-xs font-bold">{node.name}</div>
-                                    {#if node.desc}
-                                        <RichText text={node.desc} class="mt-1 text-sm" />
-                                    {/if}
-                                </article>
-                            {/each}
+                {:else if info && type === 'echo-set'}
+                    {@const set = info as EchoSetInfo}
+                    <header class="bento flex items-center gap-4 p-4">
+                        <div
+                            class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
+                            style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
+                        >
+                            <CachedImage
+                                src={icon}
+                                alt={name}
+                                class="size-20 object-contain"
+                                loading="lazy"
+                                fallback={iconFallback()}
+                            />
                         </div>
-                    </section>
-                {/if}
-
-                {#if char.chains.length > 0}
+                        <div>
+                            <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs font-bold tabular-nums text-(--theme-modal-text)/55"
+                                >
+                                    {Object.keys(set.bonuses).length}
+                                </span>
+                            </div>
+                        </div>
+                    </header>
                     <section class="bento mt-3 p-4">
                         <div class="grid gap-2">
-                            {#each char.chains as chain, index (chain.name + index)}
+                            {#each Object.entries(set.bonuses) as [pieces, desc] (pieces)}
                                 <article
                                     class="bento-flat rounded-xl px-4 py-3"
                                     style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
                                 >
                                     <div class="flex items-center gap-2">
                                         <span
-                                            class="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-black text-(--theme-accent-text)/60"
+                                            class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/12 px-2 py-0.5 text-xs font-black text-(--theme-accent-text)"
                                         >
-                                            <Icon icon="mdi:link-variant" class="size-3 shrink-0" />
-                                            S{index + 1}
+                                            {pieces} 件
                                         </span>
-                                        <span class="text-xs font-bold">{chain.name}</span>
                                     </div>
-                                    {#if chain.desc}
-                                        <RichText text={chain.desc} class="mt-1 text-sm" />
-                                    {/if}
+                                    <RichText text={desc} class="mt-2" />
                                 </article>
                             {/each}
                         </div>
                     </section>
                 {/if}
-            {:else if info && type === 'weapon'}
-                {@const weapon = info as WeaponInfo}
-                <header class="bento flex items-center gap-4 p-4">
-                    <div
-                        class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                    >
-                        <CachedImage
-                            src={icon}
-                            alt={name}
-                            class="size-20 object-contain"
-                            loading="lazy"
-                            fallback={iconFallback()}
-                        />
-                    </div>
-                    <div>
-                        <h2 class="text-3xl font-black tracking-tight">{name}</h2>
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-warning-border) px-2.5 py-0.5 text-xs font-bold text-(--theme-warning-text)"
-                            >
-                                <Icon icon="mdi:star" class="size-3 shrink-0" />
-                                {weapon.rarity}
-                            </span>
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
-                            >
-                                {#if weaponTypeIcons[weapon.type]}
-                                    <img
-                                        src={weaponTypeIcons[weapon.type]}
-                                        alt=""
-                                        class="size-3.5 shrink-0 object-contain"
-                                        style="filter: var(--theme-w-icon-filter)"
-                                    />
-                                {/if}
-                                {weapon.type}
-                            </span>
-                        </div>
-                    </div>
-                    <div class="ml-auto shrink-0 text-right">
-                        <div class="text-xs font-medium text-(--theme-modal-text)/45">90 级攻击</div>
-                        <div class="mt-1 text-3xl font-black tabular-nums text-(--theme-accent-text)">
-                            {weaponFallback ? '—' : weapon.lv90BaseAtk}
-                        </div>
-                    </div>
-                </header>
-                <section class="bento mt-3 grid gap-3 p-4">
-                    {#if weaponFallback}
-                        <div
-                            class="bento-flat flex items-center gap-2 rounded-xl px-4 py-3 text-sm text-(--theme-modal-text)/45"
-                        >
-                            <Icon icon="mdi:cloud-alert-outline" class="size-5 shrink-0" />
-                            <span class="one-line">详情暂不可用</span>
-                        </div>
-                    {:else}
-                        <div
-                            class="bento-flat rounded-xl px-4 py-3"
-                            style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                        >
-                            <div class="flex items-center gap-2">
-                                <Icon icon="mdi:tune-variant" class="size-4 shrink-0 text-(--theme-accent-text)" />
-                                <span class="one-line text-sm font-black">{weapon.substat.name}</span>
-                                <span class="one-line text-lg font-black text-(--theme-accent-text)"
-                                    >{formatWeaponSubstat(weapon.substat.value)}</span
-                                >
-                            </div>
-                        </div>
-                        <div
-                            class="bento-flat rounded-xl px-4 py-3"
-                            style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                        >
-                            <div class="text-sm font-black">{weapon.effect.name}</div>
-                            <RichText text={weapon.effect.desc} class="mt-2" />
-                        </div>
-                    {/if}
-                </section>
-            {:else if info && type === 'echo'}
-                {@const echo = info as EchoInfo}
-                <header class="bento flex items-center gap-4 p-4">
-                    <div
-                        class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                    >
-                        <CachedImage
-                            src={icon}
-                            alt={name}
-                            class="size-20 object-contain"
-                            loading="lazy"
-                            fallback={iconFallback()}
-                        />
-                    </div>
-                    <div>
-                        <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-accent-bg)/30 px-2.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
-                            >
-                                <Icon icon="mdi:circle-double" class="size-3 shrink-0" />
-                                {echo.cost} cost
-                            </span>
-                            {#each echo.groups as group, groupIndex (group + ':' + groupIndex)}
-                                <span
-                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs text-(--theme-modal-text)/55"
-                                >
-                                    <Icon icon="mdi:tag-outline" class="size-3 shrink-0" />
-                                    {group}
-                                </span>
-                            {/each}
-                        </div>
-                    </div>
-                </header>
-                <section class="bento mt-3 p-4">
-                    <div
-                        class="bento-flat rounded-xl px-4 py-3"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                    >
-                        <RichText text={echo.skill.desc} />
-                        {#if echo.skill.values.length > 0}
-                            <div
-                                class="mt-3 overflow-hidden rounded-lg bento-flat"
-                                style="border-color: var(--theme-divider-border);"
-                            >
-                                <table class="w-full text-left text-xs">
-                                    <thead class="bg-(--theme-input-bg) text-xs text-(--theme-modal-text)/35">
-                                        <tr
-                                            ><th class="px-2.5 py-2 font-bold">倍率</th><th
-                                                class="px-2.5 py-2 font-bold">数值</th
-                                            ><th class="px-2.5 py-2 font-bold">属性</th><th
-                                                class="px-2.5 py-2 font-bold">伤害类型</th
-                                            ></tr
-                                        >
-                                    </thead>
-                                    <tbody>
-                                        {#each echo.skill.values as row, rowIndex (row[0] + rowIndex)}
-                                            <tr class="border-t" style="border-color: var(--theme-divider-border);">
-                                                <td class="px-2.5 py-2 text-(--theme-modal-text)/70">{row[0]}</td>
-                                                <td class="px-2.5 py-2 font-bold tabular-nums">{row[1]}</td>
-                                                <td class="px-2.5 py-2" style="color: {elementColor(row[2])};"
-                                                    >{row[2] || '—'}</td
-                                                >
-                                                <td class="px-2.5 py-2">
-                                                    {#if damageTypeText(echo.skill.damageTypes?.[rowIndex])}
-                                                        <span
-                                                            class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs font-bold text-(--theme-accent-text)"
-                                                        >
-                                                            <Icon
-                                                                icon={damageTypeIcon(
-                                                                    echo.skill.damageTypes?.[rowIndex]
-                                                                )}
-                                                                class="size-3 shrink-0"
-                                                            />
-                                                            {damageTypeText(echo.skill.damageTypes?.[rowIndex])}
-                                                        </span>
-                                                    {:else}
-                                                        <span
-                                                            class="inline-flex items-center gap-1 text-(--theme-modal-text)/25"
-                                                        >
-                                                            <Icon
-                                                                icon="mdi:minus-circle-outline"
-                                                                class="size-3 shrink-0"
-                                                            />
-                                                            非伤害
-                                                        </span>
-                                                    {/if}
-                                                </td>
-                                            </tr>
-                                        {/each}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {/if}
-                    </div>
-                </section>
-            {:else if info && type === 'echo-set'}
-                {@const set = info as EchoSetInfo}
-                <header class="bento flex items-center gap-4 p-4">
-                    <div
-                        class="bento-flat flex size-24 shrink-0 items-center justify-center rounded-2xl"
-                        style="border-color: var(--theme-divider-border); background: var(--theme-input-bg);"
-                    >
-                        <CachedImage
-                            src={icon}
-                            alt={name}
-                            class="size-20 object-contain"
-                            loading="lazy"
-                            fallback={iconFallback()}
-                        />
-                    </div>
-                    <div>
-                        <h2 class="one-line text-3xl font-black tracking-tight">{name}</h2>
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full border border-(--theme-divider-border) px-2.5 py-0.5 text-xs font-bold tabular-nums text-(--theme-modal-text)/55"
-                            >
-                                <Icon icon="mdi:layers-triple-outline" class="size-3 shrink-0" />
-                                {Object.keys(set.bonuses).length}
-                            </span>
-                        </div>
-                    </div>
-                </header>
-                <section class="bento mt-3 p-4">
-                    <div class="grid gap-2">
-                        {#each Object.entries(set.bonuses) as [pieces, desc] (pieces)}
-                            <article
-                                class="bento-flat rounded-xl px-4 py-3"
-                                style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
-                            >
-                                <div class="flex items-center gap-2">
-                                    <span
-                                        class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/12 px-2 py-0.5 text-xs font-black text-(--theme-accent-text)"
-                                    >
-                                        <Icon icon="mdi:layers-outline" class="size-3 shrink-0" />
-                                        {pieces} 件
-                                    </span>
-                                </div>
-                                <RichText text={desc} class="mt-2" />
-                            </article>
-                        {/each}
-                    </div>
-                </section>
-            {/if}
-        </div>
-
-        <aside class="bento-flat w-[30rem] shrink-0 overflow-hidden rounded-xl">
-            <CodexBuffPanel {rows} {type} class="h-full" />
-        </aside>
+            </div>
+        {:else}
+            <div class="bento-flat min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl">
+                <CodexBuffPanel {rows} {type} class="h-full" />
+            </div>
+        {/if}
     </div>
 </Modal>
+
+{#if correctionOpen}
+    <Modal open layer="deep" onclose={() => (correctionOpen = false)} class="w-[min(30rem,92vw)]">
+        {#snippet title()}
+            <span class="one-line text-lg font-black tracking-tight">纠错 · {name}</span>
+        {/snippet}
+
+        <div class="flex flex-col gap-2">
+            <p class="text-sm text-(--theme-modal-text)/55">
+                选择要前往椰果工坊纠错的内容，点击后将在工坊页面中定位到对应条目。
+            </p>
+            <button
+                type="button"
+                onclick={() => correct('entity')}
+                class="bento-flat flex items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
+                style="border-color: var(--theme-divider-border);"
+            >
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-black text-(--theme-modal-text)">纠错实体信息</span>
+                    <span class="mt-0.5 block text-xs leading-relaxed text-(--theme-modal-text)/50">
+                        前往工坊编辑该{TYPE_LABELS[type]}的基础资料、技能与文案
+                    </span>
+                </span>
+            </button>
+            <button
+                type="button"
+                onclick={() => correct('buff')}
+                class="bento-flat flex items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
+                style="border-color: var(--theme-divider-border);"
+            >
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-black text-(--theme-modal-text)">纠错 Buff 集</span>
+                    <span class="mt-0.5 block text-xs leading-relaxed text-(--theme-modal-text)/50">
+                        前往工坊编辑该{TYPE_LABELS[type]}相关的 Buff 效果与条件
+                    </span>
+                </span>
+            </button>
+        </div>
+    </Modal>
+{/if}

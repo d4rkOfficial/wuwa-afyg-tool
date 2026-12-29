@@ -1,4 +1,4 @@
-// 恒谐响应（鸣潮 4.0）：真实伤害、**无视防御**。
+// 恒谐响应（鸣潮 4.0）：**无视防御**，不吃防御区。
 //
 // 与处决 / 震谐 / 骇破共用同一套基值（目标侧偏谐系数）与大部分乘区，但公式链里**没有防御区**：
 // 减防 / 穿防对它不生效，数值应与同倍率的 `tuneBreak` 恰好相差一个防御区乘子。
@@ -7,7 +7,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { computeAllViaCore } from '$lib/calc/compute-facade'
-import { FORMULAS } from '$lib/calc/core-config'
+import { FORMULAS } from '$knowledge/core'
 import type { ComputeRequest } from '$lib/calc/request.types'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { ConfigState, EchoSlotConfig } from '$lib/calc/config.types'

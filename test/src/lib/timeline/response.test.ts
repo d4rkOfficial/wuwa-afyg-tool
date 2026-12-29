@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { isResponseHit, responseKeywordOf } from '$lib/timeline/response'
+import { isResponseHit, responseKeywordOf } from '$knowledge/rules/responses'
 
 describe('responseKeywordOf：响应名去「响应」得技能行关键字', () => {
     it('三类偏谐响应都取前缀', () => {

@@ -1,6 +1,6 @@
 import type { EchoSlotConfig } from '$lib/calc/config.types'
-import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_LABELS, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
-import { ELEMENT_BONUS_MAP, ELEMENT_ORDER } from '$lib/consts/game-terms'
+import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_LABELS, SUBSTAT_OPTIONS } from '$knowledge/data/stats'
+import { ELEMENT_BONUS_MAP, ELEMENT_ORDER } from '$knowledge/data/game-terms'
 import { normalizeAnyPlanSlots } from '$lib/substat/standard'
 import type { KuroCharacterEchoes, KuroEcho } from './kuro.svelte'
 

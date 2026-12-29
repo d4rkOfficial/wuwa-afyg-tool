@@ -8,17 +8,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { formatMultiplierDisplay } from '$lib/result/styles'
-import {
-    BUFF_ACTIONS,
-    FORMULAS,
-    MULTIPLIER_ORDER,
-    MULTIPLIERS,
-    REF_SOURCES,
-    emptyPanel,
-    emptyTargetPanel,
-    formulaActionClosure
-} from '$lib/calc/core-config'
-import { DISPLAY_ONLY_ACTIONS, MULTIPLIER_META, formulaMetaOf } from '$lib/calc/display-meta'
+import { BUFF_ACTIONS, REF_SOURCES, emptyPanel, emptyTargetPanel } from '$lib/calc/core-config'
+import { FORMULAS, MULTIPLIER_ORDER, MULTIPLIERS } from '$knowledge/core'
+import { formulaActionClosure } from '$knowledge/rules/calculation'
+import { DISPLAY_ONLY_ACTIONS, MULTIPLIER_META, formulaMetaOf } from '$knowledge/display'
 
 const ALL_FORMULAS = ['direct', 'tuneBreak', 'constantTune', 'effect', 'fixed'] as const
 
@@ -137,7 +130,7 @@ describe('公式注册表：链顺序与清单', () => {
                                   : def.base.kind === 'targetStat'
                                     ? String(def.base.field)
                                     : null,
-                        critBase: def.critBase,
+                        profile: def.profile,
                         reportsDamageTypes: formulaMetaOf(id)?.reportsDamageTypes ?? false,
                         chain: def.chain.map((handle) => String(handle.id))
                     }
@@ -149,28 +142,28 @@ describe('公式注册表：链顺序与清单', () => {
 })
 
 /**
- * @desc 公式图快照。改动公式的 `base` / `critBase` / 链成员或乘子输入时，先确认这是有意的，
+ * @desc 公式图快照。改动公式的 `base` / `profile` / 链成员或乘子输入时，先确认这是有意的，
  * 再把这里同步成新值（与 `compute-golden.test.ts` 的数值快照一起构成「结构 + 数值」双基线）。
  */
 const FORMULA_MANIFEST = {
     direct: {
         base: 'panelStat',
         baseAttr: 'auto',
-        critBase: 'panel',
+        profile: 'panel',
         reportsDamageTypes: true,
         chain: ['deepen', 'bonus', 'vuln', 'resist', 'defense', 'tuneStrain', 'unison', 'final', 'special', 'crit']
     },
     tuneBreak: {
         base: 'targetStat',
         baseAttr: 'coefficient',
-        critBase: 'coefficient',
+        profile: 'coefficient',
         reportsDamageTypes: true,
         chain: ['deepen', 'vuln', 'resist', 'defense', 'tuneStrain', 'tuneBreak', 'unison', 'final', 'special', 'crit']
     },
     constantTune: {
         base: 'targetStat',
         baseAttr: 'coefficient',
-        critBase: 'coefficient',
+        profile: 'coefficient',
         reportsDamageTypes: true,
         // 4.0 恒谐：与 tune 同源，但没有防御区
         chain: ['deepen', 'vuln', 'resist', 'tuneStrain', 'tuneBreak', 'unison', 'final', 'special', 'crit']
@@ -178,14 +171,14 @@ const FORMULA_MANIFEST = {
     effect: {
         base: 'zone',
         baseAttr: 'effectCoeff',
-        critBase: 'coefficient',
+        profile: 'coefficient',
         reportsDamageTypes: true,
         chain: ['deepen', 'vuln', 'resist', 'defense', 'tuneStrain', 'tuneBreak', 'unison', 'final', 'special', 'crit']
     },
     fixed: {
         base: 'fixed',
         baseAttr: null,
-        critBase: 'panel',
+        profile: 'panel',
         reportsDamageTypes: true,
         chain: []
     }

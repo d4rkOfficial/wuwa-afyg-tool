@@ -10,7 +10,7 @@
     import SubstatPickerModal from './substat-picker-modal.svelte'
     import MainStatPickerModal from './main-stat-picker-modal.svelte'
     import RandomEnhanceModal from './random-enhance-modal.svelte'
-    import { SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+    import { SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$knowledge/data/stats'
     import { cloneSlots, planSubstatTotal, STANDARD_SUBSTAT_TOTAL } from '$lib/substat/standard'
 
     interface Props extends ComponentsProps {

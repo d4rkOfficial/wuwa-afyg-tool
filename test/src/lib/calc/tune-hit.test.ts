@@ -6,7 +6,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { buildDamageEntriesFromTimeline } from '$lib/project/calculation.store.svelte'
-import { computeAll, TUNE_COEFF_MAP } from '$lib/calc/compute'
+import { computeAllCore } from '$lib/calc/compute-facade'
+import { TUNE_COEFF_MAP } from '$knowledge/data/tune'
 import { computeAllViaCore } from '$lib/calc/compute-facade'
 import type { ComputeRequest } from '$lib/calc/request.types'
 import type { BuffInstance } from '$lib/calc/calculation.types'
@@ -133,7 +134,7 @@ describe('命中行的偏谐系数段走系数基类公式', () => {
 
     it('引擎与内核两条路径结果一致', () => {
         const [core] = computeAllViaCore(requestOf([tuneBreakBuff]))
-        const [engine] = computeAll(
+        const [engine] = computeAllCore(
             [...entries],
             [tuneBreakBuff],
             { [entries[0]!.id]: [tuneBreakBuff.id] },

@@ -14,7 +14,7 @@ export type {
     TargetFieldDef,
     TargetFieldKind
 } from './actions'
-export type { CritBase, FormulaCtx, FormulaDef, FormulaHandle, FormulaRegistry, MultiplierDef } from './formulas'
+export type { FormulaProfile, FormulaCtx, FormulaDef, FormulaHandle, FormulaRegistry, MultiplierDef } from './formulas'
 export type { CharacterPanel, TargetPanel } from './panel'
 
 export type {
@@ -23,7 +23,6 @@ export type {
     BuffEffect,
     BuffId,
     BuffRole,
-    BuffScope,
     BuffValue,
     BuffWrite,
     CalculationFormula,
@@ -36,4 +35,12 @@ export type {
     StatRef
 } from './general-table'
 
-export type { BuffContribution, CoreResult, DamageResult, MultiplierZone } from './result'
+export type { BuffContribution, CoreResult, DamageResult, MultiplierZone, TraceMode, TraceOptions } from './result'
+export { defaultEpsilonOf, partialDerivativeValues, shapleyValues, singleLossValues } from './attribution'
+export type {
+    NumericRecord,
+    PartialDerivativeOptions,
+    ShapleyOptions,
+    ShapleyResult,
+    SingleLossOptions
+} from './attribution'

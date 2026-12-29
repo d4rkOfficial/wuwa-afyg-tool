@@ -30,7 +30,7 @@
         parseWsTarget,
         setWsConnection
     } from '$lib/ws-remote/ws-remote.svelte'
-    import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
+    import { getDefaultWorkshopBase } from '$lib/api/consts'
     import {
         addWorkshop,
         getActiveWorkshopId,
@@ -566,7 +566,7 @@
             <div class="bento-flat flex min-w-0 items-center gap-3 px-3 py-2.5">
                 <Icon icon="mdi:lock-outline" class="size-4 shrink-0 text-(--theme-accent-text)" />
                 <span class="min-w-0 flex-1 truncate font-mono text-sm text-(--theme-modal-text)"
-                    >{DEFAULT_WORKSHOP_BASE}</span
+                    >{getDefaultWorkshopBase()}</span
                 >
             </div>
 

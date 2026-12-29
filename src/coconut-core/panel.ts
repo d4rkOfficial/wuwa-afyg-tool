@@ -1,6 +1,6 @@
 import type { ActionRegistry, PanelDim } from './actions'
 import type { ActionId } from './general-table'
-import type { CritBase } from './formulas'
+import type { FormulaProfile } from './formulas'
 
 export interface CharacterPanel {
     zones: Record<PropertyKey, number>
@@ -19,11 +19,11 @@ export const emptyTargetPanel = (): TargetPanel => ({ scalars: {}, maps: {}, tex
 
 export type ZoneWrite = 'add' | 'override'
 
-export const emptyPanel = (registry: ActionRegistry, critBase: CritBase = ''): CharacterPanel => {
+export const emptyPanel = (registry: ActionRegistry, profile: FormulaProfile = ''): CharacterPanel => {
     const zones: Record<PropertyKey, number> = {}
     for (const action of registry.list) {
         if (action.side !== 'character') continue
-        zones[action.id] = critBase === 'coefficient' && action.initCoeff !== undefined ? action.initCoeff : action.init
+        zones[action.id] = action.initByProfile?.[profile] ?? action.init
     }
     const base: Record<PanelDim, number> = {}
     const total: Record<PanelDim, number> = {}

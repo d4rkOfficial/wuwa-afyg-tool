@@ -53,7 +53,7 @@
 
 ## 一切皆 Buff
 
-**一切的拉表 = 伤害 + 乘区**，而**具体 Buff 影响具体乘区**。所有影响伤害的东西（面板、武器、声骸、敌人配置、公式固有乘区）都编译成 **Buff 落值**，作用表与乘子链按版本登记在 [`src/coconut-config/`](src/coconut-config)。
+**一切的拉表 = 伤害 + 乘区**，而**具体 Buff 影响具体乘区**。所有影响伤害的东西（面板、武器、声骸、敌人配置、公式固有乘区）都编译成 **Buff 落值**，作用表与乘子链按版本登记在 [`src/knowledge/core/`](src/knowledge/core)。
 
 顶层引擎的 **Buff 带条件**，带来**两点好处**：
 
@@ -64,7 +64,7 @@
 
 ## 底层计算引擎
 
-椰果工具箱底层计算引擎为 [CoconutCore](docs/coconut-core.md) 。是**纯函数伤害计算引擎**，面板、乘区、公式均可**自行注册**，适合所有战斗二游的**伤害计算与 Buff 贡献溯源**。自愿放弃版权，随意使用、二次开发、发布，无需标注出处。
+椰果工具箱底层计算引擎为 [CoconutCore](docs/coconut-core.md)，是**纯函数伤害计算引擎**，面板、乘区、公式均可**自行注册**；仓库同时提供《鸣潮》配置，用于伤害计算与 Buff 贡献溯源。自愿放弃版权，随意使用、二次开发、发布，无需标注出处。
 
 ```sh
 npm i https://github.com/d4rkOfficial/wuwa-afyg-tool/releases/download/core-v0.1.0/d4rkofficial-coconut-core-0.1.0.tgz
@@ -106,4 +106,4 @@ pnpm test:watch   # 监视重跑
 
 ## 声明
 
-[MIT 许可](LICENSE) + 原作者补充声明。
+[LICENSE（MIT 许可）](LICENSE) | [LICENSE_ADDITIONAL（原作者附加声明）](LICENSE_ADDITIONAL)。

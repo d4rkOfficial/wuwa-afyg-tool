@@ -41,7 +41,7 @@
     import type { CalcState } from '$lib/calc/calculation.types'
     import type { BuffConfigState, CalcTableState } from '$lib/types/project'
     import type { ConfigState } from '$lib/calc/config.types'
-    import { PHASE_LABELS } from '$lib/consts/game-terms'
+    import { PHASE_LABELS } from '$knowledge/data/game-terms'
     import { getRecommendedWeapons } from '$lib/api/data-cache'
     import { addToast, removeToast } from '$lib/data/toast.svelte'
     import { preloadCharElements } from '$lib/data/char-elements.svelte'

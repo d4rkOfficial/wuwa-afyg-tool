@@ -5,22 +5,27 @@
  * → `CoconutCore.compute`（内核算面板与数值）→ 用内核产出的面板/乘区物化 `ResultEntry`。
  *
  * 为什么物化还留在工具箱：`ResultEntry` 是界面契约（倍率拆解、溯源辅助、兼容列），
- * 属于 app 的展示需求，不进内核。物化**只搬字段**，不再自己算一遍数值。
+ * 属于 app 的展示需求，不进内核。物化**只搬字段**，不重算数值。
  */
 import type { ActionId, CharacterPanel, DamageResult } from '$coconut-core'
 import type { ComputeRequest } from '$lib/calc/request.types'
 import type { DamageEntry } from '$lib/calc/calculation.types'
 import type { ResultEntry } from '$lib/calc/result.types'
 import { compileProject, type CompiledEntryMeta } from '$lib/calc/compile'
-import { CRIT_MULTIPLIER_ID, FORMULAS, createCoconutCore, effectiveCritRate, formulaOf } from '$lib/calc/core-config'
-import { formulaCanCrit, multiplierZoneViewOf } from '$lib/calc/display-meta'
+import { createCoconutCore } from '$lib/calc/core-config'
+import { CRIT_MULTIPLIER_ID, DEFAULT_CHAR_LEVEL, FORMULAS, effectiveCritRate } from '$knowledge/core'
+import { formulaOf } from '$knowledge/rules/calculation'
+import { formulaCanCrit, multiplierZoneViewOf } from '$knowledge/display'
 import {
     entryResultKeyOf,
     makeStubEntry,
     resolveBase,
     skillRatioFactors,
     withExtraRatioFactor
-} from '$lib/calc/compute'
+} from '$lib/calc/entry-presentation'
+import type { ConfigState } from '$lib/calc/config.types'
+import type { EchoSlotConfig } from '$lib/calc/config.types'
+import { DEFAULT_CONDITION_PROFILE, type ConditionProfile } from '$knowledge/rules/conditions'
 
 /** @desc 乘子数组 → `id → 数值`（物化时按乘子名取值） */
 const multiplierValuesOf = (damage: DamageResult): Map<ActionId, number> =>
@@ -34,7 +39,7 @@ const productOf = (damage: DamageResult): number =>
  * @desc 单条目物化：数值字段全部取内核结果，引擎只提供公式定义（`base` 配方）与倍率因子展示。
  *
  * `resolveBase` 只用来取展示量纲（`ratioNum` / `baseUnit` / `baseAtk`）与倍率因子拆分，
- * 它的 `baseValue` 不再参与伤害（伤害用内核的 `baseValue`）。
+ * 它的 `baseValue` 只用于展示，伤害取内核的 `baseValue`。
  */
 const materialize = (entry: DamageEntry, damage: DamageResult, meta: CompiledEntryMeta): ResultEntry => {
     const def = FORMULAS[formulaOf(entry)]
@@ -51,7 +56,7 @@ const materialize = (entry: DamageEntry, damage: DamageResult, meta: CompiledEnt
         target: damage.target,
         element: damage.element,
         damageTypes: meta.damageTypes,
-        consts: { charLevel: damage.panel.zones.charLevel || 90 }
+        consts: { charLevel: damage.panel.zones.charLevel || DEFAULT_CHAR_LEVEL }
     }
     const base = resolveBase(def, entry, panel, ctx)
 
@@ -185,7 +190,7 @@ const dedupeEntries = (request: ComputeRequest) => {
     return { entries, ownerOf }
 }
 
-/** @desc 工程状态 → `ResultEntry[]`（与引擎 `computeAll` 同形状） */
+/** @desc 工程状态 → `ResultEntry[]`（与全量入口同形状） */
 export const computeAllViaCore = (request: ComputeRequest): ResultEntry[] => {
     const { entries, ownerOf } = dedupeEntries(request)
     const { meta, result } = computeWithCore({ ...request, entries })
@@ -196,7 +201,7 @@ export const computeAllViaCore = (request: ComputeRequest): ResultEntry[] => {
     })
 }
 
-/** @desc 与引擎 `computeAll` 同位置参数的入口（调用处只换 import，不改实参顺序） */
+/** @desc 与全量入口 `computeAllCore` 同位置参数的入口 */
 export const computeAllCore = (
     entries: ComputeRequest['entries'],
     buffs: ComputeRequest['buffs'],
@@ -221,3 +226,36 @@ export const computeAllCore = (
         profile,
         echoSkillText
     })
+
+/** @desc 与旧单条结算同参数的入口：只替换目标角色槽位的声骸，其余输入沿用 */
+export const computeOneEntryCore = (
+    entry: DamageEntry,
+    charIndex: number,
+    echoes: EchoSlotConfig[],
+    buffs: ComputeRequest['buffs'],
+    bindings: ComputeRequest['bindings'],
+    damageTypes: ComputeRequest['damageTypes'],
+    config: ConfigState,
+    team: ComputeRequest['team'],
+    charInfo: ComputeRequest['charInfo'],
+    weaponInfo: ComputeRequest['weaponInfo'],
+    profile: ConditionProfile = DEFAULT_CONDITION_PROFILE,
+    echoSkillText: Record<string, string> = {}
+): ResultEntry => {
+    const characters = config.characters.map((slot, index) =>
+        index === charIndex ? { ...slot, echoes: echoes as ConfigState['characters'][number]['echoes'] } : slot
+    ) as ConfigState['characters']
+    const [result] = computeAllViaCore({
+        entries: [entry],
+        buffs,
+        bindings,
+        damageTypes,
+        config: { ...config, characters },
+        team,
+        charInfo,
+        weaponInfo,
+        profile,
+        echoSkillText
+    })
+    return result!
+}

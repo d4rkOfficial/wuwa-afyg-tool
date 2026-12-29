@@ -58,7 +58,7 @@ const config = {
             id: FORMULA,
             base: { kind: 'panelStat' as const },
             chain: [ratePlusOne],
-            critBase: 'panel'
+            profile: 'panel'
         }
     ]
 }

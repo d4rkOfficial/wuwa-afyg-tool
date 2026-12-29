@@ -10,13 +10,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import {
-    computeAll,
-    createResolveMemo,
-    DEFAULT_CONDITION_PROFILE,
-    entryResultKeyOf,
-    resolveEntry
-} from '$lib/calc/compute'
+import { computeAllCore } from '$lib/calc/compute-facade'
+import { createResolveMemo, resolveEntry } from '$lib/calc/entry-resolution'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
+import { entryResultKeyOf } from '$lib/calc/entry-presentation'
 import { computeAllViaCore } from '$lib/calc/compute-facade'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -90,7 +87,7 @@ const ctxOf = (buffs: BuffInstance[], entries: readonly DamageEntry[]) => ({
 
 const comparable = (r: ReturnType<typeof resolveEntry>) => ({
     damageTypes: r.damageTypes,
-    critBase: r.critBase,
+    profile: r.profile,
     panel: r.panel,
     target: r.target,
     writes: r.writes,
@@ -174,7 +171,7 @@ describe('结果级去重：内容完全一致的条目只算一次', () => {
     const bindings = { a: ['b1'], b: ['b1'], c: ['b1'], d: ['b1'], e: ['b1'], f: ['b2'] }
     const types = { a: [], b: [], c: [], d: [], e: [], f: [] } as Record<string, string[]>
     const run = (entries: DamageEntry[]) =>
-        computeAll(entries, [bonus, nameRule], bindings, types, config, team, charInfoMap, weaponInfoMap)
+        computeAllCore(entries, [bonus, nameRule], bindings, types, config, team, charInfoMap, weaponInfoMap)
 
     const base = entryOf('a')
     // 只换 id 与时间轴块：内容完全一致 → 应复用
@@ -196,7 +193,7 @@ describe('结果级去重：内容完全一致的条目只算一次', () => {
         assert.notEqual(entryResultKeyOf(base, bindings, types), entryResultKeyOf(otherHits, bindings, types))
     })
 
-    it('computeAll：重复条目的数值完全一致，身份字段各自保留', () => {
+    it('computeAllCore：重复条目的数值完全一致，身份字段各自保留', () => {
         const [a, b, c] = run([base, dupA, dupB])
         for (const field of ['expectedPerHit', 'baseValue', 'totalDamage', 'critPerHit', 'nonCritPerHit'] as const) {
             assert.equal(b![field], a![field], `${field} 应复用同一份结果`)
@@ -208,7 +205,7 @@ describe('结果级去重：内容完全一致的条目只算一次', () => {
         assert.equal(b!.displayName, a!.displayName)
     })
 
-    it('computeAll：内容不同的条目不会被误判为重复', () => {
+    it('computeAllCore：内容不同的条目不会被误判为重复', () => {
         const [a, , , d] = run([base, dupA, dupB, other])
         assert.equal(d!.ratioNum, a!.ratioNum * 2, '倍率翻倍 → 必须单独算')
         assert.equal(d!.baseValue, a!.baseValue * 2, '基值随倍率翻倍')

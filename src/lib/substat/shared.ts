@@ -3,19 +3,21 @@ import type { ConfigState, EchoSlotConfig } from '$lib/calc/config.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
 import type { CharSubstatAnalysis, EchoContribution, ResultEntry, SubstatContribution } from '$lib/calc/result.types'
-import { cloneEchoesWithoutAllSubstats, computeAll, computeOneEntry, type ConditionProfile } from '$lib/calc/compute'
+import { cloneEchoesWithoutAllSubstats } from '$lib/substat/echo-utils'
+import { computeAllCore, computeOneEntryCore } from '$lib/calc/compute-facade'
+import { type ConditionProfile } from '$knowledge/rules/conditions'
 import { getStoredStandardPlan } from '$lib/data/substat-library.svelte'
 
 /**
  * @desc 直伤贡献分析（副词条 / Buff）的共用底座。
  *
  * 三件事只在**这一处**定义，避免各算法各写一遍而口径漂移：
- * 1. 基线：与结果页同一份 `computeAll`（同参数同配置），不是另算一遍；
- * 2. 重算：任何「移除/改动」都走 `computeOneEntry`（引擎同一实现），差值即贡献；
+ * 1. 基线：与结果页同一份 `computeAllCore`（同参数同配置），不是另算一遍；
+ * 2. 重算：任何「移除/改动」都走 `computeOneEntryCore`（同一计算核），差值即贡献；
  * 3. 装配：`CharSubstatAnalysis` / 声骸小计 / 词条类型汇总的百分比与排序口径。
  */
 
-/** @desc 引擎入参（与 `computeAll` 一一对应，只把三个 id 集合换成 Set 便于内部判定） */
+/** @desc 计算入参（与 `computeAllCore` 一一对应，只把三个 id 集合换成 Set 便于内部判定） */
 export interface AnalysisInputs {
     damageEntries: DamageEntry[]
     buffSets: BuffConf[]
@@ -31,7 +33,7 @@ export interface AnalysisInputs {
     conditionProfile: ConditionProfile
     /** @desc 声骸技能文案索引（伤害类型推导规则2）；缺省 = 规则2 不参与 */
     echoSkillText?: Record<string, string>
-    /** @desc 调用方已算好的全量引擎结果：给了就不在内部再跑一次 `computeAll`（见 `ContributionAnalysisRequest`） */
+    /** @desc 调用方已算好的全量引擎结果：给了就不在内部再跑一次 `computeAllCore`（见 `ContributionAnalysisRequest`） */
     baselineEntries?: ResultEntry[]
 }
 
@@ -119,9 +121,9 @@ export const pctOf = (value: number, base: number): number => (base > 0 ? (value
 
 /**
  * @desc 建立全队各角色的分析上下文：基线取 `inputs.baselineEntries`（结果页已经算过的那一份），
- * 没有才内部跑 `computeAll`；之后每个角色各自持有重算闭包。
+ * 没有才内部跑 `computeAllCore`；之后每个角色各自持有重算闭包。
  *
- * 复用外部结果不改变口径：同一份 `computeAll` 同参数同配置的输出，`totalsOf` 也只读它，
+ * 复用外部结果不改变口径：同一份 `computeAllCore` 同参数同配置的输出，`totalsOf` 也只读它，
  * 与内部重算逐字段相等（`test/…/analysis-runner.test.ts` 钉住这条等价）。
  *
  * 没有伤害条目的角色**仍然保留**（基线为 0）：界面按队伍槽位渲染角色页签，缺项会让页签数量跳动。
@@ -129,7 +131,7 @@ export const pctOf = (value: number, base: number): number => (base > 0 ? (value
 export const prepareAnalysis = (inputs: AnalysisInputs): CharacterDamageContext[] => {
     const allEntries =
         inputs.baselineEntries ??
-        computeAll(
+        computeAllCore(
             inputs.damageEntries,
             inputs.buffSets,
             inputs.damageEntryBuffSetIds,
@@ -160,7 +162,7 @@ export const prepareAnalysis = (inputs: AnalysisInputs): CharacterDamageContext[
             const modBindings = overrides.damageEntryBuffSetIds ?? inputs.damageEntryBuffSetIds
             let totals = zeroTotals()
             for (const de of damageEntries) {
-                const re = computeOneEntry(
+                const re = computeOneEntryCore(
                     de,
                     index,
                     modEchoes,

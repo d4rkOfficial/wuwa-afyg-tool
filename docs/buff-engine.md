@@ -22,24 +22,24 @@ DamageEntry ──┐
 BuffInstance ─┘
 ```
 
-| 概念           | 说明                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 写入键         | 作用 id（`ActionId`，字符串或 symbol）：`atkPct`、`bonusDmg`、`defPen`、`finalDmg`、`specialFinal2`…                                       |
-| 「乘区」       | 只指公式链上的乘子（增伤区、防御区、暴击区…）；Buff 能施加的东西叫**作用**                                                                 |
-| 注册表字段     | 只放内核读的（`side`、`combine`、`panel`、`overridable`、`init`、`initCoeff`、`targetField`）；展示名、分组、单位在 `calc/display-meta.ts` |
-| 装备词条       | 经 `applyEntryStatToAccum` 归一化后写入同一面板                                                                                            |
-| 面板           | `zones: Record<ActionId, number>` + `base`（白值）+ `total`（合计）；维度由 `PANEL_CONFIG.dims`（atk、hp、def）给                          |
-| 目标面板       | `TARGET_FIELDS`：`defense`、`dmgReduction`、`coefficient` 标量、`type` 文本、`resistance` 按元素分组；内核按 `kind` 分派                   |
-| 元素、类型加成 | 工具箱做法：存 `AppPanel`，写进 `bonusDmg` 后内核只认那一个作用                                                                            |
-| `ResultEntry`  | 结果页、乘区溯源、贡献分析唯一消费的数据形状；只读它，不感知引擎内部结构                                                                   |
-| 结构化真源     | `formula`（哪条公式）、`panel`（三维白值、合计、作用落值）、`multiplierZones`（乘子链）；`baseAtk` 等平铺字段是兼容层                      |
-| 乘区展示       | 结构化 `MultiplierDisplay`（`delta`、`factor`、`deltaWhenActive`）；本地化文案由界面 `formatMultiplierDisplay` 生成                        |
+| 概念           | 说明                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 写入键         | 作用 id（`ActionId`，字符串或 symbol）：`atkPct`、`bonusDmg`、`defPen`、`finalDmg`、`specialFinal2`…                                                 |
+| 「乘区」       | 只指公式链上的乘子（增伤区、防御区、暴击区…）；Buff 能施加的东西叫**作用**                                                                           |
+| 注册表字段     | 只放内核读的（`side`、`combine`、`panel`、`overridable`、`init`、`initByProfile`、`targetField`）；展示名、分组、单位在 `knowledge/display/index.ts` |
+| 装备词条       | 经 `applyEntryStatToAccum` 归一化后写入同一面板                                                                                                      |
+| 面板           | `zones: Record<ActionId, number>` + `base`（白值）+ `total`（合计）；维度由 `PANEL_CONFIG.dims`（atk、hp、def）给                                    |
+| 目标面板       | `TARGET_FIELDS`：`defense`、`dmgReduction`、`coefficient` 标量、`type` 文本、`resistance` 按元素分组；内核按 `kind` 分派                             |
+| 元素、类型加成 | 工具箱做法：存 `AppPanel`，写进 `bonusDmg` 后内核只认那一个作用                                                                                      |
+| `ResultEntry`  | 结果页、乘区溯源、贡献分析唯一消费的数据形状；只读它，不感知引擎内部结构                                                                             |
+| 结构化真源     | `formula`（哪条公式）、`panel`（三维白值、合计、作用落值）、`multiplierZones`（乘子链）；`baseAtk` 等平铺字段是兼容层                                |
+| 乘区展示       | 结构化 `MultiplierDisplay`（`delta`、`factor`、`deltaWhenActive`）；本地化文案由界面 `formatMultiplierDisplay` 生成                                  |
 
 贡献分析执行：
 
 | 项   | 说明                                                                                                        |
 | ---- | ----------------------------------------------------------------------------------------------------------- |
-| 基线 | 结果页把自己的 `computeAll` 输出经 `baselineEntries` 传入；没拿到时才内部跑一次                             |
+| 基线 | 结果页把自己的 `computeAllCore` 输出经 `baselineEntries` 传入；没拿到时才内部跑一次                         |
 | 线程 | 在 Worker（`substat-algorithms/analysis.worker.ts`）算；不可用时回退主线程分片                              |
 | 等价 | 两路径共用 `prepareContributionAnalysis` + `runContributionSteps`（`analysis-runner.test.ts` 钉住）         |
 | 克隆 | `$state` 代理派发前用 `$state.snapshot` 转纯数据；Worker 无 `localStorage`，模块顶层读存储走 `safe-storage` |
@@ -89,17 +89,15 @@ BuffInstance ─┘
 
 公式链只在 `FORMULAS` 的 `chain` 声明一次，界面可用性（`formulaActionClosure`）与溯源段（`buildDamageSegments`）都从它派生：
 
-| 公式                       | 覆盖                                 | 不吃                   | 额外   |
-| -------------------------- | ------------------------------------ | ---------------------- | ------ |
-| `direct` 直伤              | 除谐度区外的全部乘区                 | 谐度区                 | —      |
-| `tuneBreak` 处决、偏谐响应 | 除**增伤区**外的全部乘区             | **增伤区**             | 谐度区 |
-| `constantTune` 恒谐响应    | 除**增伤区**、**防御区**外的全部乘区 | **增伤区**、**防御区** | 谐度区 |
-| `effect` 效应              | 除**增伤区**外的全部乘区             | **增伤区**             | —      |
-| `fixed` 固定值             | 空链                                 | 全部                   | —      |
+| 公式                       | 乘子链                       | 说明       |
+| -------------------------- | ---------------------------- | ---------- |
+| `direct` 直伤              | 全部乘区，不含谐度区         | 含增伤区   |
+| `tuneBreak` 处决、偏谐响应 | 系数基类，不含增伤区         | 含谐度区   |
+| `constantTune` 恒谐响应    | 系数基类，不含增伤区、防御区 | 无视防御   |
+| `effect` 效应              | 系数基类，不含增伤区         | 含谐度区   |
+| `fixed` 固定值             | 空链                         | 只取固定值 |
 
-系数基类（处决、响应、效应）**只不吃增伤区**：加深区、易伤·免伤区、集谐区、终伤区、特殊区、双暴区（处决、响应另有谐度区）照常参与。增伤区排除是因为这几类条目的「加成」不属面板增伤。
-
-恒谐响应（`constantTune`，4.0）是真实伤害，在系数基类之上再去掉**防御区**：减防、穿防对它不生效，链上根本不存在该乘区（不是恒置 1）。
+系数基类（处决、偏谐响应、效应）只排除增伤区，其余乘区照常参与；恒谐响应在系数基类之上再排除防御区。增伤区对应的面板加成只属于直伤。
 
 ### 条目走哪条公式
 
@@ -131,19 +129,19 @@ BuffInstance ─┘
 
 ### 系数基类条目的双暴
 
-处决、响应、效应走 `computeTuneEntry`、`computeEffectEntry`（判据 `usesCoefficientFormula`），双暴基准 **0% / 100%**：
+系数基类条目使用 `profile: 'coefficient'`（判据 `usesCoefficientFormula`），双暴初值由 `initByProfile` 给出，基准 **0% / 100%**：
 
-| 项           | 说明                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| 面板双暴     | 不计入：基础 5%/150%、声骸与武器副词条、转模引用的面板双暴都不参与                             |
-| 只有覆盖生效 | `COEFF_OVERRIDE_ONLY_ZONE_IDS`：追加与引用一律不生效，要定双暴值必须写一条明确的**覆盖**乘区   |
-| 暴击区       | 仍为 `1 + 暴击率 × (暴击伤害 - 1)`                                                             |
-| 暴击率 0     | `canCrit=false`：结果页「暴击、不暴击」显示占位符、溯源不出暴击区段、期望=不暴击               |
-| 拉表挡勾     | `buffUsableByEntry` 把不生效乘区算不可用：追加型暴击率、暴伤 buff 在这些条目不可勾，覆盖型可勾 |
+| 项           | 说明                                                                             |
+| ------------ | -------------------------------------------------------------------------------- |
+| 面板双暴     | 不计入：基础 5%/150%、声骸与武器副词条、转模引用的面板双暴都不参与               |
+| 直接写入生效 | 追加与覆盖均直接写入；只有引用写入被 `formulaAcceptsRef` 剔除                    |
+| 暴击区       | 仍为 `1 + 暴击率 × (暴击伤害 - 1)`                                               |
+| 暴击率 0     | `canCrit=false`：结果页「暴击、不暴击」显示占位符、溯源不出暴击区段、期望=不暴击 |
+| 拉表判定     | `buffUsableByEntry` 以公式链真实输入为准；系数基类的双暴直接写入仍可勾选         |
 
 ### 等效暴击率
 
-暴击区 = `1 + 等效暴击率 × (暴击伤害 - 1)`；`effectiveCritRate`（[`src/coconut-config/multipliers.ts`](../src/coconut-config/multipliers.ts)）把面板暴击率钳在 0–100：低于 0 必不暴（乘子 1），高于 100 必暴（乘子 = 暴伤比值）。
+暴击区 = `1 + 等效暴击率 × (暴击伤害 - 1)`；`effectiveCritRate`（[`src/knowledge/core/multipliers.ts`](../src/knowledge/core/multipliers.ts)）把面板暴击率钳在 0–100：低于 0 必不暴（乘子 1），高于 100 必暴（乘子 = 暴伤比值）。
 
 `zones.critRate` 原值**不裁剪**：负值与 >100 都保留，引用读的就是原值——「暴击超过 100 的部分转暴伤」靠 `StatRef` 读 `critRate` 再减 `baseLine: 100`。结果页 `critRate` 字段是等效值（0–1），原值从 `panel.zones.critRate` 取。
 
@@ -300,16 +298,16 @@ Buff 集（`buff/library-condition`）存模板，与工程共用 `BuffRule` 形
 
 `ZoneRef` 让某乘区引用角色面板（`atkPct += 攻击白值 × pct%`、离散取整、上下限 clamp）。原则：**伤害是当下的，buff 也是当下的**。
 
-| 项             | 说明                                                                                                             |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 本条目可见面板 | 每角色槽位面板只由**绑定到本条目**的 Buff 组成：本槽用 `partialStats`，其它槽 `buildEntryPanel()` 现算（带缓存） |
-| 不泄漏         | 某角色在它自己其它条目勾的 Buff 不泄漏到本段转模读数                                                             |
-| 影响源生效     | 把「作用域指向被引用角色」的 Buff 勾到本段，它才参与该角色这一段面板计算（勾了才生效、不重复）                   |
-| 引用归属       | `0..2`=指定槽位；`-1`=出伤者（归一到 `charIndex`，直接返回本条目 `partialStats`，不作为影响源）                  |
-| 全局自动绑定   | `rebindGlobalBuffs` 还绑到「引用该作用域角色的条目」，否则队友引用主人面板时少算                                 |
-| 影响源界面     | `getPaneEffectSources` 给出改写本段所引用面板的 Buff，作为普通可勾选项出现在拉表（列名带连接图标）               |
-| 溯源           | 引用乘区展示解算后数值（`resolveRefZoneValues`），无转模规则文案                                                 |
-| v2→v3 迁移     | `bindPaneEffectSources` 把只勾在被引用角色的副作用 Buff 补勾到引用其面板的伤害段；只加不减、幂等、不按条件过滤   |
+| 项             | 说明                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 本条目可见面板 | 每角色槽位面板只由**绑定到本条目**的 Buff 组成；编译器把各槽位的装备与生效 Buff 压成 `StatRef`、`slot`、`slotProfiles`，核心按 `readDeps` 解析引用链 |
+| 不泄漏         | 某角色在它自己其它条目勾的 Buff 不泄漏到本段转模读数                                                                                                 |
+| 影响源生效     | 把「作用域指向被引用角色」的 Buff 勾到本段，它才参与该角色这一段面板计算（勾了才生效、不重复）                                                       |
+| 引用归属       | `0..2`=指定槽位；`-1`=出伤者（归一到本条目槽位，作为引用来源写进 `StatRef.sourceSlot`）                                                              |
+| 全局自动绑定   | `rebindGlobalBuffs` 还绑到「引用该作用域角色的条目」，否则队友引用主人面板时少算                                                                     |
+| 影响源界面     | `getPaneEffectSources` 给出改写本段所引用面板的 Buff，作为普通可勾选项出现在拉表（列名带连接图标）                                                   |
+| 溯源           | 引用乘区展示解算后数值（`resolveRefZoneValues`），无转模规则文案                                                                                     |
+| v2→v3 迁移     | `bindPaneEffectSources` 把只勾在被引用角色的副作用 Buff 补勾到引用其面板的伤害段；只加不减、幂等、不按条件过滤                                       |
 
 ### 数字前后缀迁移
 
@@ -327,12 +325,12 @@ Buff 集（`buff/library-condition`）存模板，与工程共用 `BuffRule` 形
 
 ## 新增「Buff 作用」步骤
 
-| 步  | 操作                                                                                                                                                                                                                                                  |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `registry/actions.ts` 的 `BUFF_ACTIONS` 加一行：`id`、`label`、`unit`、`group`、`side`、`combine`、`panel?`、`overridable`、`damageMatchable`、`init`（系数基类另给 `initCoeff`）。此后界面右栏、分区、覆盖开关、条件显隐、面板写入、三维派生自动跟上 |
-| 2   | 可被引用 → 加 `ref: { label }`；会被哪些作用改写由 `panel` 声明自动推导                                                                                                                                                                               |
-| 3   | 公式要用 → `compute.ts` 乘子算式读 `stats.zones.<id>`                                                                                                                                                                                                 |
-| 4   | 同步 share 端 `wuwa-afyg-share/src/lib/consts/buff-zones.ts` 的 `BUFF_ZONES`、`BUFF_ZONE_SECTIONS`（两端白名单一致）                                                                                                                                  |
-| 5   | `pnpm run format && lint:eslint && check && pnpm test`（`check-no-hardcoded-ids` 拦实体名字面量）                                                                                                                                                     |
+| 步  | 操作                                                                                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `knowledge/core/actions.ts` 的 `ACTIONS_1_0` 或版本块加一项：`id`、`side`、`combine`、`panel?`、`overridable`、`init`（按公式档位给 `initByProfile`），并把 id 加进 `CalcActionId`。此后注册表、公式求值与面板写入自动跟上 |
+| 2   | 可被引用 → 加进 `knowledge/core/refs.ts` 的 `REF_ACTIONS`，展示名在 `knowledge/display/index.ts` 的 `ACTION_META` 补 `refName`；会被哪些作用改写由 `panel` 声明自动推导                                                    |
+| 3   | 公式要用 → `entry-resolution.ts` 的解析与 `compile.ts` 的压表读取 `stats.zones.<id>`；界面展示在 `knowledge/display/index.ts` 补 `ACTION_META`                                                                             |
+| 4   | 同步 share 端 `wuwa-afyg-share/src/lib/consts/buff-zones.ts` 的 `BUFF_ZONES`、`BUFF_ZONE_SECTIONS`（两端白名单一致）                                                                                                       |
+| 5   | `pnpm run format && lint:eslint && check && pnpm test`（`check-no-hardcoded-ids` 拦实体名字面量）                                                                                                                          |
 
 引用（转模）默认开放：作用加 `ref` 即可被引用。目标侧作用由 `side: 'target'` 自动排除，不另设名单。

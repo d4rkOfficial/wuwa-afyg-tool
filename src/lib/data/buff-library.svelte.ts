@@ -2,13 +2,14 @@ import { browser } from '$app/environment'
 import { dbGet, dbSet } from './db'
 import { workshopDataFetch } from '$lib/api/client'
 import { getWWVersion } from '$lib/api/client-version'
-import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
-import { ZONE_MAP, ZONE_NO_REF_IDS, resolveZoneId } from '$lib/calc/calculation.consts'
+import { getDefaultWorkshopBase, isDefaultWorkshopBase } from '$lib/api/consts'
+import { ZONE_MAP, ZONE_NO_REF_IDS } from '$lib/calc/calculation.consts'
+import { resolveZoneId } from '$knowledge/rules/legacy-zones'
 import { normalizeZoneCondition } from '$lib/calc/condition'
 import { normalizeRules, rulesFromLegacyCondition } from '$lib/calc/rules'
 import { sanitizeLibraryRules, sanitizeRefOwner, type LibraryRefOwner } from '$lib/buff/library-condition'
 import type { BuffCondition, BuffRule } from '$lib/calc/calculation.types'
-import { CHAIN_MAX, REFINE_MAX } from '$lib/consts/game-terms'
+import { CHAIN_MAX, REFINE_MAX } from '$knowledge/data/game-terms'
 import { buffFolderPath, clampBuffPathName, isLeafNameValid, sanitizeLeafName } from '$lib/buff/name'
 
 export type BuffEntityType = 'character' | 'weapon' | 'echo' | '1set' | '2set' | '3set' | '4set' | '5set'
@@ -290,7 +291,7 @@ export async function loadBuffLibrary() {
     if (stored?.data && typeof stored.data === 'object' && !Array.isArray(stored.data)) {
         const cache = stored.data as BuffLibraryCache
         // 旧缓存没有 base 字段：当时只可能是默认工坊
-        if ((cache.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE) {
+        if (isDefaultWorkshopBase(cache.base)) {
             _entities = Array.isArray(cache.entities) ? cache.entities : []
             _syncedAt = Number(cache.syncedAt) || 0
             _version = typeof cache.version === 'string' ? cache.version : ''
@@ -413,7 +414,7 @@ function normalizeZones(value: unknown): BuffLibraryZone[] {
 async function persist() {
     if (!browser) return
     await dbSet(CACHE_KEY, {
-        base: DEFAULT_WORKSHOP_BASE,
+        base: getDefaultWorkshopBase(),
         version: _version,
         syncedAt: _syncedAt,
         entities: JSON.parse(JSON.stringify(_entities))

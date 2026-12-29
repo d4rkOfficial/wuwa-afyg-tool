@@ -5,8 +5,8 @@ import type {
     BuffZoneContribution,
     CharBuffAnalysis
 } from '$lib/calc/result.types'
-import { getBoundBuffSets, getTargetSideSourceBuffs, type RuleEvalDeps } from '$lib/calc/compute'
-import { actionLabel } from '$lib/calc/display-meta'
+import { getBoundBuffSets, getTargetSideSourceBuffs, type RuleEvalDeps } from '$lib/calc/entry-resolution'
+import { actionLabel } from '$knowledge/display'
 import { BUFF_PATH_SEP, buffFolderPath } from '$lib/buff/name'
 import { diffTotals, pctOf, type AnalysisInputs, type CharacterDamageContext } from './shared'
 

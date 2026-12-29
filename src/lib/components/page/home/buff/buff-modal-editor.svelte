@@ -18,7 +18,7 @@
     import type { BuffCondition, BuffConf, BuffRule, BuffZoneValue } from '$lib/calc/calculation.types'
     import { buffLeafName } from '$lib/buff/name'
     import { ZONE_MAP, ZONE_NO_REF_IDS } from '$lib/calc/calculation.consts'
-    import { actionAllowsCondition, actionLabel, actionRefLabel, actionUnit } from '$lib/calc/display-meta'
+    import { actionAllowsCondition, actionLabel, actionRefLabel, actionUnit } from '$knowledge/display'
     import { describeCondition, describeZoneConditionBadge } from '$lib/calc/condition'
     import { describeRules } from '$lib/calc/rules'
     import { mergeClass } from '$lib/utils/component-style'

@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { ROLLABLE_TYPES, simulateEnhancement } from '$lib/consts/substat-roll-data'
-    import type { EchoStat } from '$lib/types/game-data'
+    import { ROLLABLE_TYPES } from '$knowledge/data/substat-roll'
+    import { simulateEnhancement } from '$lib/utils/substat-roll'
+    import type { EchoStat } from '$knowledge/data/types'
     import type { ComponentsProps } from '$lib/types'
     import Icon from '@iconify/svelte'
     import Modal from '$lib/components/layout/modal.svelte'

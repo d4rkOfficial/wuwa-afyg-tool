@@ -1,17 +1,18 @@
 <script lang="ts">
     /**
-     * @desc 图鉴右侧 Buff 面板：按件数 / 文件夹组织，展示作用域、条件与乘区效果。
+     * @desc 图鉴 Buff 面板：角色按链、武器按阶、套装按件数分块，每个分块以标题展示双列瀑布流卡片。
      */
-    import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
-    import { actionLabel } from '$lib/calc/display-meta'
+    import { actionLabel } from '$knowledge/display'
     import { mergeClass } from '$lib/utils/component-style'
     import {
-        buffMatchesQuery,
+        groupBuffRows,
+        ownerLabelsOf,
         ruleText,
         scopeText,
         zoneConditionText,
-        zoneText,
+        zoneRefInfo,
+        zoneValueText,
         type BuffRow,
         type CodexType
     } from './codex.utils'
@@ -23,31 +24,7 @@
 
     let { rows, type, class: className, style: styleProp }: Props = $props()
 
-    let query = $state('')
-    let collapsed = $state<Record<string, boolean>>({})
-
-    interface BuffGroup {
-        key: string
-        title: string
-        rows: BuffRow[]
-    }
-
-    const filteredRows = $derived(rows.filter((row) => buffMatchesQuery(row, query)))
-
-    const groups = $derived.by<BuffGroup[]>(() => {
-        const map = new Map<string, BuffGroup>()
-        for (const row of filteredRows) {
-            const key = type === 'echo-set' ? row.piece : row.folder
-            const group = map.get(key) ?? { key, title: key, rows: [] }
-            group.rows.push(row)
-            map.set(key, group)
-        }
-        return [...map.values()]
-    })
-
-    const toggle = (key: string) => {
-        collapsed = { ...collapsed, [key]: !collapsed[key] }
-    }
+    const groups = $derived(groupBuffRows(rows, type))
 
     const scopeClass = (scope: BuffRow['buff']['scope']): string => {
         if (scope === 'self')
@@ -63,90 +40,63 @@
 </script>
 
 <div class={mergeClass(['flex min-h-0 flex-col', className])} style={styleProp}>
-    <div class="shrink-0 p-3">
-        <div class="flex items-center gap-2 px-1">
-            <Icon icon="mdi:lightning-bolt-outline" class="size-4 shrink-0 text-(--theme-accent-text)" />
-            <span class="one-line text-sm font-black tabular-nums text-(--theme-modal-text)/55"
-                >{filteredRows.length}</span
-            >
-        </div>
-        <div class="bento-flat mt-2 flex items-center gap-2 rounded-xl px-3 py-1.5">
-            <Icon icon="mdi:magnify" class="size-4 shrink-0 text-(--theme-modal-text)/30" />
-            <input
-                value={query}
-                oninput={(e) => (query = (e.target as HTMLInputElement).value)}
-                placeholder="搜索 Buff / 乘区 / 条件"
-                class="min-w-0 flex-1 bg-transparent py-1 text-sm text-(--theme-modal-text) outline-none placeholder:text-(--theme-modal-text)/30"
-            />
-        </div>
-    </div>
-
-    <div class="theme-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 pb-3">
-        {#if filteredRows.length === 0}
+    <div class="theme-scrollbar min-h-0 flex-1 overflow-y-auto p-3">
+        {#if rows.length === 0}
             <div class="flex h-40 flex-col items-center justify-center gap-2 text-sm text-(--theme-modal-text)/35">
-                <Icon icon="mdi:lightning-bolt-outline" class="size-8" />
-                {rows.length === 0 ? '工坊暂无该实体的 Buff' : '没有匹配的 Buff'}
+                工坊暂无该实体的 Buff
             </div>
         {:else}
-            {#each groups as group (group.key)}
-                <section class="bento-flat overflow-hidden rounded-xl">
-                    <button
-                        type="button"
-                        data-press=""
-                        onclick={() => toggle(group.key)}
-                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-(--theme-card-bg-hover)"
-                    >
-                        <Icon
-                            icon={collapsed[group.key] ? 'mdi:chevron-right' : 'mdi:chevron-down'}
-                            class="size-4 shrink-0 text-(--theme-modal-text)/35"
-                        />
-                        <span class="one-line min-w-0 flex-1 text-sm font-black tracking-tight">{group.title}</span>
-                        <span
-                            class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-(--theme-input-bg) px-2 py-0.5 text-xs tabular-nums text-(--theme-modal-text)/45"
-                        >
-                            <Icon icon="mdi:format-list-bulleted" class="size-3 shrink-0" />
-                            {group.rows.length}
-                        </span>
-                    </button>
-                    {#if !collapsed[group.key]}
-                        <div class="flex flex-col gap-1.5 px-2 pb-2">
+            <div class="space-y-5">
+                {#each groups as group (group.key)}
+                    <section>
+                        <div class="mb-2.5 flex items-center gap-2 px-0.5">
+                            <span
+                                class="size-1.5 shrink-0 rounded-full"
+                                style="background: var(--theme-accent-bg); box-shadow: 0 0 10px var(--theme-accent-bg);"
+                            ></span>
+                            <h3 class="one-line text-sm font-black tracking-tight text-(--theme-modal-text)">
+                                {group.title}
+                            </h3>
+                            <span class="one-line text-xs tabular-nums text-(--theme-modal-text)/35"
+                                >{group.rows.length}</span
+                            >
+                            <span class="h-px min-w-4 flex-1 bg-(--theme-divider-border)"></span>
+                        </div>
+                        <div class="columns-2 gap-x-2.5">
                             {#each group.rows as row, rowIndex (row.key + ':' + rowIndex)}
-                                <article class="bento-flat rounded-lg px-3 py-2.5">
+                                {@const labels = ownerLabelsOf(row.entityType, row.entityName)}
+                                <article
+                                    class="bento-flat mb-2.5 break-inside-avoid rounded-xl px-3 py-2.5"
+                                    style="border-color: var(--theme-divider-border); background: var(--theme-card-bg);"
+                                >
                                     <div class="flex items-start gap-2">
                                         <div class="min-w-0 flex-1">
-                                            <div class="one-line text-sm font-bold leading-5 text-(--theme-modal-text)">
+                                            <div
+                                                class="break-words text-sm font-black leading-5 tracking-tight text-(--theme-modal-text)"
+                                            >
                                                 {row.leaf}
                                             </div>
-                                            {#if type === 'echo-set'}
-                                                <div class="mt-1 flex flex-wrap items-center gap-1">
+                                            {#if row.folder !== '未分组'}
+                                                <div class="mt-1 flex min-w-0 items-center gap-1">
                                                     <span
-                                                        class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs text-(--theme-accent-text)"
+                                                        class="break-all text-xs leading-4 text-(--theme-modal-text)/40"
+                                                        title={row.folder}>{row.folder}</span
                                                     >
-                                                        <Icon icon="mdi:layers-outline" class="size-3 shrink-0" />
-                                                        {row.piece}
-                                                    </span>
-                                                    {#if row.folder !== '未分组'}
-                                                        <span class="one-line text-xs text-(--theme-modal-text)/40"
-                                                            >{row.folder}</span
-                                                        >
-                                                    {/if}
                                                 </div>
                                             {/if}
                                         </div>
                                         <div class="flex shrink-0 flex-wrap justify-end gap-1">
                                             <span
-                                                class="inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-xs {scopeClass(
+                                                class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs {scopeClass(
                                                     row.buff.scope
                                                 )}"
                                             >
-                                                <Icon icon="mdi:account-group-outline" class="size-3 shrink-0" />
                                                 {scopeText(row.buff.scope)}
                                             </span>
                                             {#if row.buff.exclusive}
                                                 <span
-                                                    class="inline-flex items-center gap-1 rounded-lg border border-(--theme-warning-border) bg-(--theme-warning-bg) px-1.5 py-0.5 text-xs text-(--theme-warning-text)"
+                                                    class="inline-flex items-center gap-1 rounded-full border border-(--theme-warning-border) bg-(--theme-warning-bg) px-1.5 py-0.5 text-xs text-(--theme-warning-text)"
                                                 >
-                                                    <Icon icon="mdi:compare-horizontal" class="size-3 shrink-0" />
                                                     互斥
                                                 </span>
                                             {/if}
@@ -154,42 +104,106 @@
                                     </div>
 
                                     {#if row.buff.zones.length > 0}
-                                        <div class="mt-2 flex flex-col gap-1.5">
+                                        <div class="mt-2.5 flex flex-col gap-1.5">
                                             {#each row.buff.zones as zone, zoneIndex (zone.zoneId + zoneIndex)}
-                                                <div class="bento-flat rounded-lg px-2.5 py-1.5">
-                                                    <div class="flex flex-wrap items-baseline gap-x-2">
+                                                {@const refInfo = zoneRefInfo(zone, labels)}
+                                                <div
+                                                    class="rounded-lg px-2.5 py-2"
+                                                    style="background: var(--theme-input-bg);"
+                                                >
+                                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                                         <span
-                                                            class="one-line text-xs font-medium text-(--theme-modal-text)/75"
+                                                            class="one-line text-xs font-bold text-(--theme-modal-text)/75"
                                                             >{actionLabel(zone.zoneId)}</span
                                                         >
-                                                        <span
-                                                            class="one-line font-black tabular-nums text-(--theme-accent-text)"
-                                                            >{zone.ref ? '引用' : zone.override ? '覆盖' : ''}
-                                                            {zone.ref
-                                                                ? ''
-                                                                : zoneText(zone).replace(
-                                                                      `${actionLabel(zone.zoneId)} `,
-                                                                      ''
-                                                                  )}</span
-                                                        >
+                                                        {#if zone.override}
+                                                            <span
+                                                                class="inline-flex shrink-0 items-center gap-1 rounded-full border border-(--theme-warning-border) bg-(--theme-warning-bg) px-1.5 py-0.5 text-xs text-(--theme-warning-text)"
+                                                            >
+                                                                覆盖
+                                                            </span>
+                                                        {/if}
+                                                        {#if refInfo}
+                                                            <span
+                                                                class="inline-flex shrink-0 items-center gap-1 rounded-full border border-(--theme-accent-border) bg-(--theme-accent-bg)/10 px-1.5 py-0.5 text-xs text-(--theme-accent-text)"
+                                                            >
+                                                                转模
+                                                            </span>
+                                                        {:else}
+                                                            <span
+                                                                class="ml-auto text-sm font-black tabular-nums text-(--theme-accent-text)"
+                                                                >{zoneValueText(zone)}</span
+                                                            >
+                                                        {/if}
                                                     </div>
-                                                    {#if zone.ref}
+
+                                                    {#if refInfo}
                                                         <div
-                                                            class="one-line mt-0.5 text-xs text-(--theme-modal-text)/45"
+                                                            class="mt-1.5 flex flex-col gap-1.5 rounded-lg border px-2.5 py-2"
+                                                            style="border-color: color-mix(in srgb, var(--theme-accent-bg) 24%, var(--theme-divider-border)); background: color-mix(in srgb, var(--theme-accent-bg) 5%, transparent);"
                                                         >
-                                                            {zoneText(zone)}
+                                                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                                                <span
+                                                                    class="inline-flex min-w-0 items-center gap-1 rounded-md bg-(--theme-card-bg) px-1.5 py-0.5 text-(--theme-modal-text)/75"
+                                                                >
+                                                                    <span class="one-line min-w-0"
+                                                                        >{refInfo.owner} · {refInfo.sourceLabel}</span
+                                                                    >
+                                                                </span>
+                                                                <span class="shrink-0 text-(--theme-accent-text)"
+                                                                    >→</span
+                                                                >
+                                                                <span
+                                                                    class="inline-flex min-w-0 items-center gap-1 rounded-md bg-(--theme-accent-bg) px-1.5 py-0.5 font-bold text-(--theme-accent-text-on-bg)"
+                                                                >
+                                                                    <span class="one-line min-w-0"
+                                                                        >{refInfo.targetLabel}</span
+                                                                    >
+                                                                </span>
+                                                            </div>
+                                                            <div class="flex flex-wrap gap-1">
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 rounded-md bg-(--theme-accent-bg)/12 px-1.5 py-0.5 text-xs font-bold tabular-nums text-(--theme-accent-text)"
+                                                                >
+                                                                    {#if refInfo.mode === 'discrete'}
+                                                                        离散 每 {refInfo.divisor}{refInfo.sourceUnit}
+                                                                        → {refInfo.multiplier}{refInfo.targetUnit}
+                                                                    {:else}
+                                                                        线性 {refInfo.pct}%
+                                                                    {/if}
+                                                                </span>
+                                                                {#if refInfo.threshold !== undefined}
+                                                                    <span
+                                                                        class="inline-flex items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/55"
+                                                                    >
+                                                                        超过 {refInfo.threshold}{refInfo.sourceUnit}
+                                                                        的部分
+                                                                    </span>
+                                                                {/if}
+                                                                {#if refInfo.lower !== undefined}
+                                                                    <span
+                                                                        class="inline-flex items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/55"
+                                                                    >
+                                                                        下限 {refInfo.lower}{refInfo.targetUnit}
+                                                                    </span>
+                                                                {/if}
+                                                                {#if refInfo.upper !== undefined}
+                                                                    <span
+                                                                        class="inline-flex items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/55"
+                                                                    >
+                                                                        上限 {refInfo.upper}{refInfo.targetUnit}
+                                                                    </span>
+                                                                {/if}
+                                                            </div>
                                                         </div>
                                                     {/if}
+
                                                     {#if zoneConditionText(zone).length > 0}
-                                                        <div class="mt-1 flex flex-wrap gap-1">
+                                                        <div class="mt-1.5 flex flex-wrap gap-1">
                                                             {#each zoneConditionText(zone) as text (text)}
                                                                 <span
                                                                     class="inline-flex max-w-full items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs text-(--theme-modal-text)/50"
                                                                 >
-                                                                    <Icon
-                                                                        icon="mdi:filter-outline"
-                                                                        class="size-3 shrink-0"
-                                                                    />
                                                                     <span class="one-line">{text}</span>
                                                                 </span>
                                                             {/each}
@@ -208,10 +222,9 @@
                                         <div class="mt-2 flex flex-wrap gap-1">
                                             {#each row.buff.rules as rule, ruleIndex (ruleIndex)}
                                                 <span
-                                                    class="inline-flex max-w-full items-center gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs leading-4 text-(--theme-modal-text)/55"
+                                                    class="inline-flex max-w-full items-start gap-1 rounded-md border border-(--theme-divider-border) px-1.5 py-0.5 text-xs leading-4 text-(--theme-modal-text)/65"
                                                 >
-                                                    <Icon icon="mdi:filter-cog-outline" class="size-3 shrink-0" />
-                                                    <span class="one-line">{ruleText(rule)}</span>
+                                                    <span class="min-w-0 break-words">{ruleText(rule, labels)}</span>
                                                 </span>
                                             {/each}
                                         </div>
@@ -219,9 +232,9 @@
                                 </article>
                             {/each}
                         </div>
-                    {/if}
-                </section>
-            {/each}
+                    </section>
+                {/each}
+            </div>
         {/if}
     </div>
 </div>

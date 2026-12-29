@@ -1,5 +1,6 @@
 import { browser } from '$app/environment'
 import { DEFAULT_WORKSHOP_BASE, SHARE_BASE } from '$lib/api/consts'
+import { DEV_WORKSHOP_BASE, getDefaultWorkshopBase, isDevWorkshopFallback } from '$lib/api/consts'
 import { dbGet, dbSet } from './db'
 
 export interface WorkshopInstance {
@@ -78,6 +79,23 @@ const ensureAllTitles = async (): Promise<void> => {
     await persist()
 }
 
+/** @desc 开发态本地工坊不可用时，把当前选中的本地分享源切到线上工坊 */
+export function handleDevWorkshopFallback(): void {
+    if (!isDevWorkshopFallback()) return
+    const current = instances.find((instance) => instance.id === activeId)
+    if (!current || normalizeUrl(current.url) !== normalizeUrl(DEV_WORKSHOP_BASE)) return
+    const online = instances.find((instance) => normalizeUrl(instance.url) === normalizeUrl(SHARE_BASE))
+    if (online) {
+        activeId = online.id
+    } else {
+        const id = `ws-${Date.now()}`
+        instances = [...instances, { id, url: SHARE_BASE }]
+        activeId = id
+    }
+    void persist()
+    void ensureTitle(activeId)
+}
+
 export async function loadWorkshop() {
     if (!browser) return
     const saved = await dbGet<{ instances: WorkshopInstance[]; activeId: string; onlineShareAdded?: boolean }>(KEY)
@@ -92,6 +110,7 @@ export async function loadWorkshop() {
             void persist()
         }
     }
+    handleDevWorkshopFallback()
     // 标题抓取是网络请求：读盘返回后后台补齐，不阻塞启动序列
     void ensureAllTitles()
 }
@@ -102,7 +121,7 @@ export function getWorkshopInstances(): WorkshopInstance[] {
 
 /** @desc 游戏数据固定工坊（开发态本地、线上椰果工坊），不受分享源切换影响 */
 export function getGameWorkshopUrl(): string {
-    return DEFAULT_WORKSHOP_BASE
+    return getDefaultWorkshopBase()
 }
 
 export function getActiveWorkshopUrl(): string {
@@ -115,7 +134,9 @@ export function getActiveWorkshopId(): string {
 
 /** @desc 分享源：仅工程广场、分享、下载、工坊 iframe 使用当前选中工坊；游戏数据 / Buff 集 / 标准词条固定默认工坊 */
 export function getShareBase(): string {
-    return getActiveWorkshopUrl()
+    const active = getActiveWorkshopUrl()
+    if (isDevWorkshopFallback() && normalizeUrl(active) === normalizeUrl(DEV_WORKSHOP_BASE)) return SHARE_BASE
+    return active
 }
 
 export async function setActiveWorkshop(id: string) {

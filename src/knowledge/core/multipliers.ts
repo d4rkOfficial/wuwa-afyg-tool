@@ -5,7 +5,7 @@
  * 具体顺序由 `formulas.ts` 的版本序决定（内核要求「链序 = 注册序」）。
  */
 import { defineFormula } from '$coconut-core/formulas'
-import { DEFAULT_CHAR_LEVEL } from './data'
+import { DEFAULT_CHAR_LEVEL } from './panel'
 
 /** @desc 防御区：防御减伤公式（注册层自己的数学，内核不认识它） */
 const computeDefMulti = (defense: number, defPen: number, defDown: number, charLevel: number): number => {
@@ -152,8 +152,3 @@ export const MULTIPLIERS = {
 } as const
 
 export type MultiplierId = keyof typeof MULTIPLIERS
-
-/** @desc 暴击乘子 id（「不暴击」链路要排除它） */
-export const CRIT_MULTIPLIER_ID = 'crit'
-
-export const CRIT_ACTION_IDS: readonly (string | symbol)[] = MULTIPLIERS.crit.inputs

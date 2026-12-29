@@ -9,7 +9,7 @@
         "package:standalone": "node scripts/build-standalone.mjs",
         "preview": "vite preview",
         "prepare": "svelte-kit sync || echo ''",
-        "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && node scripts/check-mdi-icons.mjs && node scripts/check-surfaces.mjs && node scripts/check-components.mjs && node scripts/check-scrollbar.mjs && node scripts/check-theme-colors.mjs && node scripts/check-ui-tokens.mjs && node scripts/generate-components-doc.mjs --check && node scripts/generate-tools-doc.mjs --check && node scripts/check-motion.mjs && node scripts/check-no-hardcoded-ids.mjs && node scripts/check-calc-core.mjs",
+        "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && node scripts/check-mdi-icons.mjs && node scripts/check-surfaces.mjs && node scripts/check-components.mjs && node scripts/check-scrollbar.mjs && node scripts/check-theme-colors.mjs && node scripts/check-ui-tokens.mjs && node scripts/generate-components-doc.mjs --check && node scripts/generate-tools-doc.mjs --check && node scripts/check-motion.mjs && node scripts/check-no-hardcoded-ids.mjs && node scripts/check-calc-core.mjs && node scripts/check-knowledge.mjs",
         "check:theme-colors": "node scripts/check-theme-colors.mjs",
         "check:ui-tokens": "node scripts/check-ui-tokens.mjs",
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -33,7 +33,8 @@
         "check:core": "node scripts/check-calc-core.mjs",
         "build:core": "node scripts/build-calc-lib.mjs",
         "release:core": "node scripts/release-calc-core.mjs",
-        "release:config": "node scripts/release-calc-config.mjs"
+        "release:config": "node scripts/release-calc-config.mjs",
+        "check:knowledge": "node scripts/check-knowledge.mjs"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",

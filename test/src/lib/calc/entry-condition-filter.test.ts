@@ -2,12 +2,13 @@
 // 伤害条目不匹配，绝不能把加成算进这条伤害里。
 //
 // 典型症状（用户报告）：带「普攻」条件的加成，被「共鸣技能类型」的伤害吃了。
-// 这里直接跑完整引擎 computeOneEntry，用 finalDamage 数值对比来证明过滤真的生效，
+// 这里直接跑完整引擎 computeOneEntryCore，用 finalDamage 数值对比来证明过滤真的生效，
 // 而不是只读代码/只测判定函数。
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE, type ConditionProfile } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE, type ConditionProfile } from '$knowledge/rules/conditions'
 import type { BuffInstance, BuffRule, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
@@ -71,7 +72,7 @@ const damageWith = (
     const damageEntryDamageTypes: Record<string, string[]> = damageTypes.length > 0 ? { [ENTRY_ID]: damageTypes } : {}
     const damageEntryBuffSetIds: Record<string, string[]> =
         buffs.length > 0 ? { [ENTRY_ID]: buffs.map((b) => b.id) } : {}
-    const result = computeOneEntry(
+    const result = computeOneEntryCore(
         entry,
         0,
         [emptyEcho(), emptyEcho(), emptyEcho(), emptyEcho(), emptyEcho()],

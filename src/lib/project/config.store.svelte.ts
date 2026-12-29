@@ -1,7 +1,7 @@
 import type { ConfigState, EchoSlotConfig } from '$lib/calc/config.types'
 import { defaultConfig, totalCost } from './config.consts'
 import { cloneSlots, normalizeAnyPlanSlots } from '$lib/substat/standard'
-import { SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+import { SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$knowledge/data/stats'
 import { addToast } from '$lib/data/toast.svelte'
 
 let _config = $state<ConfigState>(defaultConfig())

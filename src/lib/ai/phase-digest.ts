@@ -13,7 +13,7 @@
  * 工具侧只负责取数，措辞与排版集中在这里，避免同一阶段在不同工具里两种口径。
  */
 import type { DamageBlock, OpBlock, RefLine } from '$lib/calc/timeline.types'
-import { isEffectEntry, isTuneFormula } from '$lib/calc/core-config'
+import { isEffectEntry, isTuneFormula } from '$knowledge/rules/calculation'
 import type { DamageEntry } from '$lib/calc/calculation.types'
 import { autoConfigureTimings } from '$lib/timeline/ref-line-timing'
 import { shortKeyOf } from './short-key'

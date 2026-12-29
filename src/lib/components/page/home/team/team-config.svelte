@@ -22,7 +22,7 @@
     import SetPicker from '$lib/components/page/home/team/pickers/set-picker.svelte'
     import TeamCardWide from '$lib/components/page/home/team/team-card-wide.svelte'
     import TeamCardStack from '$lib/components/page/home/team/team-card-stack.svelte'
-    import { HECATE_ECHO } from '$lib/consts/game-terms'
+    import { HECATE_ECHO } from '$knowledge/data/game-terms'
     import type { ComponentsProps } from '$lib/types'
     import { mergeClass } from '$lib/utils/component-style'
     import { totalPiecesOf } from '$lib/utils/set-selection'

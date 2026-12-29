@@ -1,14 +1,13 @@
-import type { EchoStat } from '$lib/types/game-data'
-import type { SubstatLabel } from './stat-data'
+import type { SubstatLabel } from './stats'
 
 // ── tier probability pool ──
 
-interface TierPool {
+export interface TierPool {
     value: number
     prob: number
 }
 
-interface SubstatRollPool {
+export interface SubstatRollPool {
     tierPools: TierPool[]
     cumulative: number[]
     unit: string
@@ -25,7 +24,7 @@ function makePool(tiers: TierPool[]): SubstatRollPool {
 }
 
 // all 13 substat types with their tier probability pools
-const POOLS: Record<SubstatLabel, SubstatRollPool> = {
+export const SUBSTAT_ROLL_POOLS: Record<SubstatLabel, SubstatRollPool> = {
     暴击率: makePool([
         { value: 6.3, prob: 23.33 },
         { value: 6.9, prob: 23.33 },
@@ -150,50 +149,4 @@ const POOLS: Record<SubstatLabel, SubstatRollPool> = {
     ])
 } as const
 
-export const ROLLABLE_TYPES: SubstatLabel[] = Object.keys(POOLS) as SubstatLabel[]
-
-// ── weighted tier roll ──
-
-function rollTier(pool: SubstatRollPool): number {
-    const r = Math.random() * 100
-    for (let i = 0; i < pool.cumulative.length; i++) {
-        if (r < pool.cumulative[i]) return pool.tierPools[i].value
-    }
-    return pool.tierPools[pool.tierPools.length - 1].value
-}
-
-// ── shuffle (Fisher-Yates) ──
-
-function shuffle<T>(arr: T[]): T[] {
-    const a = [...arr]
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[a[i], a[j]] = [a[j], a[i]]
-    }
-    return a
-}
-
-// ── check if array contains all target types ──
-
-function containsAllTargets(substats: EchoStat[], targets: string[]): boolean {
-    const present = new Set(substats.map((s) => s.type))
-    return targets.every((t) => present.has(t))
-}
-
-// ── simulate enhancement ──
-
-export function simulateEnhancement(targetTypes: string[]): { substats: EchoStat[]; attempts: number } {
-    let attempts = 0
-    while (true) {
-        attempts++
-        const picked = shuffle(ROLLABLE_TYPES).slice(0, 5)
-        const substats: EchoStat[] = picked.map((type) => {
-            const pool = POOLS[type]
-            const value = rollTier(pool)
-            return { type, value, unit: pool.unit }
-        })
-        if (containsAllTargets(substats, targetTypes)) {
-            return { substats, attempts }
-        }
-    }
-}
+export const ROLLABLE_TYPES: SubstatLabel[] = Object.keys(SUBSTAT_ROLL_POOLS) as SubstatLabel[]

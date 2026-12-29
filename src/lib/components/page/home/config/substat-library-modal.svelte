@@ -44,7 +44,7 @@
         requestKuroSettings,
         waitForKuroLogin
     } from '$lib/kuro-app/kuro.svelte'
-    import { ELEMENT_ORDER } from '$lib/consts/game-terms'
+    import { ELEMENT_ORDER } from '$knowledge/data/game-terms'
     import { compareRoverStarName, groupInOrder } from '$lib/utils/grouping'
     import { syncSubstatPlansFromKuro } from '$lib/kuro-app/kuro-sync.svelte'
     import { mergeComponentsStyle } from '$lib/utils/component-style'

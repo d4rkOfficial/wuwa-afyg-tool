@@ -8,7 +8,7 @@ import type {
     CharSubstatAnalysis,
     ResultEntry
 } from '$lib/calc/result.types'
-import { DEFAULT_CONDITION_PROFILE, type ConditionProfile } from '$lib/calc/compute'
+import { DEFAULT_CONDITION_PROFILE, type ConditionProfile } from '$knowledge/rules/conditions'
 import type { AlgorithmId } from './types'
 import { getAlgorithm, ALGORITHMS_INFO } from '$lib/substat'
 import { prepareAnalysis, type AnalysisInputs, type CharacterDamageContext } from './shared'
@@ -41,9 +41,9 @@ export interface ContributionAnalysisRequest {
     /** @desc 主线程已解析好的声骸技能文案：compute 内部会读它做伤害类型推导，必须与主线程一致 */
     echoSkillText: Record<string, string>
     /**
-     * @desc 调用方已经算好的全量引擎结果（结果页的 `computeAll` 输出）。
+     * @desc 调用方已经算好的全量计算结果（结果页的 `computeAllCore` 输出）。
      *
-     * 给了就不在 `prepareAnalysis` 里再跑一次 `computeAll` —— 基线本来就只有这一份口径，
+     * 给了就不在 `prepareAnalysis` 里再跑一次 `computeAllCore` —— 基线本来就只有这一份口径，
      * 同参数重算一遍纯属重复劳动。不给（AI / WS / 单独跑分析）时照常内部算。
      */
     baselineEntries?: ResultEntry[]

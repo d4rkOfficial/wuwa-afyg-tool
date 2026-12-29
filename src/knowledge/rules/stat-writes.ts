@@ -3,8 +3,8 @@
  *
  * 内核不认识词条名：编译期在这里把 label 解析成作用 id（元素/类型加成再折成 per-伤害的 `bonusDmg`）。
  */
-import { ELEMENT_BONUS_MAP, TYPE_BONUS_MAP } from '$lib/consts/game-terms'
-import type { PanelDim } from '$lib/calc/core-config'
+import type { PanelDim } from '$coconut-core'
+import { ELEMENT_BONUS_MAP, TYPE_BONUS_MAP } from '../data/game-terms'
 
 /** @desc 倍率串的基准后缀 → 面板维度（语料只活在工具箱：内核收的是纯倍数 + 维度 id） */
 export const BASE_SUFFIXES: readonly (readonly [string, PanelDim])[] = [

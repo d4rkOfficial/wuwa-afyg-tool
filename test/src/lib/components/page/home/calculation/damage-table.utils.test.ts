@@ -20,7 +20,8 @@ import {
     cellBlockReasonOf,
     zoneUsableByNonDirect
 } from '$lib/components/page/home/calculation/damage-table.utils'
-import { buffContributesToEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { buffContributesToEntry } from '$lib/calc/entry-resolution'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import type { BuffCondition, BuffInstance, BuffRule, BuffZoneValue, DamageEntry } from '$lib/calc/calculation.types'
 
 const effectEntry: DamageEntry = {
@@ -83,7 +84,7 @@ const condZone = (zoneId: BuffZoneValue['zoneId'], value: number, condition: Buf
 
 const buff = (zones: BuffZoneValue[]): BuffInstance => ({ id: 'b1', name: '测试buff', zones, scope: 'all' })
 
-/** @desc 引擎的乘区条件上下文（`computeAll` 的 `zoneCtx` 就是这两项）+ 拉表的条件判定，两侧一起比 */
+/** @desc 引擎的乘区条件上下文（`computeAllCore` 的 `zoneCtx` 就是这两项）+ 拉表的条件判定，两侧一起比 */
 const conditionAgrees = (bs: BuffInstance, entry: DamageEntry): { ui: boolean; engine: boolean } => {
     const damageTypes = buildDamageTypesByEntry([entry], {}, {}, {}).get(entry.id)
     return {
@@ -234,7 +235,7 @@ describe('cellBlockReasonOf：不可勾的原因分层', () => {
     })
 })
 
-// 恒谐响应（4.0）的真实伤害口径：公式链上没有防御区，减防 / 穿防类 Buff 不该出现在它的可勾集合里
+// 恒谐响应（4.0）无视防御：公式链上没有防御区，减防、穿防类 Buff 不该出现在它的可勾集合里
 // （否则是「勾得上、数值毫无变化」的假可勾）。
 describe('恒谐条目：防御区不在公式链上', () => {
     const constantTuneEntry: DamageEntry = {

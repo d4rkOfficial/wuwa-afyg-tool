@@ -11,7 +11,7 @@
 import type { BuffInstance, BuffTreeNode, BuffTreeState, CalcState } from '$lib/calc/calculation.types'
 import type { UnsavedChangeItem } from '$lib/types/unsaved-change'
 import { classifyBuffScope } from '$lib/calc/calculation.consts'
-import { actionLabel, actionUnit } from '$lib/calc/display-meta'
+import { actionLabel, actionUnit } from '$knowledge/display'
 
 // ── 小工具 ──
 

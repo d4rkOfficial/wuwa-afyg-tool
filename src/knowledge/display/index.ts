@@ -5,10 +5,12 @@
  * 内核只按 id 定位；展示与调用方能力全部留在这里，按 id 取（`ACTION_META` / `MULTIPLIER_META` / `FORMULA_META`）。
  *
  * 三张表都用「完整键」声明（`Record<CalcActionId, …>` 等），少一个 id 或多一个 id 都是类型错误，
- * 因此与注册层 `core-config.ts` 天然同步。
+ * 因此与核心配置 `knowledge/core` 天然同步。
  */
 import type { CharacterPanel, FormulaCtx, FormulaId } from '$coconut-core'
-import type { CalcActionId, FormulaKey, MultiplierId } from './core-config'
+import type { CalcActionId } from '../core/actions'
+import type { FormulaKey } from '../core/formulas'
+import type { MultiplierId } from '../core/multipliers'
 
 // ─────────────────────────── 乘区展示形态 ───────────────────────────
 
@@ -43,7 +45,7 @@ export interface ActionMeta {
     internal?: true
     /** 允许按伤害条件匹配 */
     damageMatchable?: true
-    /** 该作用作为引用来源时的展示名（引用来源的注册在 `core-config.ts` 的 `REF_ACTIONS`） */
+    /** 该作用作为引用来源时的展示名（引用来源的注册在 `knowledge/core/refs.ts` 的 `REF_ACTIONS`） */
     refName?: string
 }
 
@@ -179,7 +181,7 @@ export const multiplierDisplayOf = (id: FormulaId, value: number, ctx: FormulaCt
 /**
  * @desc 内核乘区明细 → 界面乘区明细：补上展示名与展示形态。
  *
- * 内核只给 `{ id, value }`，展示数据一律在这里按 id 查；两处调用（旧引擎 / 门面物化）共用同一份口径。
+ * 内核只给 `{ id, value }`，展示数据一律在这里按 id 查；编译器与门面物化共用同一份口径。
  */
 export const multiplierZoneViewOf = (
     zone: { id: FormulaId; value: number },
@@ -215,7 +217,7 @@ export const FORMULA_META: Record<FormulaKey, FormulaMeta> = {
         ratioBoosts: ['extraRatio']
     },
     tuneBreak: {
-        label: '处决 / 偏谐响应',
+        label: '谐度破坏、震谐响应和骇破响应',
         canCrit: coeffCanCrit,
         critFallback: 'expected',
         reportsDamageTypes: true,

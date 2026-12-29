@@ -12,7 +12,7 @@
  */
 
 import type { BuffInstance, BuffRule, EnemyTypeKind, ZoneCompareId, ZoneCompareOp } from './calculation.types'
-import { CHAIN_MAX, REFINE_MAX } from '$lib/consts/game-terms'
+import { CHAIN_MAX, REFINE_MAX } from '$knowledge/data/game-terms'
 
 export { CHAIN_MAX, REFINE_MAX }
 

@@ -2,7 +2,7 @@
 import { tick } from 'svelte'
 import { defineTool } from './registry'
 import { summarizeDamageByCharacter } from '$lib/ai/result-summary'
-import { computeAllCore as computeAll } from '$lib/calc/compute-facade'
+import { computeAllCore } from '$lib/calc/compute-facade'
 import {
     getAllDamageEntries,
     getCalcState,
@@ -70,7 +70,7 @@ async function buildComputeContext(projectId?: string) {
     const damageEntries = projectId
         ? buildDamageEntriesFromTimeline(timeline, p.team, calc.damageEntryDisplayNames)
         : getAllDamageEntries()
-    const entries = computeAll(
+    const entries = computeAllCore(
         damageEntries,
         calc.buffSets,
         calc.damageEntryBuffSetIds,

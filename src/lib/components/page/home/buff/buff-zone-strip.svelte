@@ -6,7 +6,7 @@
     import type { ComponentsProps } from '$lib/types'
     import type { BuffZoneValue } from '$lib/calc/calculation.types'
     import { ZONE_SECTION_VIEWS } from '$lib/calc/calculation.consts'
-    import { actionLabel } from '$lib/calc/display-meta'
+    import { actionLabel } from '$knowledge/display'
     import { mergeClass } from '$lib/utils/component-style'
 
     interface Props extends ComponentsProps {

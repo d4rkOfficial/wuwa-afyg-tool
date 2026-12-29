@@ -66,8 +66,8 @@ export default tseslint.config(
     // ═══════════════════════════════════════════════════════════════
     // 范围：src/lib 下不含 Runes store 的纯逻辑 TypeScript
     //   - calc/   计算引擎  - api/   API 层  - utils/  工具函数
-    //   - consts/ 常量      - types/ 类型   - ai/generate 生成逻辑
-    //   - ai/tools AI 工具
+    //   - types/  类型      - ai/generate 生成逻辑  - ai/tools AI 工具
+    //   - src/knowledge 下的游戏知识文件
     // 另加**按文件名约定**的纯逻辑文件（AGENTS §2 的就近放置产物）：
     //   - src/routes/**/*.{utils,consts,types}.ts       路由级工具/常量/类型
     //   - src/lib/components/**/*.{utils,consts,types}.ts 组件级工具/常量/类型
@@ -82,10 +82,10 @@ export default tseslint.config(
     {
         name: 'functional-preference / pure-logic layer',
         files: [
-            'src/coconut-config/**/*.ts',
+            'src/knowledge/**/*.ts',
+            'src/lib/calc/**/*.ts',
             'src/lib/api/**/*.ts',
             'src/lib/utils/**/*.ts',
-            'src/lib/consts/**/*.ts',
             'src/lib/types/**/*.ts',
             'src/lib/ai/generate/**/*.ts',
             'src/lib/ai/tools/**/*.ts',

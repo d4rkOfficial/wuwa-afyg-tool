@@ -11,8 +11,8 @@
 //   - ② 逐文件字面量计数是**棘轮**：基线为实测站点，只许下降；新增即失败，减少则提示下调基线。
 //   - 永久豁免放在 EXEMPT，逐条注明理由，不静默忽略。
 //
-// 为什么必须由机器保证：`compute.ts` 与 `damage-trace.ts` 里同一个乘区的标签、条件、来源收集器是
-// 三份手抄本（本次调查实测已漂移：抽自 `docs` 的「防御区 / 免伤区」顺序两处不一致）。人肉同步挡不住。
+// 为什么必须由机器保证：计算与溯源里同一个乘区的标签、条件、来源收集器容易分散在多个文件，
+// 人工同步难以保证一致。
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, extname } from 'node:path'
 
@@ -137,14 +137,17 @@ const ENTITY_IDS = [
 
 /** @desc ① 自检的搜索范围：这些文件里必须能找到 ENTITY_IDS 的每一项 */
 const REGISTRY_SOURCES = [
-    'src/coconut-config/data.ts',
-    'src/lib/calc/stat-writes.ts',
+    'src/knowledge/core/actions.ts',
+    'src/knowledge/core/panel.ts',
+    'src/knowledge/core/refs.ts',
+    'src/knowledge/core/profiles.ts',
+    'src/knowledge/rules/stat-writes.ts',
     'src/lib/calc/core-config.ts',
-    'src/lib/calc/display-meta.ts',
+    'src/knowledge/display/index.ts',
     'src/lib/calc/calculation.consts.ts',
     'src/lib/calc/rules.ts',
-    'src/lib/consts/game-terms.ts',
-    'src/lib/consts/stat-data.ts'
+    'src/knowledge/data/game-terms.ts',
+    'src/knowledge/data/stats.ts'
 ]
 
 // ────────────────────────────── 扫描范围与基线 ──────────────────────────────
@@ -154,9 +157,7 @@ const REGISTRY_SOURCES = [
  * 后续阶段会收敛成 `src/lib/calc/registry/**` 下的若干注册域。
  */
 const REGISTRY = new Set([
-    'src/lib/calc/stat-writes.ts',
     'src/lib/calc/core-config.ts',
-    'src/lib/calc/display-meta.ts',
     'src/lib/calc/calculation.consts.ts',
     'src/lib/calc/calculation.types.ts',
     'src/lib/calc/rules.ts'
@@ -196,12 +197,13 @@ const SCAN_DIRS = [
 const BASELINE = new Map(
     Object.entries({
         'src/lib/calc/damage-trace.ts': 53,
-        'src/lib/calc/compute.ts': 26,
-        'src/lib/calc/utils.ts': 38,
+        'src/lib/calc/entry-resolution.ts': 6,
+        'src/lib/calc/entry-presentation.ts': 4,
+        'src/lib/calc/utils.ts': 24,
         'src/lib/components/page/home/calculation/damage-table.utils.ts': 0,
         'src/lib/components/page/home/config/character-detail-utils.ts': 23,
         'src/lib/calc/skill-infer.ts': 21,
-        'src/lib/substat/standard.ts': 9,
+        'src/lib/substat/standard.ts': 0,
         'src/lib/buff/library-condition.ts': 7,
         'src/lib/timeline/consts.ts': 4,
         'src/lib/timeline/skill-segments.ts': 3,
@@ -212,13 +214,11 @@ const BASELINE = new Map(
         'src/lib/timeline/custom-hit.ts': 1,
         'src/lib/calc/timeline.types.ts': 1,
         // 物化层：`ResultEntry` 列 ↔ 作用 id 的映射表（内核零语料，这里只是界面契约的翻译）
-        'src/lib/calc/compute-facade.ts': 18,
+        'src/lib/calc/compute-facade.ts': 16,
         // 已清零（登记为 0 表示「一旦出现即失败」）
         'src/lib/calc/condition.ts': 0,
-        'src/lib/calc/zone-ops.ts': 0,
         'src/lib/calc/result.types.ts': 0,
-        'src/lib/calc/calculation.consts.ts': 0,
-        'src/lib/components/page/home/calculation/buff-modal.types.ts': 0
+        'src/lib/calc/calculation.consts.ts': 0
     })
 )
 

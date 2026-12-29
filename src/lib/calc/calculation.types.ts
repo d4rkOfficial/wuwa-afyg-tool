@@ -23,7 +23,7 @@ export interface DamageEntry {
     skillType?: string
     hitName: string
     displayName: string
-    /** @desc 该条目走哪条公式（唯一的重叠判据，取代原先的三个布尔 + 基值类型组合） */
+    /** @desc 该条目走哪条公式（唯一的重叠判据） */
     formula: CalculationFormulaId
     /** @desc 倍率数值：`%` 为单位（已含段数）。效应结算的层数倍率在条目生成时折算进来 */
     ratioValue: number

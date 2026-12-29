@@ -3,10 +3,10 @@ import { computeGeneralTable, type CoreRegistry } from './compute'
 import type { CoconutCoreConfig } from './config'
 import { createFormulaRegistry } from './formulas'
 import type { GeneralTable } from './general-table'
-import type { CoreResult } from './result'
+import type { CoreResult, TraceOptions } from './result'
 
 export interface ComputeOptions {
-    trace?: boolean
+    trace?: boolean | TraceOptions
 }
 
 export class CoconutCore {
@@ -22,7 +22,8 @@ export class CoconutCore {
             formulas: createFormulaRegistry({
                 multipliers: config.multipliers,
                 formulas: config.formulas,
-                actions
+                actions,
+                constants: config.constants ?? []
             }),
             constants: config.constants ?? [],
             ratioZone: config.ratioZone

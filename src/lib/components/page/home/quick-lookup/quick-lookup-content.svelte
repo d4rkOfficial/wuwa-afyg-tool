@@ -16,7 +16,7 @@
     import { MOTION_MS, slideParams } from '$lib/utils/motion'
     import { getActiveId } from '$lib/data/project.svelte'
     import { attachSessionScroll, readSessionScroll, readSessionTab, writeSessionTab } from '$lib/data/view-session'
-    import { ELEMENT_COLORS } from '$lib/consts/game-terms'
+    import { ELEMENT_COLORS } from '$knowledge/data/game-terms'
     import { getAccent, getActiveId as getThemeMode, tagColorOf } from '$lib/theme'
     import { hexToOklch } from '$lib/theme/tag-ink'
     import type { CharacterInfo, CharacterTag, WeaponInfo } from '$lib/api/types'

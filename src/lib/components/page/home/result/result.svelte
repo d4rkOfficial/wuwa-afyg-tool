@@ -11,7 +11,7 @@
     import { getMultiEntryExpand } from '$lib/data/interaction-prefs.svelte'
     import { nextExpandedIds } from '$lib/utils/expand-state'
     import { computeAllCore as computeAllDamage } from '$lib/calc/compute-facade'
-    import { entryResultKeyOf } from '$lib/calc/compute'
+    import { entryResultKeyOf } from '$lib/calc/entry-presentation'
     import {
         assembleEntryResults,
         computeInputsSignatureOf,
@@ -29,7 +29,7 @@
     } from '$lib/project/calculation.store.svelte'
     import { getConfig } from '$lib/project/config.store.svelte'
     import type { ResultEntry, CharSummary, CharSubstatAnalysis, CharBuffAnalysis } from '$lib/calc/result.types'
-    import { DAMAGE_TYPE_SHORT } from '$lib/consts/game-terms'
+    import { DAMAGE_TYPE_SHORT } from '$knowledge/data/game-terms'
     import { ALGORITHMS_INFO } from '$lib/substat'
     import type { AlgorithmId, AlgorithmInfo } from '$lib/substat/types'
     import { createContributionAnalysisRunner } from '$lib/substat/analysis-runner.svelte'
@@ -114,7 +114,7 @@
     )
     let effectiveNoCritSet = $derived(new Set(effectiveNoCritEntryIds))
 
-    // 分段还原/乘区溯源上下文：与 computeAll 同源（拉表/配置 store），保证口径一致
+    // 分段还原/乘区溯源上下文：与计算门面 `computeAllCore` 同源（拉表/配置 store），保证口径一致
     let traceCtx = $derived<DamageTraceCtx>({
         buffSets: getCalcState().buffSets,
         damageEntryBuffSetIds: getCalcState().damageEntryBuffSetIds,
@@ -229,7 +229,7 @@
      * 从数据分析弹窗打开「角色详情配置」改链阶）。
      */
     function refreshAll() {
-        computeAll()
+        computeEntries()
         if (showDataAnalysis) void runAnalysis(['substat', 'buff'])
     }
 
@@ -244,7 +244,7 @@
      */
     let entryResultCache: EntryResultCache = emptyEntryResultCache()
 
-    function computeAll() {
+    function computeEntries() {
         const calc = getCalcState()
         const config = getConfig()
         const dmgEntries = getAllDamageEntries()
@@ -509,10 +509,10 @@
     }
 
     /**
-     * @desc 组装直伤贡献分析入参（与 computeAll 同源：同一份 store 状态，不另建缓存）。
+     * @desc 组装直伤贡献分析入参（与 `computeAllCore` 同源：同一份 store 状态，不另建缓存）。
      *
      * `baselineEntries` 直接把结果页刚算好的 `cleanEntries` 交出去：分析需要的基线就是它，
-     * 让分析内部再跑一次 `computeAll` 等于把整条引擎重算一遍（同参数同配置）。
+     * 让分析内部再跑一次 `computeAllCore` 等于把整条计算链重算一遍（同参数同配置）。
      */
     function analysisRequest(): ContributionAnalysisRequest {
         const calc = getCalcState()

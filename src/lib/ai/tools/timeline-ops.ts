@@ -35,7 +35,7 @@ import {
 } from '$lib/project/timeline.store.svelte'
 import { customHitRatio } from '$lib/timeline/custom-hit'
 import { parseValueString } from '$lib/utils/parse-value-string'
-import { DAMAGE_TYPES, ELEMENTS, PCT_UNITS } from '$lib/consts/game-terms'
+import { DAMAGE_TYPES, ELEMENTS, PCT_UNITS } from '$knowledge/data/game-terms'
 import { updateTimeline, updateResultAnalysis, getActiveProject, getProjects } from '$lib/data/project.svelte'
 import { BUTTON_KEY_ORDER, NON_DIRECT_CONFIGS } from '$lib/timeline/consts'
 import { resolveRefLineSeconds, type RefLineLike } from '$lib/timeline/ref-line-timing'

@@ -8,7 +8,7 @@
  * - 直伤吃全部乘区，**不吃**谐度区（谐度区只给处决 / 偏谐响应）；
  * - 系数基类（处决 / 效应）**不吃**增伤区。
  */
-import type { CritBase, FormulaDef, FormulaHandle } from '$coconut-core/formulas'
+import type { FormulaDef, FormulaHandle, FormulaProfile } from '$coconut-core/formulas'
 import { MULTIPLIERS, type MultiplierId } from './multipliers'
 
 /** @desc 乘子序（鸣潮 1.0） */
@@ -80,8 +80,7 @@ export const coeffChain = (order: readonly MultiplierId[]): readonly FormulaHand
 /**
  * @desc 恒谐链（鸣潮 4.0）：沿用系数基类（不吃增伤），但**没有防御区**。
  *
- * 恒谐响应是真实伤害，游戏内明确无视防御 —— 减防 / 穿防对它一分钱不值，
- * 因此链上直接不出现 `defense`，而不是把该乘区恒置为 1（否则溯源里会多一条永远为 1 的空区）。
+ * 恒谐响应无视防御：减防、穿防不生效，链上直接不出现 `defense`。
  */
 export const coeffNoDefenseChain = (order: readonly MultiplierId[]): readonly FormulaHandle[] =>
     chainOf(order, 'bonus', 'defense')
@@ -105,10 +104,10 @@ export const formula = (
     id: string,
     base: FormulaDef['base'],
     chain: readonly FormulaHandle[],
-    critBase: CritBase
-): FormulaDef => ({ id, base, chain, critBase })
+    profile: FormulaProfile
+): FormulaDef => ({ id, base, chain, profile })
 
 export { FIXED, PANEL_STAT, TARGET_COEFF, ZONE_EFFECT }
 
-/** @desc 工具箱展示层用的公式名联合（`display-meta.ts` 的 `FORMULA_META` 按它做完备性检查） */
+/** @desc 工具箱展示层用的公式名联合（`src/knowledge/display/index.ts` 的 `FORMULA_META` 按它做完备性检查） */
 export type FormulaKey = 'direct' | 'tuneBreak' | 'constantTune' | 'effect' | 'fixed'

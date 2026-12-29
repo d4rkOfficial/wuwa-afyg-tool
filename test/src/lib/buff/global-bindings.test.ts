@@ -6,7 +6,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { rebuildGlobalBindings, type GlobalBindingEntry } from '$lib/buff/global-bindings'
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import type { BuffConf, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
@@ -104,7 +105,7 @@ const entry: DamageEntry = {
 }
 
 const run = (bindings: Record<string, string[]>, buffs: BuffConf[]) =>
-    computeOneEntry(
+    computeOneEntryCore(
         entry,
         0,
         configState.characters[0].echoes,

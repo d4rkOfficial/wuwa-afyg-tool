@@ -9,61 +9,29 @@ import type {
 } from './calculation.types'
 import type { ConfigState, EchoSlotConfig } from './config.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
-import type { ResultEntry, MultiplierZone, RatioFactor } from './result.types'
 import type { CharSlot } from '$lib/types/project'
 import { TARGET_SIDE_ZONE_IDS, ZONE_NO_REF_IDS } from './calculation.consts'
-import type { ActionId, CharacterPanel, TargetPanel } from '$coconut-core'
+import type { FormulaProfile, TargetPanel } from '$coconut-core'
 import type { AppPanel } from '$lib/calc/panel-ops'
-import {
-    ACTION_MAP,
-    EFFECT_COEFF_ACTION,
-    REF_SOURCE_MAP,
-    applyZone,
-    clonePanel,
-    emptyPanel,
-    evaluateFormula,
-    recomputeTotals
-} from '$lib/calc/core-config'
-import { STAT_WRITES } from '$lib/calc/stat-writes'
-import {
-    isEffectEntry,
-    hasEffectCoeffBase,
-    FORMULAS,
-    formulaOf,
-    formulaAcceptsRef,
-    CRIT_ACTION_IDS,
-    CRIT_MULTIPLIER_ID,
-    DEFAULT_CHAR_LEVEL,
-    effectiveCritRate,
-    type CritBase,
-    PANEL_BASE_DEFAULT,
-    PANEL_BASE_TYPES,
-    MULTIPLIERS,
-    RATIO_ZONE,
-    isTuneFormula,
-    usesCoefficientFormula,
-    type FormulaCtx,
-    type FormulaDef
-} from '$lib/calc/core-config'
-import { formulaCanCrit, formulaMetaOf, multiplierZoneViewOf } from '$lib/calc/display-meta'
-
-/** @desc 条目是否走系数基类口径（双暴基准 0/100）—— 由公式注册表推导，引擎与界面共用 */
-export { usesCoefficientFormula }
+import { ACTION_MAP, REF_SOURCE_MAP, applyZone, clonePanel, emptyPanel, recomputeTotals } from '$lib/calc/core-config'
+import { EFFECT_COEFF_ACTION } from '$knowledge/core'
+import { STAT_WRITES } from '$knowledge/rules/stat-writes'
+import { isEffectEntry, hasEffectCoeffBase, formulaOf, isTuneFormula } from '$knowledge/rules/calculation'
+import { FORMULAS, formulaAcceptsRef, CRIT_ACTION_IDS, DEFAULT_CHAR_LEVEL } from '$knowledge/core'
+import { DEFAULT_CONDITION_PROFILE, type ConditionProfile } from '$knowledge/rules/conditions'
+import { PROFILE_PANEL, isCoefficientProfile } from '$knowledge/core'
 import { evaluateCondition } from './condition'
 import { evaluateRules, resolveActiveBuffIds, ruleMet, type RuleContext, type RuleStats } from './rules'
-import { EFFECT_BASE_VALUE } from '$lib/consts/effect-data'
+import { EFFECT_BASE_VALUE } from '$knowledge/data/effects'
+import { TUNE_COEFF_FALLBACK, TUNE_COEFF_MAP } from '$knowledge/data/tune'
 import {
-    NON_DIRECT_ELEMENT,
     SKILL_TYPE_ECHO,
     TYPE_BONUS_MAP,
     ELEMENT_BONUS_MAP,
     WEAPON_SUBSTAT_NAME_MAP,
     SUBSTAT_DECIMAL_TO_PCT
-} from '$lib/consts/game-terms'
-import { SECOND_MAIN_STAT } from '$lib/consts/stat-data'
-
-// ── helpers ──
-
+} from '$knowledge/data/game-terms'
+import { SECOND_MAIN_STAT } from '$knowledge/data/stats'
 import { buildEchoDescByEntry } from './skill-infer'
 
 /**
@@ -133,10 +101,15 @@ const damageTypesFromInfo = (entry: DamageEntry, info?: CharacterInfo): string[]
 /**
  * @desc 把装备/词条上的属性词条（元素加成 / 类型加成 / 面板作用）写入角色面板。
  *
- * 落点由 `registry/stats.ts` 的 `STAT_WRITES` 决定；系数口径（`critBase === 'coefficient'`）时
+ * 落点由 `knowledge/rules/stat-writes.ts` 的 `STAT_WRITES` 决定；系数口径（`isCoefficientProfile(formulaProfile)`）时
  * 丢弃装备双暴 —— 系数基类条目的双暴是它自己临时的一份（决议 D1）。
  */
-const applyEntryStatToAccum = (label: string, value: number, acc: AppPanel, critBase: CritBase = 'panel'): void => {
+const applyEntryStatToAccum = (
+    label: string,
+    value: number,
+    acc: AppPanel,
+    formulaProfile: FormulaProfile = PROFILE_PANEL
+): void => {
     const write = STAT_WRITES[label]
     if (!write) return
     if (write.kind === 'elementBonus') {
@@ -150,7 +123,7 @@ const applyEntryStatToAccum = (label: string, value: number, acc: AppPanel, crit
         return
     }
     if (write.kind !== 'action') return
-    if (critBase === 'coefficient' && CRIT_ACTION_IDS.includes(write.action)) return
+    if (isCoefficientProfile(formulaProfile) && CRIT_ACTION_IDS.includes(write.action)) return
     applyZone(acc, write.action, value)
 }
 
@@ -161,16 +134,16 @@ function accumulateEchoes(
     weaponSubstatValue: number,
     weaponSubstatLabel: string | undefined,
     acc: AppPanel,
-    critBase: CritBase = 'panel'
+    formulaProfile: FormulaProfile = PROFILE_PANEL
 ) {
     if (weaponSubstatLabel) {
-        applyEntryStatToAccum(weaponSubstatLabel, weaponSubstatValue, acc, critBase)
+        applyEntryStatToAccum(weaponSubstatLabel, weaponSubstatValue, acc, formulaProfile)
     }
     // 先全部主词条（含 cost 派生副主词条）、再全部副词条：与 GeneralTable 的
     // `main_stats` / `sub_stats` 两组写入顺序严格一致（浮点累加顺序也一致）
     for (const echo of echoes) {
         if (echo.mainStat) {
-            applyEntryStatToAccum(echo.mainStat.type, echo.mainStat.value, acc, critBase)
+            applyEntryStatToAccum(echo.mainStat.type, echo.mainStat.value, acc, formulaProfile)
         }
         if (echo.secondMainStat) {
             if (echo.secondMainStat.type === '攻击') applyZone(acc, 'atkFlat', echo.secondMainStat.value)
@@ -185,19 +158,12 @@ function accumulateEchoes(
     }
     for (const echo of echoes) {
         for (const sub of echo.substats) {
-            applyEntryStatToAccum(sub.type, sub.value, acc, critBase)
+            applyEntryStatToAccum(sub.type, sub.value, acc, formulaProfile)
         }
     }
 }
 
 // ── build final character stats (per-entry, includes buffs bound to this entry) ──
-
-export interface ConditionProfile {
-    chains: number[]
-    refinements: number[]
-}
-
-export const DEFAULT_CONDITION_PROFILE: ConditionProfile = { chains: [0, 0, 0], refinements: [1, 1, 1] }
 
 /**
  * @desc Buff 级**规则**求值的固定装置：面板（`zoneCompare`）与敌人类型是「本次伤害」级别的输入，
@@ -590,10 +556,10 @@ export function weaponStatsOf(weaponInfo: WeaponInfo | null): { key: string; val
 /** @desc 计算某个角色槽位某条目可见的完整贡献（装备 + 绑定且生效的 Buff 条目）。
  *  门槛判定（作用域 + 实例级硬性条件）由调用方先完成，此处只做乘区写入（含每条目自身的乘区条件）。
  *
- *  `critBase='coefficient'` 用于**系数基类条目**（处决/响应/效应/偏谐系数直伤）：
+ *  `formulaProfile='coefficient'` 用于**系数基类条目**（处决/响应/效应/偏谐系数直伤）：
  *  基础双暴与装备双暴都不计入（基准改 0% / 100%）—— 这类条目的双暴是它自己临时的一份，
  *  追加写入照常生效，只有引用写入被 `formulaAcceptsRef` 剔除
- *  （追加/引用对它们没有意义，见 `COEFF_OVERRIDE_ONLY_ZONE_IDS`）。 */
+ *  （追加对它们有效，引用写入被 `formulaAcceptsRef` 剔除）。 */
 function computeCharacterStats(
     charInfo: CharacterInfo,
     weaponName: string | null,
@@ -601,9 +567,9 @@ function computeCharacterStats(
     echoes: EchoSlotConfig[],
     boundBuffs: BuffInstance[],
     ctx?: ZoneCtx,
-    critBase: CritBase = 'panel'
+    formulaProfile: FormulaProfile = PROFILE_PANEL
 ): AppPanel {
-    const panel = emptyPanel(critBase)
+    const panel = emptyPanel(formulaProfile)
     panel.base.atk = Math.round(charInfo.lv90BaseStats.atk + (weaponInfo?.lv90BaseAtk ?? 0))
     panel.base.hp = Math.round(charInfo.lv90BaseStats.hp)
     panel.base.def = Math.round(charInfo.lv90BaseStats.def)
@@ -620,7 +586,7 @@ function computeCharacterStats(
             wSubCanonicalValue = wSubValue * 100
         }
     }
-    accumulateEchoes(echoes, wSubCanonicalValue, wSubCanonicalName, panel, critBase)
+    accumulateEchoes(echoes, wSubCanonicalValue, wSubCanonicalName, panel, formulaProfile)
 
     // 一切皆 buff：绑定到该角色的 Buff 逐条作用于面板（作用级条件在此过滤）
     for (const z of activeZonesOf(boundBuffs, ctx)) {
@@ -662,7 +628,7 @@ export const zoneConditionMet = (zone: { condition?: BuffCondition }, ctx: ZoneC
  * @desc 生效 Buff 提供的直接贡献乘区（跳过引用/覆盖/零值；乘区条件不满足者逐条剔除）。
  * 同一乘区可有多条：`if (链阶硬门槛满足) { 各条目各自 add if 自身条件满足 }` —— 满足的全部相加。
  *
- * 系数基类条目的双暴是它自己临时的一份（`critBase`），因此**追加写入同样合法** ——
+ * 系数基类条目的双暴是它自己临时的一份（`formulaProfile`），因此**追加写入同样合法** ——
  * 不需要任何「系数条目上双暴不生效」的 gate（决议 D2）。
  */
 const activeZonesOf = (buffs: BuffInstance[], ctx?: ZoneCtx): { zoneId: string; value: number }[] =>
@@ -680,7 +646,7 @@ const activeZonesOf = (buffs: BuffInstance[], ctx?: ZoneCtx): { zoneId: string; 
 const refZonesOf = (
     buffs: BuffInstance[],
     ctx?: ZoneCtx,
-    critBase: CritBase = 'panel'
+    formulaProfile: FormulaProfile = PROFILE_PANEL
 ): {
     zoneId: string
     ref: ZoneRef
@@ -692,7 +658,7 @@ const refZonesOf = (
             z.ref &&
             !ZONE_NO_REF_IDS.has(z.zoneId) &&
             (!ctx || zoneConditionMet(z, ctx)) &&
-            formulaAcceptsRef(critBase, z.zoneId)
+            formulaAcceptsRef(formulaProfile, z.zoneId)
                 ? [{ zoneId: z.zoneId as string, ref: z.ref, buffId: b.id, zoneIndex }]
                 : []
         )
@@ -905,384 +871,10 @@ const overrideZonesOf = (buffs: BuffInstance[], ctx?: ZoneCtx): { zoneId: string
             : []
     )
 
-// ── 复合倍率因子（结果页下拉的「每一因子的伤害」） ──
-
-/**
- * @desc 把条目的倍率成分转成因子（`%` 条目为「百分比×成分乘数×段数」，固定值条目为「固定值×段数」）。
- *
- * 两个数刻意分开记：
- * - `weight` 参与伤害分摊（含成分乘数与段数）；
- * - `segmentRatio` 只描述该成分自身的单段倍率（倍率串里的 `47.22%*2` → 47.22%），界面「单段倍率」列用它。
- *
- * 命名：**只有一个技能成分**（或拿不到成分信息）时叫「技能单段」—— 这是「提取单段」的语义，
- * 与倍率链里的「段数」chunk 对应；多个成分时才用「技能成分 N」区分。
- */
-export const skillRatioFactors = (entry: DamageEntry): RatioFactor[] => {
-    const hits = entry.hits || 1
-    const parts = entry.ratioParts ?? []
-    if (parts.length === 0) {
-        return [{ label: '技能单段', weight: entry.ratioValue, segmentRatio: entry.ratioValue / hits, kind: 'skill' }]
-    }
-    const single = parts.length === 1
-    return parts.map((part, i) => {
-        const flat = part.flatValue !== undefined
-        return {
-            label: flat ? `固定值成分 ${i + 1}` : single ? '技能单段' : `技能成分 ${i + 1}`,
-            ...(part.mult && part.mult > 1 ? { note: `×${part.mult}` } : {}),
-            weight: flat ? part.flatValue! * hits : part.ratioNum * (part.mult ?? 1) * hits,
-            segmentRatio: flat ? part.flatValue! : part.ratioNum,
-            kind: 'skill' as const
-        }
-    })
-}
-
-/** @desc 追加「额外倍率」因子（buff 提供；权重 = 额外倍率% × 段数，与技能倍率同一量纲） */
-export const withExtraRatioFactor = (factors: RatioFactor[], extraRatio: number, hits: number): RatioFactor[] =>
-    extraRatio === 0
-        ? factors
-        : [
-              ...factors,
-              {
-                  label: '额外倍率',
-                  weight: extraRatio * hits,
-                  segmentRatio: extraRatio,
-                  kind: 'buff',
-                  note: 'Buff 提供'
-              }
-          ]
-
-// ── compute a single ResultEntry ──
-
-// ────────────────────────────── 公式求值（直伤 / 处决 / 效应 / 固定值 共用） ──────────────────────────────
-
-/**
- * @desc 偏谐系数（处决 / 偏谐系数直伤）的基值系数：按敌人类型取表（游戏内原值，不做取整）。
- *
- * 三档都是小数，直接写全精度：处决倍率动辄十几倍，先取整再乘会把误差放大到个位数。
- */
-/** @desc 小怪档偏谐系数（也是「不认识敌人类型」时的兜底） */
-const SMALL_ENEMY_COEFF = 716.186
-
-export const TUNE_COEFF_MAP: Record<string, number> = {
-    BOSS: 10027.001,
-    精英怪: 2148.675,
-    小怪: SMALL_ENEMY_COEFF
-}
-
-export const TUNE_COEFF_FALLBACK = SMALL_ENEMY_COEFF
-
-/**
- * @desc 系数基类条目的「系数」是它自己的面板属性（效应结算的基准值 = 效应基础值），与 buff 写入相加。
- *
- * 内核口径一致（`系数是面板属性`）：效应条目没有源角色，系数由虚角色带进来；引擎这边同样写进面板落值。
- * 效应系数直伤（`effect` + 普通命中）有源角色，同样把基准值写进面板。
- */
+/** @desc 效应系数条目的基值由效应基础值写入面板 */
 const withEffectCoeffBase = (entry: DamageEntry, panel: AppPanel): void => {
     if (!hasEffectCoeffBase(entry)) return
     panel.zones[EFFECT_COEFF_ACTION] = (panel.zones[EFFECT_COEFF_ACTION] ?? 0) + EFFECT_BASE_VALUE
-}
-
-/** @desc 条目实际生效的伤害属性：效应结算用效应自身的属性映射，其余用条目属性 */
-const elementOfFormula = (entry: DamageEntry): string =>
-    isEffectEntry(entry) ? ((NON_DIRECT_ELEMENT as Record<string, string>)[entry.hitName] ?? '') : entry.damageElement
-
-/** @desc 增伤区按条目匹配到的加成（元素 + 类型，%）；内核的增伤区只读 `bonusDmg`，这里由工具箱折进去 */
-interface EntryBonus {
-    elementBonus: number
-    typeBonus: number
-}
-
-/** @desc 组装公式求值上下文：把元素/类型加成**折进面板的 `bonusDmg`**（内核只认这一个作用） */
-const formulaCtxOf = (
-    panel: AppPanel,
-    entry: DamageEntry,
-    damageTypes: string[],
-    element: string,
-    target: TargetPanel
-): { ctx: FormulaCtx; bonus: EntryBonus } => {
-    let typeBonus = 0
-    for (const dt of damageTypes) typeBonus += panel.typeBonus[dt.replace('伤害', '')] ?? 0
-    const elementBonus = panel.elementBonus[element] ?? 0
-    panel.zones.bonusDmg = (panel.zones.bonusDmg ?? 0) + elementBonus + typeBonus
-    return {
-        ctx: { panel, element, damageTypes, target, consts: { charLevel: panel.zones.charLevel ?? 90 } },
-        bonus: { elementBonus, typeBonus }
-    }
-}
-
-/** @desc 基值解析结果：基值、有效倍率、以及各类公式需要的附加量 */
-export interface ResolvedBase {
-    /** @desc `ResultEntry.baseUnit` 的取值 */
-    baseUnit: string
-    /** @desc `ResultEntry.baseAtk` 的取值（面板攻击 / 偏谐系数 / 效应基础值） */
-    baseAtkField: number
-    /** @desc 有效倍率（含额外倍率与段数） */
-    effectiveRatio: number
-    /** @desc `ResultEntry.ratioNum` 的取值（直伤为原始倍率，其余为有效倍率） */
-    reportedRatio: number
-    baseValue: number
-}
-
-/** @desc 解析基值（`base` 配方是数据，这里只是四个分支的执行体） */
-export const resolveBase = (
-    def: FormulaDef,
-    entry: DamageEntry,
-    panel: CharacterPanel,
-    ctx: FormulaCtx
-): ResolvedBase => {
-    const hits = entry.hits || 1
-    const extraRatio = panel.zones[RATIO_ZONE] ?? 0
-
-    if (def.base.kind === 'fixed') {
-        return {
-            baseUnit: '固定',
-            baseAtkField: 0,
-            effectiveRatio: 1,
-            reportedRatio: 1,
-            baseValue: entry.ratioValue
-        }
-    }
-
-    const ratio = entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue
-    const effectiveRatio = ratio + (extraRatio / 100) * hits
-
-    if (def.base.kind === 'zone') {
-        /** @desc 基值 = 效应系数面板落值（效应结算与效应系数直伤共用，倍率都由条目自带） */
-        const coeff = panel.zones[EFFECT_COEFF_ACTION] ?? EFFECT_BASE_VALUE
-        const baseValue = coeff * effectiveRatio
-        return {
-            baseUnit: '效应系数',
-            baseAtkField: coeff,
-            effectiveRatio,
-            reportedRatio: effectiveRatio,
-            baseValue: def.base.round ? Math.round(baseValue) : baseValue
-        }
-    }
-
-    if (def.base.kind === 'targetStat') {
-        /**
-         * @desc 基值 = 目标侧偏谐系数（处决 / 偏谐系数直伤 / 偏谐响应）。
-         *
-         * 敌人配置的初值与 Buff 的写入是同一个标量：
-         * - 内核路径把两者都写进 `target.scalars.coefficient`；
-         * - 引擎路径（`buildTargetPanel`）把 Buff 增量留在 `target.zones.enemyCoeff`。
-         * 两处相加即同一口径，且任一路径下另一项为 0。
-         */
-        const coeff = (ctx.target.scalars.coefficient ?? 0) + (ctx.target.zones.enemyCoeff ?? 0)
-        return {
-            baseUnit: '偏谐系数',
-            baseAtkField: coeff,
-            effectiveRatio,
-            reportedRatio: effectiveRatio,
-            baseValue: coeff * effectiveRatio
-        }
-    }
-
-    // panelStat：基值类型决定取三维里的哪一项（映射见 `registry/formulas.ts` 的 `PANEL_BASE_TYPES`）
-    const mapped = PANEL_BASE_TYPES[entry.damageBaseType] ?? PANEL_BASE_TYPES[PANEL_BASE_DEFAULT]
-    return {
-        baseUnit: mapped.unit,
-        baseAtkField: panel.base.atk,
-        effectiveRatio,
-        reportedRatio: ratio,
-        baseValue: (panel.total[mapped.dim] ?? 0) * effectiveRatio
-    }
-}
-
-/**
- * @desc 逐条乘子求值：**委托给内核的唯一实现**（`evaluateFormula`），这里只把结果转成引擎侧的
- * 输出形状（`values` 供后续按乘子名取值）。工具箱不再自己算乘子。
- */
-const runChain = (
-    def: FormulaDef,
-    ctx: FormulaCtx
-): { values: Map<ActionId, number>; parts: MultiplierZone[]; product: number; productNoCrit: number } => {
-    const evaluation = evaluateFormula({
-        formula: def.id as ResultEntry['formula'],
-        baseValue: 0,
-        element: ctx.element,
-        panel: ctx.panel,
-        target: ctx.target
-    })
-    const values = new Map(evaluation.multipliers.map((zone) => [zone.id, zone.value] as const))
-    /** @desc 「不暴击」链路是界面展示派生：把暴击乘子从乘区积里摘掉 */
-    const productNoCrit = evaluation.multipliers.reduce(
-        (product, zone) => (zone.id === CRIT_MULTIPLIER_ID ? product : product * zone.value),
-        1
-    )
-    return {
-        values,
-        parts: evaluation.multipliers.map((zone) => multiplierZoneViewOf(zone, ctx)),
-        product: evaluation.product,
-        productNoCrit
-    }
-}
-
-/**
- * @desc 单条目结算（直伤 / 处决 / 偏谐响应 / 效应 / 固定值共用）。
- *
- * 结构：`公式（基值配方 + 有序乘子链）` → `基值 × ∏乘子`。四条公式的差异全部在注册表里，
- * 这里只剩「基值怎么解析」与「`ResultEntry` 字段怎么物化」两件事。
- */
-export const computeFormulaEntry = (
-    entry: DamageEntry,
-    panel: AppPanel,
-    target: TargetPanel,
-    damageTypes: string[]
-): ResultEntry => {
-    const def = FORMULAS[formulaOf(entry)]
-    const element = elementOfFormula(entry)
-    const { ctx, bonus } = formulaCtxOf(panel, entry, damageTypes, element, target)
-    const hits = entry.hits || 1
-    const z = (id: string): number => panel.zones[id] ?? 0
-    const { values, parts, product, productNoCrit } = runChain(def, ctx)
-    const base = resolveBase(def, entry, panel, ctx)
-
-    // ── 固定值条目：旁路全部乘子 ──
-    if (def.base.kind === 'fixed') {
-        const r = makeStubEntry(entry)
-        r.ratioNum = 1
-        r.baseValue = Math.round(base.baseValue)
-        r.baseUnit = '固定'
-        r.expectedPerHit = Math.round(base.baseValue)
-        r.rawPerHit = Math.round(base.baseValue)
-        r.totalDamage = Math.round(base.baseValue)
-        r.totalMultiplier = 1
-        r.damageTypes = damageTypes
-        r.ratioFactors = skillRatioFactors(entry)
-        return r
-    }
-
-    const critDmgDecimal = z('critDmg') / 100
-    const canCrit = formulaCanCrit(def.id, panel, ctx)
-    const fromPanel = def.base.kind === 'panelStat'
-
-    const nonCritRaw = base.baseValue * productNoCrit
-    const expectedRaw = base.baseValue * product
-    const nonCritPerHit = Math.round(nonCritRaw)
-    const critPerHit = Math.round(nonCritRaw * critDmgDecimal)
-    const expectedPerHit = Math.round(expectedRaw)
-
-    const unisonZone = values.get(MULTIPLIERS.unison.id)
-    const tuneStrainZone = values.get(MULTIPLIERS.tuneStrain.id)
-    const tuneBreakZone = values.get(MULTIPLIERS.tuneBreak.id)
-    const customMult = values.get(MULTIPLIERS.special.id) ?? 1
-
-    const ratioFactors = withExtraRatioFactor(skillRatioFactors(entry), z('extraRatio'), hits)
-
-    return {
-        id: entry.id,
-        character: entry.character ?? '',
-        hitName: entry.hitName,
-        skillType: entry.skillType ?? '',
-        displayName: entry.displayName,
-        element,
-        formula: def.id as ResultEntry['formula'],
-        panel: { base: { ...panel.base }, total: { ...panel.total }, zones: { ...panel.zones } },
-        ratioNum: base.reportedRatio,
-        hits: entry.hits,
-        sourceTimelineBlockId: entry.sourceTimelineBlockId,
-        baseValue: Math.round(base.baseValue),
-        baseUnit: base.baseUnit,
-        totalMultiplier: base.effectiveRatio * product,
-        baseAtk: base.baseAtkField,
-        totalAtk: fromPanel ? panel.total.atk : 0,
-        atkPctSum: fromPanel ? z('atkPct') : 0,
-        atkFlatSum: fromPanel ? z('atkFlat') : 0,
-        baseHp: fromPanel ? panel.base.hp : 0,
-        totalHp: fromPanel ? panel.total.hp : 0,
-        hpPctSum: fromPanel ? z('hpPct') : 0,
-        hpFlatSum: fromPanel ? z('hpFlat') : 0,
-        baseDef: fromPanel ? panel.base.def : 0,
-        totalDef: fromPanel ? panel.total.def : 0,
-        defPctSum: fromPanel ? z('defPct') : 0,
-        defFlatSum: fromPanel ? z('defFlat') : 0,
-        totalTuneBreakBoost: z('tuneBreakBoost'),
-        // 增伤区只属于面板基类（系数基类条目不吃增伤，其词条加成不得出现在结果里）
-        dmgBonus: fromPanel ? z('bonusDmg') / 100 : 0,
-        deepen: values.has(MULTIPLIERS.deepen.id) ? z('deepenDmg') / 100 : 0,
-        critRate: effectiveCritRate(z('critRate')) / 100,
-        critDmg: critDmgDecimal,
-        // 恒谐（`constantTune`）的链上没有防御区：按恒等乘子 1 上报，避免下游把「无此乘区」当成 ×0
-        defMulti: values.get(MULTIPLIERS.defense.id) ?? 1,
-        resMulti: values.get(MULTIPLIERS.resist.id) ?? 0,
-        finalDmg: z('finalDmg') / 100,
-        finalTuneStrainMulti:
-            tuneStrainZone !== undefined && (target.zones.tuneStrainLayer ?? 0) > 0 ? tuneStrainZone - 1 : 0,
-        finalTuneBreakZone: tuneBreakZone !== undefined ? tuneBreakZone - 1 : 0,
-        finalUnisonMulti: unisonZone !== undefined && z('unisonBoonLayer') > 0 ? unisonZone - 1 : 0,
-        customMult,
-        extraRatio: z('extraRatio'),
-        // 易伤/免伤区的净值就是乘子 − 1（乘子里已封底 0），这样 `1 + vulnerability` 恒等于该区乘子
-        vulnerability: values.has(MULTIPLIERS.vuln.id) ? values.get(MULTIPLIERS.vuln.id)! - 1 : 0,
-        rawPerHit: nonCritPerHit,
-        expectedPerHit,
-        totalDamage: expectedPerHit,
-        totalDamageRaw: expectedRaw,
-        // 不可暴击时「暴击 / 不暴击」两列保持与期望同值，避免下游旧勾选把该段算成 0
-        nonCritPerHit: canCrit ? nonCritPerHit : expectedPerHit,
-        critPerHit: canCrit ? critPerHit : expectedPerHit,
-        canCrit,
-        multiplierZones: parts,
-        damageTypes: formulaMetaOf(def.id)?.reportsDamageTypes ? damageTypes : [],
-        ...(fromPanel ? { elBonus: bonus.elementBonus, typeBonus: bonus.typeBonus } : {}),
-        ratioFactors
-    }
-}
-
-export function makeStubEntry(entry: DamageEntry): ResultEntry {
-    return {
-        id: entry.id,
-        character: entry.character ?? '',
-        hitName: entry.hitName,
-        skillType: entry.skillType ?? '',
-        displayName: entry.displayName,
-        element: entry.damageElement,
-        formula: formulaOf(entry) as ResultEntry['formula'],
-        panel: { base: { atk: 0, hp: 0, def: 0 }, total: { atk: 0, hp: 0, def: 0 }, zones: {} },
-        ratioNum: entry.ratioUnit === '%' ? entry.ratioValue / 100 : entry.ratioValue,
-        hits: entry.hits,
-        sourceTimelineBlockId: entry.sourceTimelineBlockId,
-        baseValue: 0,
-        baseUnit: '固定',
-        totalMultiplier: 0,
-        baseAtk: 0,
-        totalAtk: 0,
-        atkPctSum: 0,
-        atkFlatSum: 0,
-        baseHp: 0,
-        totalHp: 0,
-        hpPctSum: 0,
-        hpFlatSum: 0,
-        baseDef: 0,
-        totalDef: 0,
-        defPctSum: 0,
-        defFlatSum: 0,
-        totalTuneBreakBoost: 0,
-        dmgBonus: 0,
-        deepen: 0,
-        critRate: 0,
-        critDmg: 0,
-        defMulti: 0,
-        resMulti: 0,
-        finalDmg: 0,
-        finalTuneStrainMulti: 0,
-        finalTuneBreakZone: 0,
-        finalUnisonMulti: 0,
-        customMult: 1,
-        extraRatio: 0,
-        vulnerability: 0,
-        rawPerHit: 0,
-        expectedPerHit: 0,
-        totalDamage: 0,
-        totalDamageRaw: 0,
-        nonCritPerHit: 0,
-        critPerHit: 0,
-        canCrit: false,
-        multiplierZones: [],
-        damageTypes: [],
-        ratioFactors: []
-    }
 }
 
 // ── 引用转模：按「本条目可见面板」解析（写入口径统一走 applyZone）──
@@ -1290,7 +882,7 @@ export function makeStubEntry(entry: DamageEntry): ResultEntry {
 /**
  * @desc 读取来源 `sourceId` 时，哪些「引用写入目标」作用会改变其读数。
  *
- * 依赖声明在 `REF_SOURCE_MAP` 的 `readDeps`（与来源定义同处，见 `src/coconut-config/data.ts`），
+ * 依赖声明在 `REF_SOURCE_MAP` 的 `readDeps`（与来源定义同处，见 `src/knowledge/core/refs.ts`），
  * 这里只做读取；未声明的来源退化为只依赖自身同名写入。
  */
 const refReadDepsOf = (sourceId: string): readonly string[] => {
@@ -1366,7 +958,7 @@ function referencedBasePanel(
     deps: EntryRuleDeps
 ): AppPanel {
     const slot = team[refIdx]
-    if (!slot?.character || !charInfoMap[slot.character]) return emptyPanel('panel')
+    if (!slot?.character || !charInfoMap[slot.character]) return emptyPanel(PROFILE_PANEL)
     const bound = activeBoundForChar(candidates, refIdx, isEffectEntry(entry), profile, ctx, deps)
     const panel = computeCharacterStats(
         charInfoMap[slot.character],
@@ -1385,14 +977,14 @@ function referencedBasePanel(
  * @desc 按属性依赖**拓扑排序**解析本条目可见的全部引用，返回出伤槽位最终面板与转模数值。
  *
  * 口径：**伤害是当下的，buff 也是当下的** —— 被引用角色的面板只由**绑定到本条目**的 Buff 组成。
- * 旧实现把所有引用一次性「读回写前面板再统一写入」，导致引用链断在半途：
- * 「甲引乙、乙引丙」时甲读到的是乙**不含引用**的静态面板。这里改为：
+ * 引用链按依赖顺序解析：
+ * 「甲引乙、乙引丙」时甲读取的是乙**含引用**的完整面板。实现：
  *
  * 1. 收集出伤槽位 + 被引用槽位（递归闭包）的全部引用节点；
  * 2. 按 `refReadDepsOf` 建依赖边（写 `totalAtk` 影响读 `totalAtk`/`baseAtk` 的一方，跨槽位同理）；
  * 3. Tarjan 找强连通分量、按依赖序解析，每写一条 `applyZone` 后 `recomputeTotals`；
  * 4. 环（含自引用，如 `atkPct ← totalAtk`）回退到**环开始前的快照**读数，禁止自反馈；
- * 5. 出伤槽位的覆盖最后应用（覆盖恒胜出），被引用槽位覆盖仍在其基准面板里（与旧口径一致）。
+ * 5. 出伤槽位的覆盖最后应用（覆盖恒胜出），被引用槽位覆盖仍在其基准面板里。
  */
 function resolveEntryRefs(input: {
     charIndex: number
@@ -1402,14 +994,14 @@ function resolveEntryRefs(input: {
     candidates: BuffInstance[]
     profile: ConditionProfile
     zoneCtx: ZoneCtx
-    critBase: CritBase
+    formulaProfile: FormulaProfile
     target: TargetPanel
     team: CharSlot[]
     configState: ConfigState
     charInfoMap: Record<string, CharacterInfo>
     weaponInfoMap: Record<string, WeaponInfo>
     deps: EntryRuleDeps
-}): { panel: AppPanel; refValues: Map<string, number> } {
+}): { panel: AppPanel; refValues: Map<string, number>; slotBounds: Map<number, BuffInstance[]> } {
     const {
         charIndex,
         ownStats,
@@ -1418,7 +1010,7 @@ function resolveEntryRefs(input: {
         candidates,
         profile,
         zoneCtx,
-        critBase,
+        formulaProfile,
         target,
         team,
         configState,
@@ -1437,8 +1029,8 @@ function resolveEntryRefs(input: {
                 ? boundBuffs
                 : activeBoundForChar(candidates, slot, isEffectEntry(entry), profile, zoneCtx, deps)
         slotBounds.set(slot, bound)
-        const refCritBase: CritBase = slot === charIndex ? critBase : 'panel'
-        for (const { zoneId, ref, buffId, zoneIndex } of refZonesOf(bound, zoneCtx, refCritBase)) {
+        const refFormulaProfile: FormulaProfile = slot === charIndex ? formulaProfile : PROFILE_PANEL
+        for (const { zoneId, ref, buffId, zoneIndex } of refZonesOf(bound, zoneCtx, refFormulaProfile)) {
             const sourceSlot = ref.characterIdx < 0 ? charIndex : ref.characterIdx
             nodes.push({ slot, buffId, zoneIndex, zoneId, ref, sourceSlot, sourceId: ref.zoneId })
             if (sourceSlot !== charIndex) collectSlot(sourceSlot)
@@ -1502,12 +1094,25 @@ function resolveEntryRefs(input: {
     for (const z of overrideZonesOf(boundBuffs, zoneCtx)) {
         applyZone(panel, z.zoneId, z.value, 'override')
     }
-    return { panel, refValues }
+    return { panel, refValues, slotBounds }
 }
 
 // ── main entry point ──
 
-/** @desc 一条 Buff 乘区对某个伤害条目的落值方式（`kind` 只用于区分写入来源，行为等同于 `write`） */
+/** @desc 一条 Buff 乘区对某个伤害条目的未解析落值（引用仍保留为 ZoneRef） */
+export interface EntryEffectWrite {
+    buffId: string
+    applyTo: string
+    write: 'add' | 'override'
+    /** @desc 非引用时的字面量 */
+    value?: number
+    /** @desc 引用写入的原始描述 */
+    ref?: ZoneRef
+    /** @desc 原 Buff 内 zones 下标，用于查找已解析引用值 */
+    zoneIndex: number
+}
+
+/** @desc 一条 Buff 乘区对某个伤害条目的已解析落值（`kind` 区分来源） */
 export interface EntryZoneWrite {
     buffId: string
     applyTo: string
@@ -1517,37 +1122,60 @@ export interface EntryZoneWrite {
 }
 
 /**
- * @desc 生效 Buff 对**角色面板**的全部落值（乘区条件 / 引用 / 覆盖一次算完，带 Buff id 供溯源）。
+ * @desc 生效 Buff 对某角色面板的未解析落值：字面量与引用都保留，供编译器生成动态引用。
  *
- * 与 `activeZonesOf` / `refZonesOf` / `overrideZonesOf` 同一判据：这三者只决定写不写、写多少，
- * 本函数把结果连同来源 Buff 一起给出，编译器据此压出计算核的 `activated_buffs`。
+ * 乘区条件 / 引用资格在这里过滤；引用数值由计算核在结算时解析。
  */
-export const entryZoneWritesOf = (
+export const entryEffectWritesOf = (
     buffs: readonly BuffInstance[],
     ctx?: ZoneCtx,
-    critBase: CritBase = 'panel',
-    refValues?: ReadonlyMap<string, number>
-): EntryZoneWrite[] => {
-    const out: EntryZoneWrite[] = []
+    formulaProfile: FormulaProfile = PROFILE_PANEL
+): EntryEffectWrite[] => {
+    const out: EntryEffectWrite[] = []
     for (const buff of buffs) {
         buff.zones.forEach((zone, zoneIndex) => {
             const applyTo = zone.zoneId as string
+            if (TARGET_SIDE_ZONE_IDS.has(applyTo)) return
             if (zone.ref) {
-                if (ZONE_NO_REF_IDS.has(zone.zoneId) || !formulaAcceptsRef(critBase, applyTo)) return
+                if (ZONE_NO_REF_IDS.has(zone.zoneId) || !formulaAcceptsRef(formulaProfile, applyTo)) return
                 if (ctx && !zoneConditionMet(zone, ctx)) return
-                const value = refValues?.get(`${buff.id}#${zoneIndex}`)
-                if (value === undefined || value === 0) return
-                out.push({ buffId: buff.id, applyTo, value, write: 'add', kind: 'ref' })
+                out.push({ buffId: buff.id, applyTo, write: 'add', ref: zone.ref, zoneIndex })
                 return
             }
             if (zone.value === 0 || (ctx && !zoneConditionMet(zone, ctx))) return
             out.push({
                 buffId: buff.id,
                 applyTo,
-                value: zone.value,
                 write: zone.override ? 'override' : 'add',
-                kind: zone.override ? 'override' : 'literal'
+                value: zone.value,
+                zoneIndex
             })
+        })
+    }
+    return out
+}
+
+/** @desc 生效 Buff 对角色面板的已解析落值（含引用结果，带 Buff id 供溯源） */
+export const entryZoneWritesOf = (
+    buffs: readonly BuffInstance[],
+    ctx?: ZoneCtx,
+    formulaProfile: FormulaProfile = PROFILE_PANEL,
+    refValues?: ReadonlyMap<string, number>
+): EntryZoneWrite[] => {
+    const out: EntryZoneWrite[] = []
+    for (const write of entryEffectWritesOf(buffs, ctx, formulaProfile)) {
+        if (write.ref) {
+            const value = refValues?.get(`${write.buffId}#${write.zoneIndex}`)
+            if (value === undefined || value === 0) continue
+            out.push({ buffId: write.buffId, applyTo: write.applyTo, value, write: 'add', kind: 'ref' })
+            continue
+        }
+        out.push({
+            buffId: write.buffId,
+            applyTo: write.applyTo,
+            value: write.value ?? 0,
+            write: write.write,
+            kind: write.write === 'override' ? 'override' : 'literal'
         })
     }
     return out
@@ -1556,12 +1184,12 @@ export const entryZoneWritesOf = (
 /**
  * @desc 一条伤害条目的**全部语义解析结果**（面板 + 目标面板 + 伤害类型 + 生效 Buff + 转模数值）。
  *
- * 引擎（`computeAll`）与编译器（`compile.ts`）共用这一处：编译器把同样的面板压成
+ * 计算核门面与编译器（`compile.ts`）共用这一处：编译器把同样的面板压成
  * `GeneralTable` 交给计算核，两侧口径因此不会漂移。
  */
 export interface EntryResolution {
     damageTypes: string[]
-    critBase: CritBase
+    profile: FormulaProfile
     zoneCtx: ZoneCtx
     /** @desc 绑定到本条目的候选 Buff（未做作用域/规则过滤） */
     candidates: BuffInstance[]
@@ -1577,57 +1205,12 @@ export interface EntryResolution {
     targetWrites: { buffId: string; applyTo: string; value: number; write: 'add' | 'override' }[]
     /** @desc 转模乘区的实际数值：键 `${buffId}#${zoneIndex}` */
     refValues: Map<string, number>
+    /** @desc 出伤槽位与被引用槽位的生效 Buff 集合 */
+    slotBounds: Map<number, BuffInstance[]>
     /** @desc 条目缺少角色或角色数据（非效应条目）：引擎给占位结果 */
     stub: boolean
 }
 
-/**
- * @desc **结果级去重键**：条目内容 + 它勾选的 Buff + 显式伤害类型。
- *
- * 拉表里同一条伤害被绑定多次是常态（`id` / 时间轴块不同、内容完全相同），而内容相同就必然
- * 算出同一个数，所以 `id` 与 `sourceTimelineBlockId` 不进键（它们只是身份，复用结果时换掉即可）。
- * 其余字段**全部**进键：`displayName` 会被「伤害名」规则读到，`hitName` 决定效应条目的属性。
- */
-export const entryResultKeyOf = (
-    entry: DamageEntry,
-    damageEntryBuffSetIds: Record<string, readonly string[]> = {},
-    damageEntryDamageTypes: Record<string, readonly string[]> = {}
-): string =>
-    [
-        entry.character ?? '',
-        entry.skillType ?? '',
-        entry.hitName,
-        entry.displayName,
-        entry.formula,
-        entry.ratioUnit,
-        String(entry.ratioValue),
-        String(entry.hits),
-        entry.damageBaseType,
-        entry.damageElement,
-        JSON.stringify(entry.ratioParts ?? []),
-        (damageEntryBuffSetIds[entry.id] ?? []).join(','),
-        (entry.damageTypes ?? damageEntryDamageTypes[entry.id] ?? []).join(',')
-    ].join('\u0000')
-
-/** @desc 复用已算好的结果：只换身份字段（其余字段由内容键保证一致） */
-export const withEntryIdentity = (source: ResultEntry, entry: DamageEntry): ResultEntry => ({
-    ...source,
-    id: entry.id,
-    displayName: entry.displayName,
-    sourceTimelineBlockId: entry.sourceTimelineBlockId
-})
-
-/**
- * @desc 单次重算内的 `resolveEntry` 记忆化：同一份「解析输入」只解析一次。
- *
- * 键只取**真正影响解析结果**的输入（实测：30 条条目通常只有 7 种解析结果）：
- * 角色 / 公式（含暴击口径）/ 属性 / 推导出的伤害类型 / 勾选的 Buff 集合。
- * 伤害名不无条件进键 —— 六类 Buff 规则里只有 `damageNameRegex` 读它，其余五类都不读。
- *
- * 缓存只活一次调用（不跨请求），故不需要失效逻辑；命中时克隆 `panel`，因为公式求值会把
- * 元素/类型加成折进面板（`formulaCtxOf`），共享同一个面板会被反复累加。
- * `target` / `writes` / `targetWrites` 只被读取，可以共享。
- */
 export const createResolveMemo = (ctx: RefResolveContext) => {
     const cache = new Map<string, EntryResolution>()
     /** @desc 声骸技能文案（`buildEchoDescByEntry` 只按角色取首位声骸，故按角色缓存一次） */
@@ -1671,7 +1254,7 @@ export const createResolveMemo = (ctx: RefResolveContext) => {
         const cached = cache.get(key)
         if (cached) return { ...cached, panel: clonePanel(cached.panel) }
         const resolved = resolveEntry(entry, ctx)
-        // 缓存里存**克隆**：返回出去的面板会被 `computeFormulaEntry` 折进元素/类型加成，
+        // 缓存里存**克隆**：返回出去的面板会被 `resolveEntry` 的调用方折进元素/类型加成，
         // 直接把同一个对象存进缓存，第二次命中就会带着上一条目累加过的 `bonusDmg`。
         cache.set(key, { ...resolved, panel: clonePanel(resolved.panel) })
         return resolved
@@ -1697,7 +1280,7 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
         damageName: entry.displayName
     }
     const candidates = entryCandidateBuffs(entry, ctx.buffSets, ctx.damageEntryBuffSetIds)
-    const critBase: CritBase = FORMULAS[formulaOf(entry)].critBase
+    const formulaProfile: FormulaProfile = FORMULAS[formulaOf(entry)].profile
     const enemy = ctx.configState.enemy
     /** @desc Buff 级规则的固定装置（敌人类型来自工程配置；面板按条目现算） */
     const ruleDeps: RuleEvalDeps = {
@@ -1720,9 +1303,17 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
 
     let partialStats: AppPanel
     if (charInfo) {
-        partialStats = computeCharacterStats(charInfo, weaponName, weaponInfo, echoes, boundBuffs, zoneCtx, critBase)
+        partialStats = computeCharacterStats(
+            charInfo,
+            weaponName,
+            weaponInfo,
+            echoes,
+            boundBuffs,
+            zoneCtx,
+            formulaProfile
+        )
     } else {
-        partialStats = emptyPanel(critBase)
+        partialStats = emptyPanel(formulaProfile)
         for (const z of activeZonesOf(boundBuffs, zoneCtx)) {
             applyZone(partialStats, z.zoneId, z.value)
         }
@@ -1733,7 +1324,7 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
     const target = buildTargetPanel(candidates, ctx.conditionProfile, zoneCtx, ctx.configState.enemy, ruleDeps)
 
     // 引用（转模）按属性依赖拓扑解析：出伤槽位 + 被引用槽位一份面板，引用链一次性解到底
-    const { panel, refValues } = resolveEntryRefs({
+    const { panel, refValues, slotBounds } = resolveEntryRefs({
         charIndex,
         ownStats: partialStats,
         boundBuffs,
@@ -1741,7 +1332,7 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
         candidates,
         profile: ctx.conditionProfile,
         zoneCtx,
-        critBase,
+        formulaProfile,
         target,
         team: ctx.team,
         configState: ctx.configState,
@@ -1753,156 +1344,24 @@ export function resolveEntry(entry: DamageEntry, ctx: RefResolveContext): EntryR
     const stub = !isEffectEntry(entry) && (!charName || !charInfo || charIndex < 0)
     return {
         damageTypes,
-        critBase,
+        profile: formulaProfile,
         zoneCtx,
         candidates,
         boundBuffs,
         panel,
         target,
-        writes: entryZoneWritesOf(boundBuffs, zoneCtx, critBase, refValues),
+        writes: entryZoneWritesOf(boundBuffs, zoneCtx, formulaProfile, refValues),
         targetWrites: targetSideWritesOf(candidates, ctx.conditionProfile, zoneCtx, ruleDeps),
         refValues,
+        slotBounds,
         stub
     }
 }
 
-export function computeAll(
-    damageEntries: DamageEntry[],
-    buffSets: BuffInstance[],
-    damageEntryBuffSetIds: Record<string, string[]>,
-    damageEntryDamageTypes: Record<string, string[]>,
-    configState: ConfigState,
-    team: CharSlot[],
-    charInfoMap: Record<string, CharacterInfo>,
-    weaponInfoMap: Record<string, WeaponInfo>,
-    conditionProfile: ConditionProfile = DEFAULT_CONDITION_PROFILE,
-    /** @desc 声骸技能文案索引（伤害类型推导规则2）；缺省 = 规则2 不参与 */
-    echoSkillText: Record<string, string> = {}
-): ResultEntry[] {
-    const ctx: RefResolveContext = {
-        buffSets,
-        damageEntryBuffSetIds,
-        damageEntryDamageTypes,
-        configState,
-        team,
-        charInfoMap,
-        weaponInfoMap,
-        conditionProfile,
-        echoSkillText
-    }
-    const resolver = createResolveMemo(ctx)
-    const done = new Map<string, ResultEntry>()
-    return damageEntries.map((entry) => {
-        // 内容完全一致（含勾选的 Buff）的条目直接复用：拉表里同一条伤害绑定多次是常态
-        const key = entryResultKeyOf(entry, damageEntryBuffSetIds, damageEntryDamageTypes)
-        const cached = done.get(key)
-        if (cached) return withEntryIdentity(cached, entry)
-        const resolution = resolver.resolve(entry)
-        const result = resolution.stub
-            ? makeStubEntry(entry)
-            : computeFormulaEntry(entry, resolution.panel, resolution.target, resolution.damageTypes)
-        done.set(key, result)
-        return result
-    })
-}
-
-/** @desc 单条目重算：面板与引用同样只看「这一段伤害勾选的 Buff」（与 computeAll 同口径） */
-export function computeOneEntry(
-    entry: DamageEntry,
-    charIndex: number,
-    echoes: EchoSlotConfig[],
-    buffSets: BuffInstance[],
-    damageEntryBuffSetIds: Record<string, string[]>,
-    damageEntryDamageTypes: Record<string, string[]>,
-    configState: ConfigState,
-    team: CharSlot[],
-    charInfoMap: Record<string, CharacterInfo>,
-    weaponInfoMap: Record<string, WeaponInfo>,
-    conditionProfile: ConditionProfile = DEFAULT_CONDITION_PROFILE,
-    echoSkillText: Record<string, string> = {}
-): ResultEntry {
-    const enemy = configState.enemy
-    const charName = entry.character
-    const weaponName = charIndex >= 0 ? (team[charIndex]?.weapon ?? null) : null
-    const wInfo = weaponInfoMap[weaponName ?? ''] ?? null
-    const charInfo = charName ? charInfoMap[charName] : undefined
-    /** @desc 声骸技能文案索引（伤害类型规则2） */
-    const echoDescByEntry = buildEchoDescByEntry([entry], team, echoSkillText)
-
-    // 解析条目伤害类型（显式优先，否则自动推导；效应条目推导为「效应伤害」）
-    const damageTypes = resolveDamageTypes(entry, damageEntryDamageTypes, charInfoMap, echoDescByEntry)
-    /** @desc 乘区级条件上下文（含 Buff 级规则所需的条目上下文） */
-    const zoneCtx: ZoneCtx = {
-        chains: conditionProfile.chains,
-        refinements: conditionProfile.refinements,
-        element: entry.damageElement,
-        damageTypes,
-        isEffect: isEffectEntry(entry),
-        damageName: entry.displayName
-    }
-    const candidates = entryCandidateBuffs(entry, buffSets, damageEntryBuffSetIds)
-    /** @desc 系数基类条目（处决/响应/效应/偏谐系数直伤）：不吃角色面板双暴（基准 0% / 100%），双暴只有覆盖生效 */
-    const critBase: CritBase = FORMULAS[formulaOf(entry)].critBase
-    const entryRuleDeps = entryRuleDepsOf(
-        entry,
-        candidates,
-        {
-            team,
-            configState,
-            charInfoMap,
-            weaponInfoMap,
-            ...(enemy?.type ? { enemyType: enemy.type } : {})
-        },
-        conditionProfile
-    )
-    const bound = activeBoundForChar(
-        candidates,
-        charIndex,
-        isEffectEntry(entry),
-        conditionProfile,
-        zoneCtx,
-        entryRuleDeps
-    )
-
-    // partial stats (echo+weapon + non-ref buffs)
-    const partialStats = charInfo
-        ? computeCharacterStats(charInfo, weaponName, wInfo, echoes, bound, zoneCtx, critBase)
-        : emptyPanel(critBase)
-    withEffectCoeffBase(entry, partialStats)
-
-    // 引用（转模）按属性依赖拓扑解析：出伤槽位 + 被引用槽位一份面板，引用链一次性解到底
-    const { panel: stats } = resolveEntryRefs({
-        charIndex,
-        ownStats: partialStats,
-        boundBuffs: bound,
-        entry,
-        candidates,
-        profile: conditionProfile,
-        zoneCtx,
-        critBase,
-        target: buildTargetPanel(candidates, conditionProfile, zoneCtx, enemy, entryRuleDeps),
-        team,
-        configState,
-        charInfoMap,
-        weaponInfoMap,
-        deps: entryRuleDeps
-    })
-
-    // 系数基类条目（效应）不吃面板，无角色也能算；其余条目缺角色时给占位结果
-    if (!isEffectEntry(entry) && (!charName || !charInfo || charIndex < 0)) return makeStubEntry(entry)
-    return computeFormulaEntry(
-        entry,
-        stats,
-        buildTargetPanel(candidates, conditionProfile, zoneCtx, enemy, entryRuleDeps),
-        damageTypes
-    )
-}
-
-/** @desc 引用（转模）解析所需的入口上下文：与 `computeAll` 的入参同源（溯源的 `DamageTraceCtx` 结构上等价） */
 export interface RefResolveContext {
     buffSets: BuffInstance[]
     damageEntryBuffSetIds: Record<string, string[]>
-    /** @desc 兼容旧调用；新代码只读 entry.damageTypes */
+    /** @desc 可选的显式伤害类型映射；条目自身带 damageTypes 时优先读条目 */
     damageEntryDamageTypes?: Record<string, string[]>
     configState: ConfigState
     team: CharSlot[]
@@ -1922,24 +1381,3 @@ export interface RefResolveContext {
  */
 export const resolveRefZoneValues = (entry: DamageEntry, ctx: RefResolveContext): Map<string, number> =>
     resolveEntry(entry, ctx).refValues
-
-export function cloneEchoesWithoutAllSubstats(echoes: EchoSlotConfig[]): EchoSlotConfig[] {
-    return echoes.map((echo) => ({
-        ...echo,
-        substats: []
-    }))
-}
-
-export function cloneEchoesWithoutSubstat(
-    echoes: EchoSlotConfig[],
-    echoIdx: number,
-    substatIdx: number
-): EchoSlotConfig[] {
-    return echoes.map((echo, ei) => {
-        if (ei !== echoIdx) return echo
-        return {
-            ...echo,
-            substats: echo.substats.filter((_, si) => si !== substatIdx)
-        }
-    })
-}

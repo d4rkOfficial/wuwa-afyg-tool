@@ -6,7 +6,7 @@
  * 纯函数住同目录 `*.utils.ts`，落进 ESLint 的「纯逻辑层」享受函数式约束。
  */
 import { ZONE_REF_DEFS, ZONE_REF_MAP, ZONE_MAP, classifyBuffScope, groupBuffSets } from '$lib/calc/calculation.consts'
-import { actionRefLabel, actionUnit } from '$lib/calc/display-meta'
+import { actionRefLabel, actionUnit } from '$knowledge/display'
 import type { GroupedBuffConfItem, ZoneId } from '$lib/calc/calculation.consts'
 import type { BuffTreeNode } from '$lib/buff/tree'
 import type { BuffConf, ZoneRef } from '$lib/calc/calculation.types'
@@ -30,7 +30,7 @@ export const simplifyPct = (pct: number): { divisor: number; multiplier: number 
 
 // ── 引用配置（引用乘区 id 解析 / 默认值 / 草稿 → ZoneRef）──
 
-/** @desc 解析引用属性定义（只关心展示名与单位：注册表不再带这些字段，统一从 `display-meta` 取） */
+/** @desc 解析引用属性定义（只关心展示名与单位：注册表不再带这些字段，统一从 `knowledge/display` 取） */
 export const refTargetDefOf = (id: string): { id: string; label: string; unit: '%' | 'flat' } | null => {
     const known = ZONE_REF_MAP.has(id) || ZONE_MAP.has(id)
     return known ? { id, label: actionRefLabel(id), unit: actionUnit(id) } : null

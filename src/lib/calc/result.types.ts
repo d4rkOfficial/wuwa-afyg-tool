@@ -1,6 +1,6 @@
 import type { PanelDim } from '$coconut-core'
 import type { CalculationFormulaId } from './calculation.types'
-import type { MultiplierDisplay } from './display-meta'
+import type { MultiplierDisplay } from '$knowledge/display'
 
 /**
  * @desc 乘区的展示参数（结构化）：内核只给**原始量纲**，格式化留给界面层
@@ -10,11 +10,11 @@ import type { MultiplierDisplay } from './display-meta'
  * - `factor`：显示成乘数（抗性 / 防御 / 特殊）；
  * - `deltaWhenActive`：生效时显示 delta、未生效时显示乘数（集谐 / 同奏 / 暴击这类值可能恰为 1 的乘区）。
  */
-export type { MultiplierDisplay } from './display-meta'
+export type { MultiplierDisplay } from '$knowledge/display'
 
 /**
  * @desc 乘区明细（界面契约）：内核只给 `{ id, value }`，展示名与展示形态在物化时按 id 从
- * `display-meta.ts` 补齐，因此结果对象上仍然可以直接按 `label` 取列。
+ * `knowledge/display/index.ts` 补齐，因此结果对象上仍然可以直接按 `label` 取列。
  */
 export interface MultiplierZone {
     id: string

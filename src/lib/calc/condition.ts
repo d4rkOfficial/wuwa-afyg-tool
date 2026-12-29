@@ -7,7 +7,7 @@
  */
 
 import type { BuffCondition } from './calculation.types'
-import { DAMAGE_TYPE_SHORT } from '$lib/consts/game-terms'
+import { DAMAGE_TYPE_SHORT } from '$knowledge/data/game-terms'
 
 /** @desc 条件是否为空（无任何子句） */
 export const isConditionEmpty = (cond: BuffCondition | undefined): boolean => {

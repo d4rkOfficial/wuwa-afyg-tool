@@ -6,7 +6,7 @@
     import type { CalcState } from '$lib/calc/calculation.types'
     import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
     import { getCharacterInfo, getWeaponInfo, getCharacterIcons, getWeaponIcons } from '$lib/api/data-cache'
-    import { ELEMENT_ORDER, DAMAGE_TYPES } from '$lib/consts/game-terms'
+    import { ELEMENT_ORDER, DAMAGE_TYPES } from '$knowledge/data/game-terms'
     import {
         getConditionProfile,
         setConditionProfileChains,

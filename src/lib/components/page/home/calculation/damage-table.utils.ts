@@ -9,17 +9,12 @@
  * 文件列表内（该层只覆盖 `calc/ api/ utils/ consts/ types/ ai/tools/`），
  * 故此处按该层的写法自律（纯函数、入参不可重赋值、只用 `const` 与箭头函数），但规则本身不强制。
  */
-import { resolveDamageTypes, zoneConditionMet, type ConditionProfile } from '$lib/calc/compute'
-import {
-    isEffectEntry,
-    formulaAcceptsRef,
-    formulaActionClosure,
-    formulaOf,
-    FORMULAS,
-    type CritBase
-} from '$lib/calc/core-config'
+import { resolveDamageTypes, zoneConditionMet } from '$lib/calc/entry-resolution'
+import { type ConditionProfile } from '$knowledge/rules/conditions'
+import { isEffectEntry, formulaActionClosure, formulaOf } from '$knowledge/rules/calculation'
+import { formulaAcceptsRef, FORMULAS, type FormulaProfile } from '$knowledge/core'
 import { DAMAGE_TYPE_SHORT } from '$lib/calc/calculation.consts'
-import { actionRefLabel } from '$lib/calc/display-meta'
+import { actionRefLabel } from '$knowledge/display'
 import type { BuffConf, BuffZoneValue, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
@@ -113,7 +108,7 @@ export const buffScopeOk = (bs: BuffConf, isEffect: boolean | undefined, charIdx
  * @desc 效应 / 处决条目实际读取的作用：**由公式注册表派生**（`formulaActionClosure`），
  * 不再手抄白名单 —— 公式链改了这里自动跟上。
  *
- * **双暴是「初始 0」而不是「不吃」**：这类条目的双暴基准为 0% / 100%（注册表的 `initCoeff`），
+ * **双暴是「初始 0」而不是「不吃」**：这类条目的双暴基准为 0% / 100%（注册表的 `initByProfile`），
  * 面板双暴不计入；双暴的**直接写入**照常生效（那是条目自己临时的一份），
  * 只有**引用写入**被 `formulaAcceptsRef` 剔除。
  */
@@ -135,8 +130,8 @@ const COEFF_ZONES_OF_FORMULA: Record<string, ReadonlySet<string>> = {
 export const zoneUsableByNonDirect = (zone: BuffZoneValue, entry: DamageEntry): boolean => {
     const zones = COEFF_ZONES_OF_FORMULA[entry.formula] ?? EFFECT_RELEVANT_ZONES
     if (!zones.has(zone.zoneId)) return false
-    const critBase: CritBase = FORMULAS[formulaOf(entry)].critBase
-    return !zone.ref || formulaAcceptsRef(critBase, zone.zoneId)
+    const formulaProfile: FormulaProfile = FORMULAS[formulaOf(entry)].profile
+    return !zone.ref || formulaAcceptsRef(formulaProfile, zone.zoneId)
 }
 
 /** @desc 该 buff 是否含当前非直伤条目可用的乘区（避免显示吃不到的全局 buff） */

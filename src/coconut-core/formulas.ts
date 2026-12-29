@@ -47,7 +47,7 @@ export const defineFormula = <
     compute: (resolved, ctx) => compute(resolved as Resolved<I> & Invokers<U>, ctx)
 })
 
-export type CritBase = string
+export type FormulaProfile = string
 
 export type BaseRecipe =
     | { kind: 'panelStat'; dim?: PanelDim }
@@ -59,7 +59,7 @@ export interface FormulaDef {
     id: CalculationFormula
     base: BaseRecipe
     chain: readonly FormulaHandle[]
-    critBase: CritBase
+    profile: FormulaProfile
 }
 
 export interface FormulaRegistry {
@@ -108,6 +108,7 @@ export const createFormulaRegistry = (args: {
     multipliers: readonly FormulaHandle[]
     formulas: readonly FormulaDef[]
     actions: ActionRegistry
+    constants?: readonly { id: string }[]
 }): FormulaRegistry => {
     const multiplierList = [...args.multipliers]
     const multiplierMap = new Map(multiplierList.map((multiplier) => [multiplier.id, multiplier]))
@@ -116,9 +117,45 @@ export const createFormulaRegistry = (args: {
     const formulas = new Map(args.formulas.map((def) => [def.id, def] as const))
     if (formulas.size !== args.formulas.length) throw new Error('[coconut-core] formula ids must be unique')
     if (formulas.size === 0) throw new Error('[coconut-core] at least one formula must be registered')
+    const constantIds = new Set((args.constants ?? []).map((constant) => constant.id))
+    const helperHandles = new Set<FormulaHandle>()
+    const collectHelpers = (handle: FormulaHandle): void => {
+        for (const sub of handle.uses) {
+            if (helperHandles.has(sub)) continue
+            helperHandles.add(sub)
+            collectHelpers(sub)
+        }
+    }
+    for (const handle of multiplierList) collectHelpers(handle)
+    for (const def of formulas.values()) for (const handle of def.chain) collectHelpers(handle)
+    const knownInput = (input: string | symbol): boolean => {
+        if (typeof input !== 'string') {
+            const def = args.actions.map.get(input)
+            return def !== undefined && def.side === 'character'
+        }
+        if (input.startsWith('const.')) return constantIds.has(input.slice('const.'.length))
+        if (input.startsWith('target.')) {
+            const key = input.slice('target.'.length)
+            if (args.actions.targetFieldKinds.has(key)) return true
+            const def = args.actions.map.get(key)
+            return def !== undefined && (def.targetField !== undefined || def.side === 'target')
+        }
+        const def = args.actions.map.get(input)
+        return def !== undefined && def.side === 'character'
+    }
+    const validateInputs = (handle: FormulaHandle, formulaId?: FormulaId): void => {
+        if (helperHandles.has(handle)) return
+        for (const input of handle.inputs) {
+            if (knownInput(input)) continue
+            const scope = formulaId === undefined ? '' : ` in formula ${String(formulaId)}`
+            throw new Error(`[coconut-core] unknown input ${String(input)} in multiplier ${String(handle.id)}${scope}`)
+        }
+    }
+    for (const handle of multiplierList) validateInputs(handle)
     for (const def of formulas.values()) {
         let last = -1
         for (const handle of def.chain) {
+            validateInputs(handle, def.id)
             const at = order.indexOf(handle.id)
             if (at < 0)
                 throw new Error(`[coconut-core] formula ${String(def.id)}: unknown multiplier ${String(handle.id)}`)

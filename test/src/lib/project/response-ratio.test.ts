@@ -10,15 +10,15 @@ import { init as initCalculation, getAllDamageEntries } from '$lib/project/calcu
 import type { CharSlot } from '$lib/types/project'
 import type { TimelineData } from '$lib/calc/timeline.types'
 import type { CharacterInfo } from '$lib/api/types'
-import { getCharElementMap } from '$lib/data/char-elements.svelte'
+import { getCharElementMap, setCharElements } from '$lib/data/char-elements.svelte'
 
 /**
- * @desc 每个响应类型用一个**静态元素表里就有**的真实角色：元素齐全时 `init` 不会走
- * 「元素图补齐后重建条目」那条路，才能真正复现「技能缓存冷 → 倍率 0 且永不重建」的原始路径。
+ * @desc 每个响应类型先用 `setCharElements` 预置元素：元素齐全时 `init` 不会走
+ * 「元素图补齐后重建条目」那条路，才能复现「技能缓存冷 → 倍率 0 且永不重建」的路径。
  *
  * 上游角色详情里响应落在「共鸣回路」技能组，行名形如 `震谐响应·粒子射流伤害`。
- * 恒谐响应的真实样本是 4.0 安娜的 `恒谐响应·裁妄作蕊伤害`（362.81%），这里用静态表里已有的
- * 琳奈承载同一行名，避免用例依赖 4.0 角色名录。
+ * 恒谐响应的真实样本是 4.0 安娜的 `恒谐响应·裁妄作蕊伤害`（362.81%），这里用琳奈承载同一行名，
+ * 避免用例依赖 4.0 角色名录。
  */
 const CASES = [
     {
@@ -41,7 +41,7 @@ const CASES = [
     },
     {
         response: '恒谐响应',
-        // 4.0：恒谐是真实伤害、无视防御 → 独立公式（与 tune 同源，链上无防御区）
+        // 4.0：恒谐无视防御，使用独立公式（与 tune 同源，链上无防御区）
         formula: 'constantTune',
         responder: '琳奈',
         element: '衍射',
@@ -93,7 +93,8 @@ describe('偏谐响应倍率：技能缓存补齐后要重建条目', () => {
         it(`${c.response}：进工程首帧建设条目（缓存冷）后，缓存补齐时倍率恢复为正确值`, async () => {
             const team = [{ character: c.responder }, {}, {}] as unknown as [CharSlot, CharSlot, CharSlot]
             const timeline = timelineOf(`resp-${index}`, c.response, c.responder)
-            assert.ok(getCharElementMap()[c.responder], `静态元素表应含 ${c.responder}（否则本用例走的是元素补齐路径）`)
+            setCharElements({ [c.responder]: c.element })
+            assert.equal(getCharElementMap()[c.responder], c.element, '元素已预置，避免用例走元素补齐路径')
 
             const originalFetch = globalThis.fetch
             globalThis.fetch = (async (input: RequestInfo | URL) => {

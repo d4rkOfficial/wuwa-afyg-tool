@@ -29,7 +29,7 @@ export interface BuffActionDef {
     panel?: { base?: PanelDim; flat?: PanelDim; pct?: PanelDim; total?: PanelDim }
     overridable: boolean
     init: number
-    initCoeff?: number
+    initByProfile?: Readonly<Record<string, number>>
     targetField?: ActionId
 }
 

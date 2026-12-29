@@ -35,7 +35,7 @@ const config = {
         adapter,
         /**
          * @desc 别名：`$lib` 是 SvelteKit 自带的（→ `src/lib`），这里补 `$src`（→ `src`）、
-         * `$coconut-core`（→ `src/coconut-core`）与 `$coconut-config`（→ `src/coconut-config`）。
+         * `$coconut-core`（→ `src/coconut-core`）与 `$knowledge`（→ `src/knowledge`）。
          *
          * 为什么需要 `$src`：测试统一放 `test/` 下并镜像源码路径（`src/routes/a/+server.ts` →
          * `test/src/routes/a/xxx.test.ts`），测试要 import 路由模块时走相对路径会变成 7 层
@@ -47,7 +47,7 @@ const config = {
          * `kit.alias` 会同时喂给 Vite 解析与 `.svelte-kit/tsconfig.json` 的 paths，故 svelte-check
          * 也认；node:test 侧见 `test/preload.mjs` 的 aliasMap（两处必须一起改）。
          */
-        alias: { $src: 'src', '$coconut-core': 'src/coconut-core', '$coconut-config': 'src/coconut-config' },
+        alias: { $src: 'src', '$coconut-core': 'src/coconut-core', $knowledge: 'src/knowledge' },
         prerender: {
             // `/shell-page` 是移动端横屏壳页：`src/routes/shell-page/+server.ts` 自己声明了
             // `export const prerender = true`（它必须是静态页），但**没有任何页面链接指向它**

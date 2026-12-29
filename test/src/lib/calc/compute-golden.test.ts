@@ -2,7 +2,7 @@
 //
 // 用途：本次引擎重构（节点 DAG + 乘子表 + 公式表 + Buff 作用注册表）每一步都必须证明
 // 「零行为变化」。这里用一份覆盖全部四条公式族 + 条件 + 转模 + 覆盖 + 跨角色引用的
-// 工程 fixture，把 `computeAll` 与 `buildDamageSegments` 的**全部数值字段**钉成快照：
+// 工程 fixture，把 `computeAllCore` 与 `buildDamageSegments` 的**全部数值字段**钉成快照：
 //
 // - 数值字段出现任何漂移 → 断言失败并逐条打印差异；
 // - 结构字段（`zones` / `traceSegments` 的 id 序列）同时被钉住 —— 这就是阶段 1 的
@@ -17,7 +17,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 
-import { computeAll } from '$lib/calc/compute'
+import { computeAllCore } from '$lib/calc/compute-facade'
 import { buildDamageSegments, type DamageTraceCtx } from '$lib/calc/damage-trace'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -411,7 +411,7 @@ interface GoldenEntry {
 
 /** @desc 原始一对：引擎结果 + 同一条目的溯源（乘区明细与溯源段必须同源） */
 const rawRows = () => {
-    const results = computeAll(
+    const results = computeAllCore(
         entries,
         buffs,
         bindings,

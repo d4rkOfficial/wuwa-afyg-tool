@@ -14,8 +14,9 @@ import {
     ZONE_REF_MAP,
     ZONE_SECTION_OF
 } from '$lib/calc/calculation.consts'
-import { actionLabel } from '$lib/calc/display-meta'
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { actionLabel } from '$knowledge/display'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import { paneEffectSourcesOf } from '$lib/buff/pane-effects'
 import { dedupeImportItems } from '$lib/buff/import-utils'
 import { getAllBuffConfs, importBuffSetsWithDecisions } from '$lib/project/calculation.store.svelte'
@@ -65,8 +66,8 @@ const entry: DamageEntry = {
     hits: 1
 }
 
-const damageWith = (buffs: Parameters<typeof computeOneEntry>[3]): number =>
-    computeOneEntry(
+const damageWith = (buffs: Parameters<typeof computeOneEntryCore>[3]): number =>
+    computeOneEntryCore(
         entry,
         0,
         [emptyEcho(), emptyEcho(), emptyEcho(), emptyEcho(), emptyEcho()],
@@ -147,7 +148,7 @@ describe('层数类乘区的引用落库口径', () => {
 describe('层数类乘区的结算口径', () => {
     const buffWith = (zoneId: string, value: number) =>
         [{ id: 'b1', name: '测试', scope: 'all', zones: [{ zoneId, value }] }] as unknown as Parameters<
-            typeof computeOneEntry
+            typeof computeOneEntryCore
         >[3]
 
     it('同奏增益层数（每层 +3%）与特殊终伤确实参与结算', () => {
@@ -170,7 +171,7 @@ const charInfoMap3: Record<string, CharacterInfo> = { [CHAR]: charInfo, [CHAR_B]
 /** @desc 以某角色为条目主人算伤害，传入的 buff 全部绑定到该条目（模拟「勾上这一段」） */
 const damageOf = (character: string, buffs: BuffInstance[]): number => {
     const e: DamageEntry = { ...entry, id: `e-${character}`, character }
-    return computeOneEntry(
+    return computeOneEntryCore(
         e,
         TEAM3.findIndex((s) => s.character === character),
         [emptyEcho(), emptyEcho(), emptyEcho(), emptyEcho(), emptyEcho()],

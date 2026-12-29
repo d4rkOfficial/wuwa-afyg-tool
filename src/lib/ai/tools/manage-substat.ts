@@ -17,7 +17,7 @@ import { syncSubstatPlansFromKuro } from '$lib/kuro-app/kuro-sync.svelte'
 import { cloneSlots, normalizeAnyPlanSlots, planSubstatTotal, STANDARD_PLAN_NAME } from '$lib/substat/standard'
 import { getConfig, setEchoSlots } from '$lib/project/config.store.svelte'
 import { getActiveProject, updateConfig } from '$lib/data/project.svelte'
-import { SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+import { SUBSTAT_OPTIONS } from '$knowledge/data/stats'
 import type { EchoSlotConfig } from '$lib/calc/config.types'
 import { assertPhaseEditable } from './phase-guard'
 

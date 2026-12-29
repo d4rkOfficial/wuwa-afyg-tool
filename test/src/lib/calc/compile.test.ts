@@ -4,9 +4,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { CoconutCore } from '$coconut-core'
+import { CoconutCore, type StatRef } from '$coconut-core'
 import { buildCoconutCoreConfig } from '$lib/calc/core-config'
-import { computeAll } from '$lib/calc/compute'
+import { computeAllCore } from '$lib/calc/compute-facade'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { ConfigState, EchoSlotConfig } from '$lib/calc/config.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -211,7 +211,7 @@ const request = {
 }
 
 describe('编译 → 内核 与引擎数值对账', () => {
-    const engineResult = computeAll(
+    const engineResult = computeAllCore(
         [...entries],
         [...buffs],
         { ...bindings },
@@ -236,14 +236,19 @@ describe('编译 → 内核 与引擎数值对账', () => {
         assert.equal(table.damage_entries[0]!.damages[0]!.base, 'hp', '基准维度走独立字段')
     })
 
-    it('条件与转模：链门槛不满足的 buff 不进表，转模折算成字面值', () => {
+    it('条件与转模：链门槛不满足的 buff 不进表，转模编译为 StatRef', () => {
         const activated = table.damage_entries[0]!.damages[0]!.activated_buffs
         assert.ok(activated.includes('b1'))
         assert.ok(activated.includes('b4'), '链 2 满足 → 生效')
         assert.equal(activated.includes('b3'), false, '链 5 不满足 → 不生效')
         const ref = table.buffs.find((buff) => buff.id === 'b2')
-        assert.ok(ref, '转模作用应被折算后保留')
-        assert.ok(Number(ref!.effects[0]!.value) > 0, '转模折算结果应是正数')
+        assert.ok(ref, '转模作用应保留在表里')
+        const refValue = ref!.effects[0]!.value
+        assert.equal(typeof refValue, 'object', '转模编译为 StatRef，由内核按面板解析')
+        const statRef = refValue as StatRef
+        assert.equal(statRef.refStat, 'totalHp')
+        assert.equal(statRef.pct, 3)
+        assert.equal(ref!.effects[0]!.slot, 0)
     })
 
     it('装备与词条都在 buff 里：白值、武器副属性、声骸主/副词条按引擎顺序排列', () => {
@@ -268,7 +273,7 @@ describe('编译 → 内核 与引擎数值对账', () => {
             const segment = segments[0]!
             // 内核的 `baseValue` 不取整（偏谐系数是小数，如 10027.001 × 16 = 160432.016），
             // 引擎的 `ResultEntry.baseValue` 是取整后的展示值；两层的对齐在门面（`compute-facade`）完成，
-            // 见下面「门面：ResultEntry 与引擎 computeAll 逐字段相等」。
+            // 见下面「门面：ResultEntry 与引擎 computeAllCore 逐字段相等」。
             assert.equal(Math.round(segment.baseValue), expected.baseValue, `${expected.displayName} 基值不一致`)
             // 「暴击 / 不暴击」两列是门面派生（内核只给期望），在门面层对账
             assert.equal(segment.expected, expected.expectedPerHit, `${expected.displayName} 期望不一致`)
@@ -284,7 +289,7 @@ describe('编译 → 内核 与引擎数值对账', () => {
         }
     })
 
-    it('门面：ResultEntry 与引擎 computeAll 逐字段相等', () => {
+    it('门面：ResultEntry 与引擎 computeAllCore 逐字段相等', () => {
         const facadeResult = computeAllViaCore(request)
         assert.equal(facadeResult.length, engineResult.length)
         const numericKeys = [

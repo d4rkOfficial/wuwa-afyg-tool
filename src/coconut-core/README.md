@@ -11,13 +11,12 @@ const result = core.compute(table)
 
 ## `CoconutCore`
 
-| 成员                                                 | 行为                                                                                         |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `init(config: CoconutCoreConfig): this`              | 建立作用表与公式表。乘子 id 重复、公式链引用了未登记的乘子、链顺序与注册顺序不一致都当场抛错 |
-| `compute(table: GeneralTable, options?): CoreResult` | 逐条算伤害。未 `init` 调用会抛错                                                             |
+| 成员                                                 | 行为                                                                                                                                     |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `init(config: CoconutCoreConfig): this`              | 建立作用表与公式表。乘子 id 重复、公式链引用了未登记的乘子、链顺序与注册顺序不一致、公式输入未对应已登记的作用、目标字段或常量都当场抛错 |
+| `compute(table: GeneralTable, options?): CoreResult` | 逐条算伤害。未 `init` 调用会抛错                                                                                                         |
 
-`ComputeOptions`：`{ trace?: boolean }`。开启后每段伤害都会附带 `contributions`，代价是「每条伤害 ×
-每个生效 Buff」各重算一次。
+`ComputeOptions`：`{ trace?: boolean | TraceOptions }`。开启后每段伤害都会附带 `contributions`。默认 `loo` 逐个摘除 Buff，代价是「每条伤害 × 每个生效 Buff」各重算一次；`shapley` 计算可加的公平分摊，小集合精确枚举、大集合用固定种子轨迹抽样。
 
 ## 现成配置
 
@@ -42,7 +41,7 @@ const core = new CoconutCore().init(config)
 | `actions`       | `readonly BuffActionDef[]`  | 作用表：所有可被 Buff 写入的乘区与面板维度           |
 | `refSources`    | `readonly RefSourceDef[]`   | 引用来源：转模与白值引用可读取的量                   |
 | `multipliers`   | `readonly FormulaHandle[]`  | 乘子表，**数组顺序即合法链顺序**                     |
-| `formulas`      | `readonly FormulaDef[]`     | 公式表：基值配方 + 有序乘子链 + 暴击口径             |
+| `formulas`      | `readonly FormulaDef[]`     | 公式表：基值配方 + 有序乘子链 + 公式档位             |
 | `panel?`        | `PanelConfig`               | 面板维度、白值取整与合计公式（维度省略则按作用推导） |
 | `targetFields?` | `readonly TargetFieldDef[]` | 目标侧字段及其存储形态（`scalar`、`map`、`text`）    |
 | `constants?`    | `readonly ConstantDef[]`    | 公式里 `const.<id>` 的来源（内核不预设常量名）       |
@@ -62,19 +61,19 @@ const core = new CoconutCore().init(config)
 
 一个「作用」= Buff 的落点，同时也是面板的一个乘区。
 
-| 字段           | 类型                             | 作用                                                                                                             |
-| -------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `id`           | `ActionId`                       | 作用 id，即 `BuffEffect.applyTo` 与公式 `inputs` 里用的名字，也是 `panel.zones` 的键                             |
-| `side`         | `'character' \| 'target'`        | 写入角色面板还是目标面板                                                                                         |
-| `combine`      | `'sum' \| 'multiply'`            | 多次写入如何叠加：`sum` 相加，`multiply` 连乘（每项按 `1 + v/100`）                                              |
-| `panel`        | `{ base?, flat?, pct?, total? }` | 该作用写入面板的哪一维：`base` 写白值，`flat`、`pct` 参与合计公式，`total` 直接覆盖合计                          |
-| `overridable`  | `boolean`                        | 是否接受 `write: 'override'`；为 `false` 时覆盖请求退化为相加                                                    |
-| `init`         | `number`                         | 面板初值                                                                                                         |
-| `initCoeff`    | `number?`                        | 系数基准下的初值；缺省时用 `init`                                                                                |
-| `targetField?` | `ActionId`                       | 目标侧落点：指向注册的 `TargetFieldDef.field`，写到 `scalars`、`maps`、`text`；未登记的字段退回写 `target.zones` |
+| 字段            | 类型                                | 作用                                                                                                             |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`            | `ActionId`                          | 作用 id，即 `BuffEffect.applyTo` 与公式 `inputs` 里用的名字，也是 `panel.zones` 的键                             |
+| `side`          | `'character' \| 'target'`           | 写入角色面板还是目标面板                                                                                         |
+| `combine`       | `'sum' \| 'multiply'`               | 多次写入如何叠加：`sum` 相加，`multiply` 连乘（每项按 `1 + v/100`）                                              |
+| `panel`         | `{ base?, flat?, pct?, total? }`    | 该作用写入面板的哪一维：`base` 写白值，`flat`、`pct` 参与合计公式，`total` 直接覆盖合计                          |
+| `overridable`   | `boolean`                           | 是否接受 `write: 'override'`；为 `false` 时覆盖请求退化为相加                                                    |
+| `init`          | `number`                            | 面板初值                                                                                                         |
+| `initByProfile` | `Readonly<Record<string, number>>?` | 按公式档位覆盖初值；缺省时用 `init`                                                                              |
+| `targetField?`  | `ActionId`                          | 目标侧落点：指向注册的 `TargetFieldDef.field`，写到 `scalars`、`maps`、`text`；未登记的字段退回写 `target.zones` |
 
 展示名、展示分组、单位、是否内部作用、是否允许条件匹配、引用展示名等**不属于内核**：这些字段由调用方按 id
-另存（工具箱里是 `src/lib/calc/display-meta.ts`）。
+另存（工具箱里是 `src/knowledge/display/index.ts`）。
 
 ## `RefSourceDef`
 
@@ -100,12 +99,12 @@ const core = new CoconutCore().init(config)
 
 ## `FormulaDef`（公式）
 
-| 字段       | 类型                                 | 作用                                                                       |
-| ---------- | ------------------------------------ | -------------------------------------------------------------------------- |
-| `id`       | `FormulaId`                          | 公式 id，即 `Damage.formula`                                               |
-| `base`     | `BaseRecipe`                         | 基值怎么算，见下表                                                         |
-| `chain`    | `readonly FormulaHandle[]`           | 有序乘子链，**必须按注册顺序排列**                                         |
-| `critBase` | `'panel' \| 'coefficient' \| string` | 双暴取值基准；`coefficient` 下作用可用 `initCoeff` 与 `only: 'panel'` 分区 |
+| 字段      | 类型                       | 作用                                                  |
+| --------- | -------------------------- | ----------------------------------------------------- |
+| `id`      | `FormulaId`                | 公式 id，即 `Damage.formula`                          |
+| `base`    | `BaseRecipe`               | 基值怎么算，见下表                                    |
+| `chain`   | `readonly FormulaHandle[]` | 有序乘子链，**必须按注册顺序排列**                    |
+| `profile` | `string`                   | 公式档位；初值与 `onlyProfile` 生效范围按该字符串匹配 |
 
 `BaseRecipe` 取值细节：
 
@@ -146,35 +145,44 @@ const core = new CoconutCore().init(config)
 
 ## `BuffEffect`
 
-| 字段       | 类型                  | 作用                                                           |
-| ---------- | --------------------- | -------------------------------------------------------------- |
-| `applyTo`  | `ActionId`            | 作用 id；未登记的作用被静默忽略                                |
-| `value`    | `string \| StatRef`   | 字面数值，或转模引用（只支持 `write: 'add'`）                  |
-| `write?`   | `'add' \| 'override'` | 默认 `add`；`override` 覆盖该乘区，受 `overridable` 约束       |
-| `only?`    | `'panel'`             | 只在面板基准下生效，系数基准的公式跳过它                       |
-| `element?` | `string`              | `map` 类目标侧字段的分组键，写入 `target.maps[field][element]` |
+| 字段           | 类型                  | 作用                                                           |
+| -------------- | --------------------- | -------------------------------------------------------------- |
+| `applyTo`      | `ActionId`            | 作用 id；未登记的作用在 `compute` 时抛错                       |
+| `value`        | `string \| StatRef`   | 字面数值，或转模引用（只支持 `write: 'add'`）                  |
+| `write?`       | `'add' \| 'override'` | 默认 `add`；`override` 覆盖该乘区，受 `overridable` 约束       |
+| `onlyProfile?` | `string`              | 只在指定公式档位下生效；未填写则写入所有档位                   |
+| `element?`     | `string`              | `map` 类目标侧字段的分组键，写入 `target.maps[field][element]` |
 
 ## `StatRef`
 
-| 字段         | 类型       | 作用                                       |
-| ------------ | ---------- | ------------------------------------------ |
-| `refStat`    | `ActionId` | 引用来源 id                                |
-| `baseLine`   | `number`   | 扣减的基线，常用于「超过某值的部分才转模」 |
-| `sourceUnit` | `string`   | 来源单位，`'%'` 会先除以 100               |
-| `targetUnit` | `string`   | 目标单位，`'%'` 会再乘 100                 |
-| `lowerLimit` | `number`   | 转模结果下限                               |
-| `Upperlimit` | `number`   | 转模结果上限（字段名大写 `U` 是历史拼写）  |
+| 字段          | 类型       | 作用                                                  |
+| ------------- | ---------- | ----------------------------------------------------- |
+| `refStat`     | `ActionId` | 引用来源 id                                           |
+| `baseLine`    | `number`   | 扣减的基线，常用于「超过某值的部分才转模」            |
+| `sourceUnit`  | `string`   | 来源单位，`'%'` 会先除以 100                          |
+| `targetUnit`  | `string`   | 目标单位，`'%'` 会再乘 100                            |
+| `lowerLimit?` | `number`   | 转模结果下限；缺省不限制                              |
+| `Upperlimit?` | `number`   | 转模结果上限；缺省不限制（字段名大写 `U` 是历史拼写） |
+| `sourceSlot?` | `number`   | 读取哪个角色槽位；缺省为伤害的 `slot`                 |
+| `pct?`        | `number`   | 线性换算百分比，缺省 100                              |
+| `discrete?`   | `boolean`  | 使用离散档位换算                                      |
+| `divisor?`    | `number`   | 离散档长，缺省 1                                      |
+| `multiplier?` | `number`   | 每档倍率，缺省 0                                      |
+
+`StatRef` 只支持 `write: 'add'`；引用来源、作用或角色槽位未登记时在 `compute` 时抛错。引用按 `RefSourceDef.readDeps` 做跨槽位依赖排序，环内读取分量开始前的面板快照；每条引用写入后重算对应槽位的面板合计。
 
 ## `Damage`、`DamageEntry`
 
-| 字段              | 类型                | 作用                                                         |
-| ----------------- | ------------------- | ------------------------------------------------------------ |
-| `value`           | `string`            | 倍率串，`'250%'` = 2.5；`fixed` 公式下是固定伤害值           |
-| `base?`           | `string`            | 基值取面板哪一维（`atk`、`hp`、`def`），缺省为第一个面板维度 |
-| `hits?`           | `number`            | 段数，缺省 1；倍率描述单段，`extraRatio` 按段数放大          |
-| `activated_buffs` | `readonly BuffId[]` | 这一段生效的 Buff id，条件由调用方判定，内核不做判断         |
-| `element`         | `string`            | 元素                                                         |
-| `formula`         | `FormulaId`         | 公式 id                                                      |
+| 字段              | 类型                | 作用                                                                    |
+| ----------------- | ------------------- | ----------------------------------------------------------------------- |
+| `value`           | `string`            | 倍率串，`'250%'` = 2.5；`fixed` 公式下是固定伤害值                      |
+| `base?`           | `string`            | 基值取面板哪一维（`atk`、`hp`、`def`），缺省为第一个面板维度            |
+| `hits?`           | `number`            | 段数，缺省 1；`value` 是全部段数合计倍率，`extraRatio` 按段数放大       |
+| `activated_buffs` | `readonly BuffId[]` | 这一段生效的 Buff id，条件由调用方判定；未登记的 id 在 `compute` 时抛错 |
+| `element`         | `string`            | 元素                                                                    |
+| `formula`         | `FormulaId`         | 公式 id                                                                 |
+| `slot?`           | `number`            | 出伤角色槽位，缺省 0                                                    |
+| `slotProfiles?`   | `readonly string[]` | 各角色槽位的公式档位；缺省为单槽位 `[formula.profile]`                  |
 
 `DamageEntry`：`{ source: string, damages: Damage[] }`，`source` 原样进结果。
 
@@ -191,11 +199,11 @@ const core = new CoconutCore().init(config)
 | `damages[].formula`       | `FormulaId`          | 公式 id                          |
 | `damages[].baseValue`     | `number`             | 基值                             |
 | `damages[].expectedRaw`   | `number`             | 基值 × 乘子积，未取整            |
-| `damages[].expected`      | `number`             | 取整后的期望伤害                 |
+| `damages[].expected`      | `number`             | `Math.round(expectedRaw)`        |
 | `damages[].multipliers`   | `MultiplierZone[]`   | 乘区明细，顺序即乘子链顺序       |
 | `damages[].panel`         | `CharacterPanel`     | 该段的面板                       |
 | `damages[].target`        | `TargetPanel`        | 该段的目标面板                   |
-| `damages[].contributions` | `BuffContribution[]` | 仅 `trace: true` 有值            |
+| `damages[].contributions` | `BuffContribution[]` | 仅开启 `trace` 时有值            |
 
 ## `MultiplierZone`
 
@@ -208,12 +216,18 @@ const core = new CoconutCore().init(config)
 
 ## `BuffContribution`
 
-| 字段            | 类型         | 作用                             |
-| --------------- | ------------ | -------------------------------- |
-| `buffId`        | `string`     | 被摘掉的 Buff id                 |
-| `applyTo`       | `ActionId[]` | 该 Buff 的全部作用 id            |
-| `deltaExpected` | `number`     | 摘掉它后期望伤害的差值，可能为负 |
-| `share`         | `number`     | `deltaExpected / expected`       |
+| 字段            | 类型                 | 作用                                                                    |
+| --------------- | -------------------- | ----------------------------------------------------------------------- |
+| `buffId`        | `string`             | Buff id                                                                 |
+| `applyTo`       | `ActionId[]`         | 该 Buff 的全部作用 id                                                   |
+| `deltaExpected` | `number`             | `loo`：摘掉它后取整期望的差值；`shapley`：对 `expectedRaw` 贡献的取整值 |
+| `deltaRaw`      | `number`             | 对 `expectedRaw` 的贡献；`shapley` 下各条之和等于总增量                 |
+| `share`         | `number`             | `loo`：`deltaExpected / expected`；`shapley`：`deltaRaw / expectedRaw`  |
+| `mode`          | `'loo' \| 'shapley'` | 本次归因模式                                                            |
+| `stdErr?`       | `number`             | `shapley` 抽样模式下 `deltaRaw` 的标准误                                |
+| `samples?`      | `number`             | `shapley` 抽样模式使用的排列样本数                                      |
+
+`loo` 是逐项摘除后的差值，按取整后的 `expected` 计算，各条不可相加，小 Buff 可能得到 0。`shapley` 按 `expectedRaw` 分摊，`deltaRaw` 可相加；玩家集合只含非 `role: 'stat'` 的生效 Buff。`TraceOptions` 支持 `mode`、`exactUpTo`、`samples`、`seed`。
 
 ## `CharacterPanel`、`TargetPanel`
 
@@ -227,16 +241,16 @@ const core = new CoconutCore().init(config)
 |                  | `text`    | `text` 类目标侧字段 → 字符串                         |
 |                  | `zones`   | 目标侧作用的累计值                                   |
 
-面板由表内 Buff 逐段重算，顺序固定：字面值写入 → 白值取整（`panel.rounding`）→ 重算合计 → 转模引用（每项后重算）→
-`override` 覆盖。合计怎么算由注册的 `panel.aggregate({ base, flat, pct })` 决定（工具箱注册的是
+面板由表内 Buff 逐段重算，顺序固定：按槽位写入字面值 → 白值取整（`panel.rounding`）→ 重算合计 → 跨槽位转模引用（按依赖排序，每项后重算对应槽位）→ `override` 覆盖。合计怎么算由注册的 `panel.aggregate({ base, flat, pct })` 决定（工具箱注册的是
 `base + round(flat + base × pct / 100)`）。
 
 ## 导出
 
-值：`CoconutCore`。类型：`ActionId` `ActionRegistry` `ActionCombine` `ActionSide` `Buff`
-`BuffActionDef` `BuffContribution` `BuffEffect` `BuffId` `BuffRole` `BuffScope` `BuffValue`
-`BuffWrite` `CalculationFormula` `CharacterPanel` `ComputeOptions` `CoconutCoreConfig`
-`ConstantDef` `CoreResult` `CritBase` `Damage` `DamageEntry` `DamageResult` `ElementEnum`
-`FormulaCtx` `FormulaDef` `FormulaHandle` `FormulaId` `FormulaRegistry` `GeneralTable`
-`MultiplierDef` `MultiplierZone` `PanelConfig` `PanelDim` `PanelRounding` `RefSourceDef` `Stat`
-`StatRef` `TargetFieldDef` `TargetFieldKind` `TargetPanel`。
+值：`CoconutCore` `shapleyValues` `singleLossValues` `partialDerivativeValues` `defaultEpsilonOf`。类型：`ActionId` `ActionRegistry` `ActionCombine` `ActionSide` `Buff`
+`BuffActionDef` `BuffContribution` `BuffEffect` `BuffId` `BuffRole` `BuffValue` `BuffWrite`
+`CalculationFormula` `CharacterPanel` `ComputeOptions` `CoconutCoreConfig` `ConstantDef` `CoreResult`
+`Damage` `DamageEntry` `DamageResult` `ElementEnum` `FormulaCtx` `FormulaDef` `FormulaHandle`
+`FormulaId` `FormulaProfile` `FormulaRegistry` `GeneralTable` `MultiplierDef` `MultiplierZone`
+`PanelConfig` `PanelDim` `PanelRounding` `PartialDerivativeOptions` `RefSourceDef`
+`ShapleyOptions` `ShapleyResult` `SingleLossOptions` `Stat` `StatRef` `TargetFieldDef`
+`TargetFieldKind` `TargetPanel` `TraceMode` `TraceOptions`。

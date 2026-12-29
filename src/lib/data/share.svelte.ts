@@ -1,4 +1,5 @@
 import { browser } from '$app/environment'
+import { shareFetch } from '$lib/api/client'
 import { getShareBase } from './workshop.svelte'
 import { buildExportFile, getPhaseOrder, importProjects, parseProjectFile, ProjectParseError } from './project.svelte'
 import { buildShareSnapshot, isShareSnapshotExpired, parseShareSnapshot, SHARE_TTL_MS } from './share.utils'
@@ -190,7 +191,7 @@ const fetchProjectsPage = async (params: {
         excludeAnon: '1'
     })
     if (params.q?.trim()) search.set('q', params.q.trim())
-    const res = await fetch(`${getShareBase()}/api/public/projects?${search}`)
+    const res = await shareFetch(`/api/public/projects?${search}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const json = (await res.json()) as { projects?: ShareProject[]; total?: number }
     return { projects: json.projects ?? [], total: json.total ?? 0 }
@@ -318,7 +319,7 @@ export async function shareProject(project: Project): Promise<ShareResult> {
     }
     const file = buildExportFile(project, getPhaseOrder(), true)
     try {
-        const res = await fetch(`${getShareBase()}/api/public/projects`, {
+        const res = await shareFetch(`/api/public/projects`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fileText: JSON.stringify(file) })
@@ -353,7 +354,7 @@ export interface DownloadResult {
 
 export async function downloadProject(code: string): Promise<DownloadResult> {
     try {
-        const res = await fetch(`${getShareBase()}/share/${code}/download`)
+        const res = await shareFetch(`/share/${code}/download`)
         if (!res.ok) return { ok: false, error: `下载失败（HTTP ${res.status}）` }
         const imported = parseProjectFile(await res.text())
         importProjects(imported)

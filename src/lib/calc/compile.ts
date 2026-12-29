@@ -4,37 +4,31 @@
  * 这里承担全部「业务语义」：
  * - Buff 的作用域 / 链阶 / 精炼 / 伤害名 / 面板 / 敌人类型 / 依赖闭包 → 求值成「哪些 buff 生效」；
  * - 乘区级条件（伤害属性 / 伤害类型）→ 求值成「哪些作用生效」；
- * - 转模（引用）→ 折算成字面数值（内核不知道「引用」怎么读面板）；
+ * - 转模（引用）→ 编译成多角色槽位的 `StatRef`，由内核按当前面板动态解析；
  * - 角色白值 / 武器白值与副属性 / 声骸词条 / 敌人配置 → 全部编译成 buff（表里没有「基础数值」）；
  * - 类型 / 属性加成词条（内核没有「伤害类型」字段）→ 折叠成按段挂载的 `bonusDmg` buff。
  *
- * 逐条目的语义解析复用引擎的 `resolveEntry`（同一处实现），因此「编译器压表 → 内核结算」
- * 与引擎直接结算拿到的是同一份面板。
+ * 逐条目的语义解析复用 `entry-resolution` 的 `resolveEntry`，因此编译器压表与核心门面结算
+ * 拿到的是同一份面板。转模以 `StatRef` 和槽位信息交给内核，开启 `trace` 时随每次重算一起联动。
  */
-import type { DamageEntry as EngineDamageEntry } from '$lib/calc/calculation.types'
+import type { DamageEntry as EngineDamageEntry, ZoneRef } from '$lib/calc/calculation.types'
 import type { ComputeRequest } from '$lib/calc/request.types'
+import { createResolveMemo, entryEffectWritesOf, entryStatsOf, weaponStatsOf } from '$lib/calc/entry-resolution'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
+import { TUNE_COEFF_FALLBACK, TUNE_COEFF_MAP } from '$knowledge/data/tune'
+import { ELEMENT_BONUS_MAP, ELEMENTS, NON_DIRECT_ELEMENT, TYPE_BONUS_MAP } from '$knowledge/data/game-terms'
+import { EFFECT_BASE_VALUE } from '$knowledge/data/effects'
+import { BONUS_DMG_ACTION, DEFAULT_PANEL_DIM, statActionOf } from '$knowledge/rules/stat-writes'
+import { type PanelDim } from '$lib/calc/core-config'
+import { CHAR_LEVEL_ACTION, CRIT_ACTION_IDS, TUNE_BREAK_BOOST_ACTION } from '$knowledge/core'
 import {
-    createResolveMemo,
-    DEFAULT_CONDITION_PROFILE,
-    TUNE_COEFF_FALLBACK,
-    TUNE_COEFF_MAP,
-    entryStatsOf,
-    weaponStatsOf
-} from '$lib/calc/compute'
-import { ELEMENT_BONUS_MAP, ELEMENTS, NON_DIRECT_ELEMENT, TYPE_BONUS_MAP } from '$lib/consts/game-terms'
-import { EFFECT_BASE_VALUE } from '$lib/consts/effect-data'
-import { BONUS_DMG_ACTION, DEFAULT_PANEL_DIM, statActionOf } from '$lib/calc/stat-writes'
-import type { PanelDim } from '$lib/calc/core-config'
-import {
-    CHAR_LEVEL_ACTION,
-    CRIT_ACTION_IDS,
     hasEffectCoeffBase,
     isEffectEntry,
     PANEL_BASE_TYPES,
-    TUNE_BREAK_BOOST_ACTION,
     usesCoefficientFormula
-} from '$lib/calc/core-config'
-import type { ActionId, Buff, BuffEffect, Damage, DamageEntry, GeneralTable, Stat } from '$coconut-core'
+} from '$knowledge/rules/calculation'
+import { PROFILE_PANEL } from '$knowledge/core'
+import type { ActionId, Buff, BuffEffect, Damage, DamageEntry, GeneralTable, Stat, StatRef } from '$coconut-core'
 
 /** @desc 只读列表 Record → 可变列表 Record（引擎入参是可变形态） */
 const toMutableList = (record: Readonly<Record<string, readonly string[]>> | undefined): Record<string, string[]> =>
@@ -106,18 +100,20 @@ const numOfEffect = (effect: BuffEffect): number =>
     typeof effect.value === 'string' ? Number.parseFloat(effect.value) || 0 : 0
 
 /** @desc 类型加成词条 → 命中该伤害类型的段挂 `bonusDmg`（类型名去掉「伤害」后缀） */
-const typeBonusBuffsOf = (stats: readonly Stat[], damageTypes: readonly string[]): BonusEffect[] =>
+const typeBonusBuffsOf = (stats: readonly Stat[], damageTypes: readonly string[], slot: number): BonusEffect[] =>
     stats.flatMap((stat) => {
         const type = TYPE_BONUS_MAP[stat.key]
         const hit = damageTypes.some((damageType) => damageType.replace('伤害', '') === type)
-        return hit ? [{ id: `statBonus:${stat.key}`, effect: { applyTo: BONUS_DMG_ACTION, value: stat.value } }] : []
+        return hit
+            ? [{ id: `statBonus:${stat.key}`, effect: { applyTo: BONUS_DMG_ACTION, value: stat.value, slot } }]
+            : []
     })
 
 /** @desc 属性加成词条 → 命中该伤害属性的段挂 `bonusDmg` */
-const elementBonusBuffsOf = (stats: readonly Stat[], element: string): BonusEffect[] =>
+const elementBonusBuffsOf = (stats: readonly Stat[], element: string, slot: number): BonusEffect[] =>
     stats.flatMap((stat) =>
         ELEMENT_BONUS_MAP[stat.key] === element
-            ? [{ id: `statElement:${stat.key}`, effect: { applyTo: BONUS_DMG_ACTION, value: stat.value } }]
+            ? [{ id: `statElement:${stat.key}`, effect: { applyTo: BONUS_DMG_ACTION, value: stat.value, slot } }]
             : []
     )
 
@@ -135,11 +131,12 @@ export interface CompiledEntryMeta {
 }
 
 /** @desc 词条 → 内核作用写入（双暴词条标记「只在面板基准生效」，与引擎在系数基准下跳过它们同口径） */
-const statEffectsOf = (plain: readonly Stat[]): BuffEffect[] =>
+const statEffectsOf = (plain: readonly Stat[], slot: number): BuffEffect[] =>
     plain.map((stat) => ({
         applyTo: stat.key,
         value: stat.value,
-        ...(CRIT_ACTION_IDS.includes(stat.key) ? { only: 'panel' as const } : {})
+        slot,
+        ...(CRIT_ACTION_IDS.includes(stat.key) ? { onlyProfile: PROFILE_PANEL } : {})
     }))
 
 /**
@@ -177,23 +174,23 @@ const equipPartsOf = (request: ComputeRequest, charIndex: number): EquipParts =>
  * 顺序与引擎 `computeCharacterStats` 逐项一致：白值 → 谐度破坏增幅 → 等级 → 系数 →
  * 武器副属性 → 声骸主词条 → 声骸副词条。
  */
-const equipEffectsOf = (request: ComputeRequest, charIndex: number, parts: EquipParts): BuffEffect[] => {
-    const slot = request.team[charIndex]
-    const charInfo = slot?.character ? request.charInfo[slot.character] : undefined
-    const weaponInfo = slot?.weapon ? request.weaponInfo[slot.weapon] : null
+const equipEffectsOf = (request: ComputeRequest, charIndex: number, parts: EquipParts, slot: number): BuffEffect[] => {
+    const teamSlot = request.team[charIndex]
+    const charInfo = teamSlot?.character ? request.charInfo[teamSlot.character] : undefined
+    const weaponInfo = teamSlot?.weapon ? request.weaponInfo[teamSlot.weapon] : null
     const effects: BuffEffect[] = []
 
     if (charInfo) {
         const base = charInfo.lv90BaseStats
-        effects.push({ applyTo: 'atkBase', value: String(base.atk) })
-        effects.push({ applyTo: 'hpBase', value: String(base.hp) })
-        effects.push({ applyTo: 'defBase', value: String(base.def) })
-        if (weaponInfo) effects.push({ applyTo: 'atkBase', value: String(weaponInfo.lv90BaseAtk) })
-        effects.push({ applyTo: TUNE_BREAK_BOOST_ACTION, value: String(Math.round(base.tuneBreakBoost)) })
-        effects.push({ applyTo: CHAR_LEVEL_ACTION, value: '90' })
+        effects.push({ applyTo: 'atkBase', value: String(base.atk), slot })
+        effects.push({ applyTo: 'hpBase', value: String(base.hp), slot })
+        effects.push({ applyTo: 'defBase', value: String(base.def), slot })
+        if (weaponInfo) effects.push({ applyTo: 'atkBase', value: String(weaponInfo.lv90BaseAtk), slot })
+        effects.push({ applyTo: TUNE_BREAK_BOOST_ACTION, value: String(Math.round(base.tuneBreakBoost)), slot })
+        effects.push({ applyTo: CHAR_LEVEL_ACTION, value: '90', slot })
     }
 
-    effects.push(...statEffectsOf(parts.plain))
+    effects.push(...statEffectsOf(parts.plain, slot))
     return effects
 }
 
@@ -250,7 +247,7 @@ export const compileProject = (request: ComputeRequest): { table: GeneralTable; 
         effects
             .map((effect) => {
                 const value = typeof effect.value === 'string' ? effect.value : JSON.stringify(effect.value)
-                return `${idText(effect.applyTo)}|${effect.element ?? ''}|${value}|${effect.write ?? 'add'}|${effect.only ?? ''}`
+                return `${idText(effect.applyTo)}|${effect.slot ?? ''}|${effect.element ?? ''}|${value}|${effect.write ?? 'add'}|${effect.onlyProfile ?? ''}`
             })
             .join(';')
     const registerBuff = (buffId: string, effects: readonly BuffEffect[], role?: 'stat'): string => {
@@ -272,7 +269,7 @@ export const compileProject = (request: ComputeRequest): { table: GeneralTable; 
     const enemyBuffId = registerBuff('enemy:setup', enemyEffectsOf(request), 'stat')
     const equipParts = request.team.map((_, index) => equipPartsOf(request, index))
     const equipIds = request.team.map((_, index) =>
-        registerBuff(`equip:${index}`, equipEffectsOf(request, index, equipParts[index]!), 'stat')
+        registerBuff(`equip:${index}`, equipEffectsOf(request, index, equipParts[index]!, index), 'stat')
     )
 
     const meta: CompiledEntryMeta[] = []
@@ -284,9 +281,10 @@ export const compileProject = (request: ComputeRequest): { table: GeneralTable; 
         // 效应结算没有源角色：内核里由虚角色承载「效应系数」；效应系数直伤是普通命中，仍归出伤角色
         const source = isEffectEntry(entry) ? `${VIRTUAL_EFFECT_PREFIX}${entry.hitName}` : (entry.character ?? '')
         const parts = charIndex >= 0 ? equipParts[charIndex]! : { plain: [], typeBonus: [], elementBonus: [] }
+        const ownerSlot = charIndex >= 0 ? charIndex : request.team.length
 
-        const typeBuffs = typeBonusBuffsOf(parts.typeBonus, resolved.damageTypes)
-        const elementBuffs = elementBonusBuffsOf(parts.elementBonus, element)
+        const typeBuffs = typeBonusBuffsOf(parts.typeBonus, resolved.damageTypes, ownerSlot)
+        const elementBuffs = elementBonusBuffsOf(parts.elementBonus, element, ownerSlot)
         const sumOf = (bonuses: readonly { effect: BuffEffect }[]): number =>
             bonuses.reduce((sum, bonus) => sum + numOfEffect(bonus.effect), 0)
 
@@ -302,33 +300,76 @@ export const compileProject = (request: ComputeRequest): { table: GeneralTable; 
             value: String(write.value),
             ...(write.write === 'override' ? { write: 'override' as const } : {})
         })
+        const toSlotEffect = (
+            write: { applyTo: string; value?: number; write: 'add' | 'override' },
+            slot: number
+        ): BuffEffect => ({
+            applyTo: write.applyTo,
+            value: String(write.value ?? 0),
+            slot,
+            ...(write.write === 'override' ? { write: 'override' as const } : {})
+        })
+        const toStatRef = (ref: ZoneRef): StatRef => ({
+            refStat: ref.zoneId,
+            baseLine: ref.threshold,
+            sourceUnit: '',
+            targetUnit: '',
+            ...(ref.lower !== undefined ? { lowerLimit: ref.lower } : {}),
+            ...(ref.upper !== undefined ? { Upperlimit: ref.upper } : {}),
+            sourceSlot: ref.characterIdx < 0 ? ownerSlot : ref.characterIdx,
+            ...(ref.discrete
+                ? { discrete: true, divisor: ref.divisor ?? 1, multiplier: ref.multiplier ?? 0 }
+                : { pct: ref.pct ?? 0 })
+        })
+        const toSlotRefEffect = (write: { applyTo: string; ref?: ZoneRef }, slot: number): BuffEffect => ({
+            applyTo: write.applyTo,
+            value: toStatRef(write.ref!),
+            slot
+        })
 
-        for (const write of resolved.writes) pushEffect(write.buffId, toEffect(write))
         for (const write of resolved.targetWrites) pushEffect(write.buffId, toEffect(write))
+        for (const [appSlot, boundBuffs] of resolved.slotBounds) {
+            const slot = appSlot < 0 ? ownerSlot : appSlot
+            const slotProfile = slot === ownerSlot ? resolved.profile : PROFILE_PANEL
+            for (const write of entryEffectWritesOf(boundBuffs, resolved.zoneCtx, slotProfile)) {
+                const effect = write.ref ? toSlotRefEffect(write, slot) : toSlotEffect(write, slot)
+                pushEffect(write.buffId, effect)
+            }
+        }
         for (const bonus of typeBuffs) pushEffect(bonus.id, bonus.effect)
         for (const bonus of elementBuffs) pushEffect(bonus.id, bonus.effect)
 
-        // 顺序：敌人配置 → 本角色装备 → 本段生效 buff → 效应系数（系数基类条目最后写自己的基准系数）
+        // 顺序：敌人配置 → 各槽位装备 → 本段生效 buff → 效应系数（系数基类条目最后写自己的基准系数）
         const activated_buffs = [
             enemyBuffId,
-            ...(charIndex >= 0 ? [equipIds[charIndex]!] : []),
+            ...equipIds,
             ...[...effectsByBuff.entries()].map(([buffId, effects]) => registerBuff(buffId, effects)),
             ...(hasEffectCoeffBase(entry)
                 ? [
                       registerBuff(`effect:${entry.hitName}`, [
-                          { applyTo: 'effectCoeff', value: String(EFFECT_BASE_VALUE) }
+                          { applyTo: 'effectCoeff', value: String(EFFECT_BASE_VALUE), slot: ownerSlot }
                       ])
                   ]
                 : [])
         ]
 
+        const maxSlot = Math.max(
+            ownerSlot,
+            request.team.length - 1,
+            ...[...resolved.slotBounds.keys()].map((slot) => (slot < 0 ? ownerSlot : slot))
+        )
+        const slotProfiles = Array.from({ length: maxSlot + 1 }, (_, index) =>
+            index === ownerSlot ? resolved.profile : PROFILE_PANEL
+        )
         const damage: Damage = {
             value: valueOf(entry),
             base: baseDimOf(entry),
             hits: Math.max(1, entry.hits || 1),
             activated_buffs,
             element,
-            formula: formulaOf(entry)
+            formula: formulaOf(entry),
+            slot: ownerSlot,
+            slotProfiles
         }
         meta.push({
             source,

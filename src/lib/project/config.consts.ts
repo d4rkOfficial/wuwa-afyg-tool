@@ -1,6 +1,6 @@
 import type { EchoSlotConfig, CharEchoConfig, EnemyConfig, ConfigState } from '$lib/calc/config.types'
-import { ELEMENTS } from '$lib/consts/game-terms'
-import { SECOND_MAIN_STAT } from '$lib/consts/stat-data'
+import { ELEMENTS } from '$knowledge/data/game-terms'
+import { SECOND_MAIN_STAT } from '$knowledge/data/stats'
 
 export const RESISTANCE_KEYS = ELEMENTS
 

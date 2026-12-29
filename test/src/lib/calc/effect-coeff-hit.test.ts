@@ -7,9 +7,9 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { buildDamageEntriesFromTimeline } from '$lib/project/calculation.store.svelte'
-import { computeAll } from '$lib/calc/compute'
+import { computeAllCore } from '$lib/calc/compute-facade'
 import { computeAllViaCore } from '$lib/calc/compute-facade'
-import { EFFECT_BASE_VALUE } from '$lib/consts/effect-data'
+import { EFFECT_BASE_VALUE } from '$knowledge/data/effects'
 import type { ComputeRequest } from '$lib/calc/request.types'
 import type { BuffInstance } from '$lib/calc/calculation.types'
 import type { ConfigState, EchoSlotConfig } from '$lib/calc/config.types'
@@ -141,7 +141,7 @@ describe('命中行的效应系数段走效应公式（与效应结算同一公�
 
     it('引擎与内核两条路径结果一致', () => {
         const [core] = computeAllViaCore(requestOf([coeffBuff]))
-        const [engine] = computeAll(
+        const [engine] = computeAllCore(
             [...entries],
             [coeffBuff],
             { [entries[0]!.id]: [coeffBuff.id] },

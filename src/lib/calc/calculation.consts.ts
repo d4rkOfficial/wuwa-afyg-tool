@@ -1,24 +1,18 @@
 import type { BuffConf } from './calculation.types'
 import { BUFF_ACTIONS, REF_SOURCES, type BuffActionDef, type RefSourceDef } from '$lib/calc/core-config'
-import { ACTION_GROUPS, actionMetaOf } from '$lib/calc/display-meta'
+import { ACTION_GROUPS, actionMetaOf } from '$knowledge/display'
 
 /**
- * @desc 界面与迁移共用的兼容层：作用注册表（`registry/actions.ts`）派生出的
- * 「乘区形态」视图。命名沿用旧口径（`ZONE_*`），语义已改为「Buff 作用」——
- * 「乘区」一词现在只指公式链上的乘子（增伤区 / 防御区 / 暴击区…），不再是这里的实体。
+ * @desc 界面与迁移共用的派生层：由 `knowledge/core/actions.ts` 的注册表派生出的
+ * 「乘区形态」视图。命名沿用 `ZONE_*` 历史名称，语义是「Buff 作用」——
+ * 「乘区」一词只指公式链上的乘子（增伤区、防御区、暴击区等），不指这里的实体。
  *
- * 展示分组来自 `display-meta.ts`：注册层只给内核会读的字段。
+ * 展示分组来自 `knowledge/display/index.ts`：注册层只给内核会读的字段。
  */
-export type {
-    CalcActionId as ActionId,
-    ActionCombine,
-    ActionSide,
-    BuffActionDef,
-    PanelDim,
-    RefSourceDef
-} from '$lib/calc/core-config'
+export type { ActionCombine, ActionSide, BuffActionDef, PanelDim, RefSourceDef } from '$lib/calc/core-config'
+export type { CalcActionId as ActionId, MultiplierId } from '$knowledge/core'
 export { ACTION_MAP, BUFF_ACTIONS, REF_SOURCES, REF_SOURCE_MAP, refWrittenBy, writtenByOf } from '$lib/calc/core-config'
-export { ACTION_GROUPS } from '$lib/calc/display-meta'
+export { ACTION_GROUPS } from '$knowledge/display'
 
 /** @desc 全部作用定义（顺序 = 界面「添加作用」右栏；内部作用不暴露） */
 export const ZONE_DEFS = BUFF_ACTIONS.filter((action) => actionMetaOf(action.id)?.internal !== true)
@@ -51,15 +45,6 @@ export const ZONE_SECTION_VIEWS: { title: string; defs: BuffActionDef[] }[] = ((
 export const ZONE_SECTION_OF: Map<string, string> = new Map(
     ZONE_SECTION_VIEWS.flatMap((s) => s.defs.map((d) => [String(d.id), s.title] as const))
 )
-
-/** @desc 旧作用 id → 现作用 id 别名表（历史工程 / 工坊 Buff 集 / 分享数据里的旧 id 在归一化时重映射） */
-export const LEGACY_ZONE_IDS: Record<string, string> = {
-    customFinalDmg: 'specialFinal1',
-    customFinalDmgMul: 'specialFinal2'
-}
-
-/** @desc 把历史作用 id 归一化为当前 id（已是当前 id 或无法识别的 id 原样返回） */
-export const resolveZoneId = (id: string): string => LEGACY_ZONE_IDS[id] ?? id
 
 /**
  * @desc **不能作为引用写入目标**的作用：目标侧作用（值挂在目标面板上，由 Buff 直接聚合，
@@ -96,7 +81,7 @@ export function parseRatio(r: string): number {
 }
 
 /** @desc 伤害类型常量（普攻/重击/…伤害 及其短名），转出到 game-terms 常量 */
-export { DAMAGE_TYPES, DAMAGE_TYPE_SHORT } from '$lib/consts/game-terms'
+export { DAMAGE_TYPES, DAMAGE_TYPE_SHORT } from '$knowledge/data/game-terms'
 
 /** @desc 叠层 Buff 命名模式：匹配「前缀+数字+后缀」（如 3+30%/6+75% 这类按层数展开的同源倍率条目） */
 export const LAYERED_BUFF_PATTERN = /^(.+?)(\d+)([^\d]*)$/

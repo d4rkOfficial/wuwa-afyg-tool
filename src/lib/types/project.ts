@@ -110,7 +110,7 @@ export interface Project extends ProjectV2 {
     buffSets?: BuffInstance[]
 }
 
-export type { PhaseKey } from '$lib/consts/game-terms'
+export type { PhaseKey } from '$knowledge/data/game-terms'
 
 export interface ResultAnalysisData {
     /** 时间记点：seconds 为 null 表示「未填写」（名称未解析出时间，不参与分段），可手动填秒数 */

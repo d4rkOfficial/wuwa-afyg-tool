@@ -1,4 +1,4 @@
-import type { EchoStat } from '$lib/types/game-data'
+import type { EchoStat } from '$knowledge/data/types'
 
 export interface EchoSlotConfig {
     cost: number

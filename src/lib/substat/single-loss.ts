@@ -1,9 +1,9 @@
 import type { EchoContribution, CharSubstatAnalysis, SubstatContribution } from '$lib/calc/result.types'
-import { cloneEchoesWithoutAllSubstats, cloneEchoesWithoutSubstat } from '$lib/calc/compute'
+import { singleLossValues } from '$coconut-core'
+import { cloneEchoesWithoutAllSubstats, cloneEchoesWithoutSubstat } from '$lib/substat/echo-utils'
 import {
     aggregateSubstats,
     assembleSubstatAnalysis,
-    diffTotals,
     makeEchoContribution,
     makeSubstatContribution,
     type CharacterDamageContext
@@ -20,16 +20,19 @@ export const analyzeCharacterSubstats = (ctx: CharacterDamageContext): CharSubst
 
     ctx.echoes.forEach((echo, ei) => {
         if (echo.substats.length === 0) return
+        const contributions = singleLossValues({
+            players: echo.substats.length,
+            metrics: ['norm', 'rig', 'noCrit', 'actual'],
+            baseline: ctx.baseline,
+            evaluateRemoved: (si) => ctx.recompute({ echoes: cloneEchoesWithoutSubstat(ctx.echoes, ei, si) })
+        })
         const substats = echo.substats
             .map((sub, si) =>
                 makeSubstatContribution({
                     type: sub.type,
                     value: sub.value,
                     unit: sub.unit,
-                    contribution: diffTotals(
-                        ctx.baseline,
-                        ctx.recompute({ echoes: cloneEchoesWithoutSubstat(ctx.echoes, ei, si) })
-                    ),
+                    contribution: contributions[si]!,
                     baseline: ctx.baseline
                 })
             )

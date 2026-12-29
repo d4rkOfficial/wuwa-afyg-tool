@@ -3,14 +3,12 @@
      * @desc 图鉴一级弹窗：选实体类型与实体；详情在二级弹窗打开。
      */
     import CachedImage from '$lib/components/ui/cached-image.svelte'
-    import Icon from '@iconify/svelte'
     import Modal from '$lib/components/layout/modal.svelte'
     import Skeleton from '$lib/components/ui/skeleton.svelte'
     import type { ComponentsProps } from '$lib/types'
     import {
         getCharacterIcons,
         getCharacterList,
-        getCharacterPortraits,
         getEchoIcons,
         getEchoList,
         getEchoSetIcons,
@@ -18,7 +16,7 @@
         getWeaponIcons,
         getWeaponList
     } from '$lib/api/data-cache'
-    import { ELEMENT_COLORS, ELEMENT_ORDER, WEAPON_TYPES } from '$lib/consts/game-terms'
+    import { ELEMENT_COLORS, ELEMENT_ORDER, WEAPON_TYPES } from '$knowledge/data/game-terms'
     import CodexDetailModal from './codex-detail-modal.svelte'
     import type { CodexCorrectionKind, CodexType, EntityItem } from './codex.utils'
 
@@ -31,22 +29,21 @@
 
     let { open, onclose, oncorrect, class: className, style: styleProp }: Props = $props()
 
-    const TABS: { value: CodexType; label: string; icon: string }[] = [
-        { value: 'character', label: '角色', icon: 'mdi:account-star-outline' },
-        { value: 'weapon', label: '武器', icon: 'mdi:sword' },
-        { value: 'echo', label: '声骸', icon: 'mdi:image-outline' },
-        { value: 'echo-set', label: '套装', icon: 'mdi:layers-outline' }
+    const TABS: { value: CodexType; label: string }[] = [
+        { value: 'character', label: '角色' },
+        { value: 'weapon', label: '武器' },
+        { value: 'echo', label: '声骸' },
+        { value: 'echo-set', label: '套装' }
     ]
 
     let tab = $state<CodexType>('character')
     let query = $state('')
     let items = $state<EntityItem[]>([])
     let icons = $state<Record<string, string>>({})
-    let portraits = $state<Record<string, string>>({})
     let loading = $state(false)
     let error = $state('')
     let loadedTab = ''
-    let detail = $state<{ type: CodexType; name: string; icon: string; portrait: string } | null>(null)
+    let detail = $state<{ type: CodexType; name: string; icon: string } | null>(null)
 
     const typeLabel = $derived(TABS.find((t) => t.value === tab)?.label ?? '')
 
@@ -111,12 +108,10 @@
         error = ''
         items = []
         icons = {}
-        portraits = {}
         try {
             if (tab === 'character') {
                 items = (await getCharacterList()) as EntityItem[]
                 icons = await getCharacterIcons()
-                portraits = await getCharacterPortraits()
             } else if (tab === 'weapon') {
                 items = (await getWeaponList()) as EntityItem[]
                 icons = await getWeaponIcons()
@@ -150,8 +145,7 @@
         detail = {
             type: tab,
             name: item.name,
-            icon: icons[item.name] ?? '',
-            portrait: portraits[item.name] ?? ''
+            icon: icons[item.name] ?? ''
         }
     }
 
@@ -165,10 +159,7 @@
 
 <Modal {open} {onclose} noScroll class="w-[min(96rem,96vw)] {className}" style={styleProp}>
     {#snippet title()}
-        <span class="flex min-w-0 items-center gap-3">
-            <Icon icon="mdi:book-open-variant" class="size-4" />
-            <span class="one-line text-xl font-black tracking-tight">图鉴</span>
-        </span>
+        <span class="one-line text-xl font-black tracking-tight">图鉴</span>
     {/snippet}
 
     <div class="flex h-[80vh] min-h-0 flex-col">
@@ -189,13 +180,11 @@
                             ].join(' ')}
                             style={on ? 'background: color-mix(in srgb, var(--theme-accent-bg) 13%, transparent);' : ''}
                         >
-                            <Icon icon={item.icon} class="size-4 shrink-0" />
                             <span class="one-line">{item.label}</span>
                         </button>
                     {/each}
                 </div>
                 <div class="bento-flat flex w-full max-w-72 items-center gap-2 rounded-xl px-3 py-1.5">
-                    <Icon icon="mdi:magnify" class="size-4 shrink-0 text-(--theme-modal-text)/30" />
                     <input
                         value={query}
                         oninput={(e) => (query = (e.target as HTMLInputElement).value)}
@@ -211,12 +200,10 @@
                 <Skeleton variant="card" count={8} class="sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" />
             {:else if error}
                 <div class="flex h-56 flex-col items-center justify-center gap-3 text-sm text-(--theme-modal-text)/40">
-                    <Icon icon="mdi:cloud-alert-outline" class="size-10" />
                     {error}
                 </div>
             {:else if total === 0}
                 <div class="flex h-56 flex-col items-center justify-center gap-3 text-sm text-(--theme-modal-text)/40">
-                    <Icon icon="mdi:magnify-close" class="size-10" />
                     没有匹配的{typeLabel}
                 </div>
             {:else}
@@ -243,15 +230,6 @@
                                     class="bento group relative flex min-h-24 items-center gap-3 overflow-hidden px-3.5 py-3 text-left"
                                     style="--i: {itemIndex}"
                                 >
-                                    {#if tab === 'character' && portraits[item.name]}
-                                        <CachedImage
-                                            src={portraits[item.name]}
-                                            alt=""
-                                            loading="lazy"
-                                            fallback="/icons/placeholder-character.svg"
-                                            class="pointer-events-none absolute -bottom-2 right-0 h-28 w-24 object-contain object-bottom opacity-15 transition-opacity group-hover:opacity-30"
-                                        />
-                                    {/if}
                                     <div
                                         class="bento-flat relative flex size-14 shrink-0 items-center justify-center rounded-xl"
                                     >
@@ -281,10 +259,6 @@
                                             >{metaOf(item)}</span
                                         >
                                     </span>
-                                    <Icon
-                                        icon="mdi:chevron-right"
-                                        class="relative size-4 shrink-0 text-(--theme-card-text)/25 transition-transform group-hover:translate-x-0.5 group-hover:text-(--theme-accent-text)"
-                                    />
                                 </button>
                             {/each}
                         </div>
@@ -300,7 +274,6 @@
         type={detail.type}
         name={detail.name}
         icon={detail.icon}
-        portrait={detail.portrait}
         onclose={() => (detail = null)}
         {oncorrect}
     />

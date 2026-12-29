@@ -81,10 +81,10 @@
 
 配置 `eslint.config.js`（flat config）。
 
-| 层        | 范围                                                                                                                                      | 规则                                                                                                                        |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 纯逻辑    | [`src/lib`](src/lib) 下 `calc/` `api/` `utils/` `consts/` `types/` `ai/generate/` `ai/tools/` 的 `.ts`（排除 `*.svelte.ts`、`*.test.ts`） | `prefer-const` `prefer-arrow-callback` `prefer-template` `object-shorthand` `arrow-body-style` `no-var` `no-param-reassign` |
-| UI、store | `*.svelte`、`*.svelte.ts`                                                                                                                 | 基础解析，不加强制函数式                                                                                                    |
+| 层        | 范围                                                                                                                                                                | 规则                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 纯逻辑    | [`src/lib`](src/lib) 下 `calc/` `api/` `utils/` `types/` `ai/generate/` `ai/tools/` 与 [`src/knowledge`](src/knowledge) 的 `.ts`（排除 `*.svelte.ts`、`*.test.ts`） | `prefer-const` `prefer-arrow-callback` `prefer-template` `object-shorthand` `arrow-body-style` `no-var` `no-param-reassign` |
+| UI、store | `*.svelte`、`*.svelte.ts`                                                                                                                                           | 基础解析，不加强制函数式                                                                                                    |
 
 Svelte 棘轮：
 

@@ -1,14 +1,15 @@
 // 直伤贡献分析的两条**执行路径**与「复用外部基线」的回归测试。
 //
 // 钉住三件事：
-// 1. `baselineEntries`（结果页已算好的引擎结果）与内部重算 `computeAll` 逐字段等价 ——
+// 1. `baselineEntries`（结果页已算好的引擎结果）与内部重算 `computeAllCore` 逐字段等价 ——
 //    复用只是为了省掉重复劳动，绝不能改变数值口径；
 // 2. Worker 与主线程共用 `runContributionSteps`，分片顺序（角色 → 副词条 / Buff）与进度回包一致；
 // 3. 执行器在「环境没有 Worker」时回退主线程，结果同样一致（node:test 里就是这条路径）。
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeAll, computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeAllCore, computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import type { BuffConf, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
@@ -124,9 +125,9 @@ const request = (): ContributionAnalysisRequest => ({
     echoSkillText: {}
 })
 
-/** @desc 结果页那一份基线：同一份 computeAll、同一批入参 */
+/** @desc 结果页那一份基线：同一份 computeAllCore、同一批入参 */
 const baselineOf = (req: ContributionAnalysisRequest) =>
-    computeAll(
+    computeAllCore(
         req.damageEntries,
         req.buffSets,
         req.damageEntryBuffSetIds,
@@ -144,7 +145,7 @@ describe('复用外部基线：数值必须与内部重算逐字段一致', () =
     const withBaseline = prepareContributionAnalysis({ ...req, baselineEntries })
     const withoutBaseline = prepareContributionAnalysis(req)
 
-    it('基线与内部 computeAll 一致（同参数同配置）', () => {
+    it('基线与内部 computeAllCore 一致（同参数同配置）', () => {
         assert.equal(withBaseline.characters.length, withoutBaseline.characters.length)
         for (const [i, ctx] of withBaseline.characters.entries()) {
             const bare = withoutBaseline.characters[i]
@@ -259,7 +260,7 @@ describe('Buff 贡献仍与引擎重算同源', () => {
             ['a1', 'a2']
                 .map(
                     (id) =>
-                        computeOneEntry(
+                        computeOneEntryCore(
                             damageEntries.find((e) => e.id === id)!,
                             0,
                             configState.characters[0].echoes,

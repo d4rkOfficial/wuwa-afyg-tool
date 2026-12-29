@@ -170,15 +170,8 @@
     const onPaste = (e: ClipboardEvent) => {
         const clipboard = e.clipboardData
         if (!clipboard) return
-        const files = Array.from(clipboard.items ?? [])
-            .filter((item) => item.kind === 'file')
-            .map((item) => item.getAsFile())
-            .filter((file): file is File => file !== null)
-        if (files.length > 0) {
-            e.preventDefault()
-            void addFiles(files)
-            return
-        }
+        // 文件粘贴由窗口级监听统一处理，聊天区任意位置与输入框内走同一入口
+        if (Array.from(clipboard.items ?? []).some((item) => item.kind === 'file')) return
         const text = clipboard.getData('text/plain')
         if (!text) return
         e.preventDefault()
@@ -192,6 +185,30 @@
         }
         draftDocuments = [...draftDocuments, makePastedDocument(text, draftDocuments.length + 1)]
     }
+
+    const onWindowPaste = (e: ClipboardEvent) => {
+        const clipboard = e.clipboardData
+        if (!clipboard) return
+        const target = e.target
+        if (
+            target instanceof Element &&
+            target.closest('input, textarea, [contenteditable="true"]') &&
+            !target.closest('.ai-assistant')
+        )
+            return
+        const files = Array.from(clipboard.items ?? [])
+            .filter((item) => item.kind === 'file')
+            .map((item) => item.getAsFile())
+            .filter((file): file is File => file !== null)
+        if (files.length === 0) return
+        e.preventDefault()
+        void addFiles(files)
+    }
+
+    $effect(() => {
+        window.addEventListener('paste', onWindowPaste)
+        return () => window.removeEventListener('paste', onWindowPaste)
+    })
 
     const removeImage = (index: number) => {
         draftImages = draftImages.filter((_, i) => i !== index)

@@ -5,7 +5,7 @@ import {
     DAMAGE_TYPE_EFFECT,
     SKILL_TYPE_TUNE_BREAK,
     SKILL_TYPE_TUNE_RESPONSE
-} from '$lib/consts/game-terms'
+} from '$knowledge/data/game-terms'
 
 /**
  * @desc 结果页伤害条目的暴击展示模式。

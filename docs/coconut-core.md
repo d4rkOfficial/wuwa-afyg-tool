@@ -7,11 +7,13 @@
 | 入口     | 路径                                           |
 | -------- | ---------------------------------------------- |
 | 引擎内核 | [`src/coconut-core/`](../src/coconut-core)     |
-| 鸣潮配置 | [`src/coconut-config/`](../src/coconut-config) |
+| 鸣潮配置 | [`src/knowledge/core/`](../src/knowledge/core) |
 
 ## 功能介绍
 
 [README.md](../src/coconut-core/README.md) 中有 CoconutCore 的功能模块详细介绍。
+
+`src/knowledge/core` 提供作用表、引用来源、乘子、公式、版本链、公式档位与面板配置；敌人偏谐系数、效应基础值与倍率表、中文展示名由知识层提供（`src/knowledge/data/`、`src/knowledge/display/`）。
 
 ## 许可
 
@@ -65,7 +67,7 @@ export const PANEL_CONFIG = {
 } as const
 ```
 
-作用表按维度三件套登记（`data.ts`）：
+作用表按维度三件套登记（`knowledge/core/actions.ts`）：
 
 ```ts
 { id: 'atkBase', panel: { base: 'atk' } }              // 白值
@@ -78,7 +80,7 @@ export const PANEL_CONFIG = {
 有效防御先结算减防与穿防，再与角色等级项比较；乘区封底 0.01。90 级时等级项为 1520。
 
 ```ts
-// src/coconut-config/multipliers.ts
+// src/knowledge/core/multipliers.ts
 const computeDefMulti = (defense, defPen, defDown, charLevel) => {
     const defEff = Math.max(defense * (1 - defDown / 100) * (1 - defPen / 100), 0)
     const charTerm = 800 + 8 * charLevel
@@ -91,7 +93,7 @@ const computeDefMulti = (defense, defPen, defDown, charLevel) => {
 有效抗性 = 基础抗性 − 抗穿 − 减抗，按负值 / 0～0.8、大于 0.8 三段计算。
 
 ```ts
-// src/coconut-config/multipliers.ts
+// src/knowledge/core/multipliers.ts
 const computeResMulti = (baseResist, resPen, resDown) => {
     const effResist = baseResist - resPen / 100 - resDown / 100
     if (effResist < 0) return 1 + Math.abs(effResist) / 2
@@ -105,7 +107,7 @@ const computeResMulti = (baseResist, resPen, resDown) => {
 暴击乘子用**等效暴击率**计算期望：低于 0 视为必不暴，高于 100 视为必暴。
 
 ```ts
-// src/coconut-config/multipliers.ts
+// src/knowledge/core/multipliers.ts
 export const effectiveCritRate = (critRate) => Math.min(Math.max(critRate, 0), 100)
 
 ({ critRate, critDmg }) => 1 + (effectiveCritRate(critRate) / 100) * (critDmg / 100 - 1)
@@ -118,18 +120,18 @@ export const effectiveCritRate = (critRate) => Math.min(Math.max(critRate, 0), 1
 | 奥古斯塔共鸣链：溢出暴击转爆伤     | >100%           | 100%   | 转化读原始暴击率；计算贡献前就框死会丢掉溢出部分 |
 | 负暴击率（参考《原神》珊瑚宫心海） | <0              | 0%     | 暴击率不为负，按必不暴处理                       |
 
-直伤 `critBase: 'panel'`：`critRate` 初值 5、`critDmg` 初值 150，暴击乘子起始 `1 + 5% × (150% − 1) = 1.025`。
+直伤使用 `profile: 'panel'`：`critRate` 初值 5、`critDmg` 初值 150，暴击乘子起始 `1 + 5% × (150% − 1) = 1.025`。系数基类使用 `profile: 'coefficient'`，由知识层在 `src/knowledge/core/profiles.ts` 定义，核心只按档位字符串匹配 `initByProfile` 与 `onlyProfile`。
 
 ### 2.0：效应公式
 
 效应伤害以「效应系数」为基值，走系数基类公式。
 
-| 项       | 内容                                                            |
-| -------- | --------------------------------------------------------------- |
-| 新增作用 | `effectCoeff`（效应系数，角色侧）                               |
-| 基值     | 效应系数，先取整（`ZONE_EFFECT`）                               |
-| 乘区     | 1.0 乘子序，去掉增伤区（`coeffChain`）                          |
-| 暴击     | 双暴基准 0% / 100%，装备双暴不参与（`critBase: 'coefficient'`） |
+| 项       | 内容                                                           |
+| -------- | -------------------------------------------------------------- |
+| 新增作用 | `effectCoeff`（效应系数，角色侧）                              |
+| 基值     | 效应系数，先取整（`ZONE_EFFECT`）                              |
+| 乘区     | 1.0 乘子序，去掉增伤区（`coeffChain`）                         |
+| 暴击     | 双暴基准 0% / 100%，装备双暴不参与（`profile: 'coefficient'`） |
 
 #### 效应结算的数据建模
 
@@ -150,23 +152,23 @@ const source = isEffect ? `${VIRTUAL_EFFECT_PREFIX}${entry.hitName}` : (entry.ch
 // 效应系数最后写入面板落值（效应条目无装备）
 registerBuff(`effect:${entry.hitName}`, [{ applyTo: 'effectCoeff', value: String(EFFECT_BASE_VALUE) }])
 
-// src/lib/consts/effect-data.ts
+// src/knowledge/data/effects.ts
 export const EFFECT_BASE_VALUE = 3674 // 90 级
 ```
 
 效应伤害本身不可暴击，暴击期望初始为 1。部分角色共鸣链让效应结算也能暴击，配置侧保留暴击区承载这类机制。按解包，爱弥斯 6 链本质是 80% 概率触发的 270% 特殊终伤，同类角色机制同理；为方便拉表分析，仍划入暴击区。
 
 ```ts
-// src/coconut-core/panel.ts —— 系数基准下双暴取 initCoeff
-zones[action.id] = critBase === 'coefficient' && action.initCoeff !== undefined ? action.initCoeff : action.init
+// src/coconut-core/panel.ts —— 系数基准下双暴取 initByProfile
+zones[action.id] = profile === 'coefficient' && action.initByProfile !== undefined ? action.initByProfile : action.init
 
-// src/coconut-config/data.ts
-{ id: 'critRate', init: 5, initCoeff: 0 }     // 系数基准下暴击率归零
-{ id: 'critDmg', init: 150, initCoeff: 100 }  // 系数基准下暴伤归零（倍率 = 1）
+// src/knowledge/core/actions.ts
+{ id: 'critRate', init: 5, initByProfile: 0 }     // 系数基准下暴击率归零
+{ id: 'critDmg', init: 150, initByProfile: 100 }  // 系数基准下暴伤归零（倍率 = 1）
 ```
 
 ```ts
-// src/coconut-config/versions.ts
+// src/knowledge/core/versions.ts
 export const v2_0 = {
     ...v1_0,
     actions: [...ACTIONS_1_0, EFFECT_COEFF],
@@ -189,26 +191,26 @@ export const v2_0 = {
 集谐区：谐度破坏增幅 × 集谐干涉层数，紧随防御区。
 
 ```ts
-// src/coconut-config/multipliers.ts
+// src/knowledge/core/multipliers.ts
 ;({ tuneBreakBoost, layer }) => 1 + 0.0012 * tuneBreakBoost * layer
 ```
 
 谐度区：谐度破坏增幅，排在集谐区之后。
 
 ```ts
-// src/coconut-config/multipliers.ts
+// src/knowledge/core/multipliers.ts
 ;(r) => 1 + r.tuneBreakBoost / 100
 ```
 
 新公式 `tuneBreak`，基值取目标侧偏谐系数：
 
 ```ts
-// src/coconut-config/versions.ts
+// src/knowledge/core/versions.ts
 formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_0), 'coefficient')
 // TARGET_COEFF = { kind: 'targetStat', field: 'coefficient' }
 ```
 
-直伤链不含谐度区，谐度区用于处决、偏谐响应（震谐、骇破、恒谐；恒谐从 4.0 起单独成公式）：
+直伤链不含谐度区，谐度区用于处决、偏谐响应、效应；恒谐从 4.0 起单独成公式：
 
 ```ts
 export const directChain = (order) => chainOf(order, 'tuneBreak')
@@ -222,46 +224,32 @@ export const directChain = (order) => chainOf(order, 'tuneBreak')
 | 新增乘区 | `unison`，排在谐度区之后                  |
 
 ```ts
-// src/coconut-config/multipliers.ts
+// src/knowledge/core/multipliers.ts
 ;({ unisonBoonLayer }) => 1 + 0.03 * unisonBoonLayer
 
-// src/coconut-config/versions.ts
+// src/knowledge/core/versions.ts
 export const config = v3_7
 ```
 
 ### 4.0：恒谐响应（无视防御）
 
-恒谐响应是真实伤害：**不吃防御区**（游戏内明确无视防御），减防、穿防对它不生效。
-它和处决、震谐、骇破同源（基值同为敌人偏谐系数、同样不吃增伤区、同样吃谐度区），
-只是乘子链里少一个 `defense`，因此单独成公式，而不是把防御区恒置为 1 —— 后者会在溯源里
-留下一条永远为 1 的空区，也会让「减防能勾到这个条目上」的判定失真。
+恒谐响应**无视防御**：基值取目标侧偏谐系数，与处决、偏谐响应共用系数基类乘区，但不吃防御区，减防、穿防对它不生效。因此单独使用 `constantTune` 公式。
 
 | 项       | 内容                                                |
 | -------- | --------------------------------------------------- |
 | 新增公式 | `constantTune`（恒谐响应），基值与 `tuneBreak` 相同 |
 | 乘子序   | 4.0 不新增乘区，沿用 3.7 的 `ORDER_4_0`             |
-| 差异     | 链上去掉 `bonus`（系数基类）与 `defense`（真伤）    |
+| 适用范围 | 不含增伤区、防御区                                  |
 
 ```ts
-// src/coconut-config/formulas.ts
+// src/knowledge/core/formulas.ts
 export const coeffNoDefenseChain = (order) => chainOf(order, 'bonus', 'defense')
-
-// src/coconut-config/versions.ts
-export const v4_0 = {
-    ...v3_7,
-    multipliers: chainOf(ORDER_4_0),
-    formulas: [
-        formula('direct', PANEL_STAT, directChain(ORDER_4_0), 'panel'),
-        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_4_0), 'coefficient'),
-        formula('constantTune', TARGET_COEFF, coeffNoDefenseChain(ORDER_4_0), 'coefficient'),
-        formula('effect', ZONE_EFFECT, coeffChain(ORDER_4_0), 'coefficient'),
-        formula('fixed', FIXED, [], 'panel')
-    ]
-}
-
-export const config = v4_0
 ```
 
-条目侧：`恒谐响应` 在建设条目时由 `responseFormulaOf()` 直接指派 `constantTune`；震谐、骇破仍与处决共用 `tuneBreak`。
-拉表的「这个 Buff 能不能勾到该条目」由公式链派生（`formulaActionClosure`），所以减防、穿防类 Buff
-在恒谐条目上自动变为不可用。
+条目侧，`responseFormulaOf()` 把恒谐响应指派到 `constantTune`；震谐、骇破仍与处决共用 `tuneBreak`。拉表的 Buff 可用性由公式链派生（`formulaActionClosure`），减防、穿防类 Buff 在恒谐条目上不可勾选。
+
+## 贡献溯源与 Shapley
+
+转模由 `StatRef` 表达：`sourceSlot` 选择角色槽位，`baseLine`、`pct`、离散档位和上下限在结算时计算，按 `readDeps` 做跨槽位依赖排序；工具箱编译器把 `ZoneRef` 编译成多槽位 `StatRef`，因此 `trace` 的每次重算都会带动转模联动。
+
+`compute(table, { trace: true })` 默认使用 `loo`：逐条摘除生效 Buff，返回 `deltaExpected` 与不可相加的 `share`。`compute(table, { trace: { mode: 'shapley' } })` 按 `expectedRaw` 分摊总增量，结果中 `deltaRaw` 可相加，小集合精确枚举，超过 `exactUpTo` 后用固定 `seed` 做排列抽样并返回 `samples`、`stdErr`。玩家集合固定排除 `role: 'stat'` 的基础 Buff，因此基础装备与敌人配置不会进入归因。通用归因算法位于 `src/coconut-core/attribution.ts`：`shapleyValues`、`singleLossValues`、`partialDerivativeValues`。声骸副词条的单条损失、Shapley、偏导数三种算法都复用这一模块；Core 只接收玩家数量、指标与求值回调，不感知声骸数据结构。

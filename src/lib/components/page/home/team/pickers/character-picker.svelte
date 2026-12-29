@@ -3,7 +3,7 @@
     import type { Character } from '$lib/api/types'
     import type { ComponentsProps } from '$lib/types'
     import Icon from '@iconify/svelte'
-    import { ELEMENT_ORDER, ELEMENT_COLORS } from '$lib/consts/game-terms'
+    import { ELEMENT_ORDER, ELEMENT_COLORS } from '$knowledge/data/game-terms'
     import { getElementIcons } from '$lib/api/data-cache'
     import EmptyState from '$lib/components/ui/empty-state.svelte'
     import Modal from '$lib/components/layout/modal.svelte'

@@ -11,17 +11,15 @@
 import type { CoconutCoreConfig } from '$coconut-core'
 import {
     ACTIONS_1_0,
-    CONSTANTS,
     EFFECT_COEFF,
     ENEMY_COEFF,
-    PANEL_CONFIG,
-    RATIO_ZONE,
-    refSourcesOf,
-    TARGET_FIELDS,
     TUNE_BREAK_BOOST,
     TUNE_STRAIN_LAYER,
     UNISON_BOON_LAYER
-} from './data'
+} from './actions'
+import { CONSTANTS, PANEL_CONFIG, RATIO_ZONE, TARGET_FIELDS } from './panel'
+import { refSourcesOf } from './refs'
+import { PROFILE_COEFFICIENT, PROFILE_PANEL } from './profiles'
 import {
     chainOf,
     coeffChain,
@@ -48,7 +46,10 @@ export const v1_0 = {
     actions: ACTIONS_1_0,
     refSources: refSourcesOf(ACTIONS_1_0),
     multipliers: chainOf(ORDER_1_0),
-    formulas: [formula('direct', PANEL_STAT, directChain(ORDER_1_0), 'panel'), formula('fixed', FIXED, [], 'panel')],
+    formulas: [
+        formula('direct', PANEL_STAT, directChain(ORDER_1_0), PROFILE_PANEL),
+        formula('fixed', FIXED, [], PROFILE_PANEL)
+    ],
     panel: PANEL_CONFIG,
     targetFields: TARGET_FIELDS,
     constants: CONSTANTS,
@@ -61,7 +62,7 @@ export const v2_0 = {
     actions: ACTIONS_2_0,
     refSources: refSourcesOf(ACTIONS_2_0),
     multipliers: chainOf(ORDER_2_0),
-    formulas: [...v1_0.formulas, formula('effect', ZONE_EFFECT, coeffChain(ORDER_2_0), 'coefficient')]
+    formulas: [...v1_0.formulas, formula('effect', ZONE_EFFECT, coeffChain(ORDER_2_0), PROFILE_COEFFICIENT)]
 } satisfies CoconutCoreConfig
 
 /** @desc 鸣潮 3.0：加入处决（谐度破坏、偏谐系数）与集谐区（集谐干涉层数），并带来谐度区与集谐区 */
@@ -71,10 +72,10 @@ export const v3_0 = {
     refSources: refSourcesOf(ACTIONS_3_0),
     multipliers: chainOf(ORDER_3_0),
     formulas: [
-        formula('direct', PANEL_STAT, directChain(ORDER_3_0), 'panel'),
-        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_0), 'coefficient'),
-        formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_0), 'coefficient'),
-        formula('fixed', FIXED, [], 'panel')
+        formula('direct', PANEL_STAT, directChain(ORDER_3_0), PROFILE_PANEL),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_0), PROFILE_COEFFICIENT),
+        formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_0), PROFILE_COEFFICIENT),
+        formula('fixed', FIXED, [], PROFILE_PANEL)
     ]
 } satisfies CoconutCoreConfig
 
@@ -85,10 +86,10 @@ export const v3_7 = {
     refSources: refSourcesOf(ACTIONS_3_7),
     multipliers: chainOf(ORDER_3_7),
     formulas: [
-        formula('direct', PANEL_STAT, directChain(ORDER_3_7), 'panel'),
-        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_7), 'coefficient'),
-        formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_7), 'coefficient'),
-        formula('fixed', FIXED, [], 'panel')
+        formula('direct', PANEL_STAT, directChain(ORDER_3_7), PROFILE_PANEL),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_3_7), PROFILE_COEFFICIENT),
+        formula('effect', ZONE_EFFECT, coeffChain(ORDER_3_7), PROFILE_COEFFICIENT),
+        formula('fixed', FIXED, [], PROFILE_PANEL)
     ]
 } satisfies CoconutCoreConfig
 
@@ -97,11 +98,11 @@ export const v4_0 = {
     ...v3_7,
     multipliers: chainOf(ORDER_4_0),
     formulas: [
-        formula('direct', PANEL_STAT, directChain(ORDER_4_0), 'panel'),
-        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_4_0), 'coefficient'),
-        formula('constantTune', TARGET_COEFF, coeffNoDefenseChain(ORDER_4_0), 'coefficient'),
-        formula('effect', ZONE_EFFECT, coeffChain(ORDER_4_0), 'coefficient'),
-        formula('fixed', FIXED, [], 'panel')
+        formula('direct', PANEL_STAT, directChain(ORDER_4_0), PROFILE_PANEL),
+        formula('tuneBreak', TARGET_COEFF, coeffChain(ORDER_4_0), PROFILE_COEFFICIENT),
+        formula('constantTune', TARGET_COEFF, coeffNoDefenseChain(ORDER_4_0), PROFILE_COEFFICIENT),
+        formula('effect', ZONE_EFFECT, coeffChain(ORDER_4_0), PROFILE_COEFFICIENT),
+        formula('fixed', FIXED, [], PROFILE_PANEL)
     ]
 } satisfies CoconutCoreConfig
 

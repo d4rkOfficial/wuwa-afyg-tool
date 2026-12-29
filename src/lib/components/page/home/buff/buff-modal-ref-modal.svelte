@@ -19,7 +19,7 @@
     import { ZONE_REF_DEFS } from '$lib/calc/calculation.consts'
     import { fallbackIcon } from '$lib/utils/icons'
     import { refTargetDefOf, zoneUnitLabel, type RefModalState } from './buff-modal.utils'
-    import { actionLabel, actionUnit } from '$lib/calc/display-meta'
+    import { actionLabel, actionUnit } from '$knowledge/display'
 
     interface Props extends ComponentsProps {
         /** @desc 是否打开（父组件传 `ui.zoneIndex >= 0`） */

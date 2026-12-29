@@ -1,4 +1,4 @@
-import { actionLabel, actionUnit } from '$lib/calc/display-meta'
+import { actionLabel, actionUnit } from '$knowledge/display'
 
 /** @desc 乘区 id → 显示名（未知 id 原样返回） */
 export const zoneLabel = (id: string) => actionLabel(id)

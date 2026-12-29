@@ -8,7 +8,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import { buildDamageSegments, type DamageTraceCtx } from '$lib/calc/damage-trace'
 import type { DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -69,7 +70,7 @@ const makeEntry = (element: string): DamageEntry => ({
 /** @desc 跑引擎 + 溯源，返回 `[引擎结果, 增伤区来源]`，两侧一起断言才能证明「来源 == 实际计入」 */
 const run = (element: string, damageTypes: string[], configState: ConfigState) => {
     const entry = makeEntry(element)
-    const result = computeOneEntry(
+    const result = computeOneEntryCore(
         entry,
         0,
         configState.characters[0].echoes,

@@ -18,7 +18,7 @@ import {
     nextEntryResultCache,
     type ComputeInputs
 } from '$lib/components/page/home/result/compute-cache.utils'
-import { makeStubEntry } from '$lib/calc/compute'
+import { makeStubEntry } from '$lib/calc/entry-presentation'
 import type { DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'

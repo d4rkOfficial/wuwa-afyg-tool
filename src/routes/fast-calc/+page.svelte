@@ -24,7 +24,7 @@
     import { onDestroy, onMount, tick } from 'svelte'
     import { getCharacterInfo, getWeaponInfo } from '$lib/api/data-cache'
     import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
-    import { computeAll } from '$lib/calc/compute'
+    import { computeAllCore } from '$lib/calc/compute-facade'
     import {
         buildDamageSegments,
         type DamageSegments,
@@ -42,8 +42,8 @@
     import { ensureEchoSkillText, getEchoSkillText } from '$lib/data/char-info.svelte'
     import { ensureCharElements } from '$lib/data/char-elements.svelte'
     import type { CharSlot } from '$lib/types/project'
-    import { ELEMENTS, ENEMY_TYPES, CHAIN_MAX, REFINE_MAX, type EnemyType } from '$lib/consts/game-terms'
-    import { SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+    import { ELEMENTS, ENEMY_TYPES, CHAIN_MAX, REFINE_MAX, type EnemyType } from '$knowledge/data/game-terms'
+    import { SUBSTAT_OPTIONS } from '$knowledge/data/stats'
     import { hideSplash } from '$lib/utils/splash'
     import type { FastCalcTiming, LoadedProject, SegmentView } from './types'
     import type { TimelineLike } from './utils'
@@ -321,7 +321,7 @@
             const calc = getCalcState()
             const computeStarted = performance.now()
             const computed = applyProjectEntryModes(
-                computeAll(
+                computeAllCore(
                     getAllDamageEntries(),
                     calc.buffSets,
                     calc.damageEntryBuffSetIds,

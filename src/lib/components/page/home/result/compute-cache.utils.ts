@@ -3,7 +3,7 @@ import type { ConfigState } from '$lib/calc/config.types'
 import type { DamageEntry } from '$lib/calc/calculation.types'
 import type { ResultEntry } from '$lib/calc/result.types'
 import type { CharSlot } from '$lib/types/project'
-import { makeStubEntry, withEntryIdentity } from '$lib/calc/compute'
+import { makeStubEntry, withEntryIdentity } from '$lib/calc/entry-presentation'
 
 /**
  * @desc **条目结果的跨轮复用**（纯函数）：结果页里「内容完全相同的条目」是常态，

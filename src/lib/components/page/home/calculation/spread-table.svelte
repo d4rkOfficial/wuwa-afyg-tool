@@ -15,9 +15,10 @@
     import { getWeaponInfo } from '$lib/api/data-cache'
     import { buffLeafName } from '$lib/buff/name'
     import type { CharSlot } from '$lib/types/project'
-    import type { ConditionProfile, RuleEvalDeps } from '$lib/calc/compute'
+    import { type ConditionProfile } from '$knowledge/rules/conditions'
+    import { type RuleEvalDeps } from '$lib/calc/entry-resolution'
     import type { PaneEffectSource } from '$lib/buff/pane-effects'
-    import { createEntryRuleMatcher } from '$lib/calc/compute'
+    import { createEntryRuleMatcher } from '$lib/calc/entry-resolution'
     import {
         applyIdsSelection,
         buildCharToIdx,

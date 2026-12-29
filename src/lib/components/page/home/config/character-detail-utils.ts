@@ -7,10 +7,10 @@ import {
     TYPE_BONUS_MAP,
     WEAPON_SUBSTAT_NAME_MAP,
     SUBSTAT_DECIMAL_TO_PCT
-} from '$lib/consts/game-terms'
-import { SECOND_MAIN_STAT } from '$lib/consts/stat-data'
+} from '$knowledge/data/game-terms'
+import { SECOND_MAIN_STAT } from '$knowledge/data/stats'
 import { getConditionProfile } from '$lib/project/calculation.store.svelte'
-import { buffRulesMet } from '$lib/calc/compute'
+import { buffRulesMet } from '$lib/calc/entry-resolution'
 
 export interface CharStats {
     name: string

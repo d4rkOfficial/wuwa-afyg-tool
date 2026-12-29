@@ -6,6 +6,7 @@
     import { onMount, tick, untrack } from 'svelte'
     import Icon from '@iconify/svelte'
     import Button from '$lib/components/ui/button.svelte'
+    import Modal from '$lib/components/layout/modal.svelte'
     import { runAiTurn, type SessionEvent } from '$lib/ai/session'
     import { loadAiConfig } from '$lib/ai/config.svelte'
     import { loadGenPrefs } from '$lib/data/ai-prefs.svelte'
@@ -103,6 +104,7 @@
     let messages = $state<ChatMessage[]>([])
     let interactions = $state<ChatInteraction[]>([])
     let sessionsOpen = $state(false)
+    let previewImage = $state<string | null>(null)
     let sessionsReady = $state(false)
     let statusOpen = $state(false)
     let abortCtrl = $state<AbortController | null>(null)
@@ -525,11 +527,19 @@
                                     {#if inter.user.images && inter.user.images.length > 0}
                                         <div class="flex flex-wrap justify-end gap-1.5">
                                             {#each inter.user.images as url, i (i)}
-                                                <img
-                                                    src={url}
-                                                    alt={`图片 ${i + 1}`}
-                                                    class="size-16 rounded-xl border border-(--theme-accent-text-on-bg)/30 object-cover"
-                                                />
+                                                <button
+                                                    type="button"
+                                                    onclick={() => (previewImage = url)}
+                                                    title="点击放大图片"
+                                                    aria-label={`放大图片 ${i + 1}`}
+                                                    class="block max-w-full cursor-zoom-in overflow-hidden rounded-xl border border-(--theme-accent-text-on-bg)/30 transition-opacity hover:opacity-90"
+                                                >
+                                                    <img
+                                                        src={url}
+                                                        alt={`图片 ${i + 1}`}
+                                                        class="block h-auto max-h-56 w-auto max-w-full object-contain"
+                                                    />
+                                                </button>
                                             {/each}
                                         </div>
                                     {/if}
@@ -662,6 +672,27 @@
         onCompactHistory={compactHistory}
         {compacting}
     />
+    <Modal
+        open={previewImage !== null}
+        onclose={() => (previewImage = null)}
+        layer="nested"
+        noScroll
+        backdropClose
+        class="w-auto max-w-[94vw]"
+    >
+        {#snippet title()}
+            <span class="one-line text-sm font-black tracking-tight">图片预览</span>
+        {/snippet}
+        <div class="flex min-h-0 items-center justify-center p-1">
+            {#if previewImage}
+                <img
+                    src={previewImage}
+                    alt="图片预览"
+                    class="block h-auto max-h-[76vh] w-auto max-w-[84vw] rounded-xl object-contain"
+                />
+            {/if}
+        </div>
+    </Modal>
 </div>
 
 {#snippet composer()}
@@ -736,14 +767,22 @@
     }
     :global(.ai-md p) {
         margin: 0.25em 0;
+        white-space: pre-wrap;
+        overflow: visible;
+        text-overflow: clip;
     }
     :global(.ai-md h1),
     :global(.ai-md h2),
     :global(.ai-md h3),
-    :global(.ai-md h4) {
+    :global(.ai-md h4),
+    :global(.ai-md h5),
+    :global(.ai-md h6) {
         margin: 0.5em 0 0.25em;
         font-weight: 900;
         line-height: 1.3;
+        white-space: pre-wrap;
+        overflow: visible;
+        text-overflow: clip;
     }
     :global(.ai-md h1) {
         font-size: 1.1em;
@@ -752,7 +791,9 @@
         font-size: 1.05em;
     }
     :global(.ai-md h3),
-    :global(.ai-md h4) {
+    :global(.ai-md h4),
+    :global(.ai-md h5),
+    :global(.ai-md h6) {
         font-size: 1em;
     }
     :global(.ai-md ul),

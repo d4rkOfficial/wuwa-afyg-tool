@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeOneEntry } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
 import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
 import type { CharSlot } from '$lib/types/project'
@@ -53,7 +53,7 @@ const entry: DamageEntry = {
 }
 
 const damageWith = (buffs: BuffInstance[]): number =>
-    computeOneEntry(
+    computeOneEntryCore(
         entry,
         0,
         echoes(),

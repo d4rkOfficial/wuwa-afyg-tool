@@ -32,11 +32,11 @@ import {
     BLOCK_H_PAD,
     GAMEPAD_BUTTONS
 } from '$lib/timeline/consts'
-import { getEffectMultiplier, getEffectBurstMultiplier } from '$lib/consts/tune-data'
-import { SKILL_TYPE_TUNE_BREAK } from '$lib/consts/game-terms'
+import { getEffectMultiplier, getEffectBurstMultiplier } from '$knowledge/data/tune'
+import { SKILL_TYPE_TUNE_BREAK } from '$knowledge/data/game-terms'
 import { parseValueString } from '$lib/utils/parse-value-string'
 import { customHitRatioBase as customHitRatio } from '$lib/timeline/custom-hit'
-import { isResponseHit } from '$lib/timeline/response'
+import { isResponseHit } from '$knowledge/rules/responses'
 import { addToast } from '$lib/data/toast.svelte'
 import { getCharElementMap as getSharedCharElementMap, setCharElements } from '$lib/data/char-elements.svelte'
 import { getKeyMapEntries, getDefaultBlockKey, type KeyMapEntry } from '$lib/data/keymap.svelte'

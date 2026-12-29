@@ -12,7 +12,7 @@
         updateSubstatValue,
         getCalcState
     } from '$lib/project/config.store.svelte'
-    import { MAIN_STAT_POOL } from '$lib/consts/stat-data'
+    import { MAIN_STAT_POOL } from '$knowledge/data/stats'
     import { addToast } from '$lib/data/toast.svelte'
     import type { CharSlot } from '$lib/types/project'
     import type { ConfigState } from '$lib/calc/config.types'
@@ -222,7 +222,7 @@
     }
 
     function handleEnhanceResult(ci: number, si: number) {
-        return (result: { substats: import('$lib/types/game-data').EchoStat[]; attempts: number }) => {
+        return (result: { substats: import('$knowledge/data/types').EchoStat[]; attempts: number }) => {
             for (const s of result.substats) {
                 addSubstat(ci, si, s.type)
                 const slot = getConfig().characters[ci].echoes[si]

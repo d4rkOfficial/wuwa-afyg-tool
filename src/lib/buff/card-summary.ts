@@ -4,7 +4,7 @@
  */
 import type { BuffConf, BuffZoneValue } from '$lib/calc/calculation.types'
 import { describeZoneConditionBadge } from '$lib/calc/condition'
-import { actionLabel, actionUnit } from '$lib/calc/display-meta'
+import { actionLabel, actionUnit } from '$knowledge/display'
 import { describeRules } from '$lib/calc/rules'
 
 export interface BuffCardSummary {

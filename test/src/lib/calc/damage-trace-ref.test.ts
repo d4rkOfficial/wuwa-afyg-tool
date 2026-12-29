@@ -5,7 +5,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { computeOneEntry, DEFAULT_CONDITION_PROFILE } from '$lib/calc/compute'
+import { computeOneEntryCore } from '$lib/calc/compute-facade'
+import { DEFAULT_CONDITION_PROFILE } from '$knowledge/rules/conditions'
 import { buildDamageSegments, type DamageTraceCtx } from '$lib/calc/damage-trace'
 import type { BuffInstance, BuffZoneValue, DamageEntry, ZoneRef } from '$lib/calc/calculation.types'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
@@ -56,11 +57,11 @@ const entry: DamageEntry = {
 
 const refZone = (zoneId: BuffZoneValue['zoneId'], ref: ZoneRef): BuffZoneValue => ({ zoneId, value: 0, ref })
 
-/** @desc 直接复用引擎的入参链路：computeOneEntry 与 buildDamageSegments 必须看到同一份绑定/条件 */
+/** @desc 直接复用引擎的入参链路：computeOneEntryCore 与 buildDamageSegments 必须看到同一份绑定/条件 */
 const run = (buffs: BuffInstance[]) => {
     const boundIds = { [entry.id]: buffs.map((b) => b.id) }
     const typeMap = { [entry.id]: ['普攻伤害'] }
-    const result = computeOneEntry(
+    const result = computeOneEntryCore(
         entry,
         0,
         config.characters[0].echoes,

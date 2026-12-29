@@ -2,7 +2,7 @@ import { browser } from '$app/environment'
 import { dbGet, dbSet } from './db'
 import { workshopDataFetch } from '$lib/api/client'
 import { getWWVersion } from '$lib/api/client-version'
-import { DEFAULT_WORKSHOP_BASE } from '$lib/api/consts'
+import { getDefaultWorkshopBase, isDefaultWorkshopBase } from '$lib/api/consts'
 import {
     cloneSlots,
     normalizeAnyPlanSlots,
@@ -100,15 +100,13 @@ export function getSubstatLibraryError(): string | null {
 
 /** @desc 默认工坊已缓存的标准词条数 */
 export function getStandardCacheCount(): number {
-    return Object.values(_standardCache).filter(
-        (entry) => (entry.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE
-    ).length
+    return Object.values(_standardCache).filter((entry) => isDefaultWorkshopBase(entry.base)).length
 }
 
 /** @desc 默认工坊标准词条缓存的最后写入时间 */
 export function getStandardCacheLastAt(): number {
     return Object.values(_standardCache)
-        .filter((entry) => (entry.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE)
+        .filter((entry) => isDefaultWorkshopBase(entry.base))
         .reduce((max, entry) => Math.max(max, entry.at), 0)
 }
 
@@ -119,7 +117,7 @@ export function __seedStandardPlanForTest(character: string, slots: EchoSlotConf
         [character]: {
             plan: cloneSlots(slots),
             source: 'generated',
-            base: DEFAULT_WORKSHOP_BASE,
+            base: getDefaultWorkshopBase(),
             version: getWWVersion(),
             at: Date.now()
         }
@@ -154,10 +152,7 @@ function standardPlansFromCache(): SubstatPlan[] {
     const version = getWWVersion()
     return Object.entries(_standardCache)
         .filter(
-            ([, entry]) =>
-                (entry.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE &&
-                entry.version === version &&
-                entry.plan?.length === 5
+            ([, entry]) => isDefaultWorkshopBase(entry.base) && entry.version === version && entry.plan?.length === 5
         )
         .map(([character, entry]) => ({
             id: `standard-${character}`,
@@ -272,11 +267,7 @@ const toStandardPlan = (character: string, slots: EchoSlotConfig[], source: 'wor
 export async function ensureStandardPlan(character: string): Promise<SubstatPlan | null> {
     await loadSubstatLibrary()
     const cached = _standardCache[character]
-    if (
-        cached &&
-        (cached.base ?? DEFAULT_WORKSHOP_BASE) === DEFAULT_WORKSHOP_BASE &&
-        cached.version === getWWVersion()
-    ) {
+    if (cached && isDefaultWorkshopBase(cached.base) && cached.version === getWWVersion()) {
         const plan = _plans.find((p) => p.character === character && p.standard)
         return plan ?? toStandardPlan(character, cloneSlots(cached.plan), cached.source)
     }
@@ -299,7 +290,7 @@ export async function ensureStandardPlan(character: string): Promise<SubstatPlan
             [character]: {
                 plan: cloneSlots(slots),
                 source,
-                base: DEFAULT_WORKSHOP_BASE,
+                base: getDefaultWorkshopBase(),
                 version: getWWVersion(),
                 at: Date.now()
             }
@@ -347,7 +338,7 @@ export async function fetchSubstatPlansFromShare(): Promise<FetchSubstatPlansRes
             nextCache[character] = {
                 plan: cloneSlots(slots),
                 source: 'workshop',
-                base: DEFAULT_WORKSHOP_BASE,
+                base: getDefaultWorkshopBase(),
                 version,
                 at: Date.now()
             }

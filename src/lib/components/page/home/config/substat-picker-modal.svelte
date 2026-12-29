@@ -3,7 +3,7 @@
     import Modal from '$lib/components/layout/modal.svelte'
     import Icon from '@iconify/svelte'
     import type { ComponentsProps } from '$lib/types'
-    import { SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+    import { SUBSTAT_OPTIONS } from '$knowledge/data/stats'
 
     interface Props extends ComponentsProps {
         open: boolean

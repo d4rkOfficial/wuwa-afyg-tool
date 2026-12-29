@@ -1,10 +1,10 @@
 import type { EchoContribution, CharSubstatAnalysis, SubstatContribution } from '$lib/calc/result.types'
 import type { EchoSlotConfig } from '$lib/calc/config.types'
-import { cloneEchoesWithoutAllSubstats } from '$lib/calc/compute'
+import { partialDerivativeValues } from '$coconut-core'
+import { cloneEchoesWithoutAllSubstats } from '$lib/substat/echo-utils'
 import {
     aggregateSubstats,
     assembleSubstatAnalysis,
-    diffTotals,
     makeEchoContribution,
     makeSubstatContribution,
     type CharacterDamageContext
@@ -28,9 +28,6 @@ const cloneEchoesWithIncreasedSubstat = (
               }
     )
 
-/** @desc 有限差分步长：至少 0.5，避免小数值词条被浮点噪声淹没 */
-const getEpsilon = (value: number): number => Math.max(0.5, Math.abs(value) * 0.05)
-
 /**
  * @desc 偏导数算法：对每个副词条施加微小增量 ε，用有限差分估出当前面板下的偏导，再乘词条当前值。
  *
@@ -42,24 +39,24 @@ export const analyzeCharacterSubstats = (ctx: CharacterDamageContext): CharSubst
 
     ctx.echoes.forEach((echo, ei) => {
         if (echo.substats.length === 0) return
+        const contributions = partialDerivativeValues({
+            players: echo.substats.length,
+            metrics: ['norm', 'rig', 'noCrit', 'actual'],
+            baseline: ctx.baseline,
+            values: echo.substats.map((sub) => sub.value),
+            evaluatePerturbed: (si, delta) =>
+                ctx.recompute({ echoes: cloneEchoesWithIncreasedSubstat(ctx.echoes, ei, si, delta) })
+        })
         const substats = echo.substats
-            .map((sub, si) => {
-                const epsilon = getEpsilon(sub.value)
-                const boosted = ctx.recompute({ echoes: cloneEchoesWithIncreasedSubstat(ctx.echoes, ei, si, epsilon) })
-                const slope = diffTotals(boosted, ctx.baseline)
-                return makeSubstatContribution({
+            .map((sub, si) =>
+                makeSubstatContribution({
                     type: sub.type,
                     value: sub.value,
                     unit: sub.unit,
-                    contribution: {
-                        norm: (slope.norm / epsilon) * sub.value,
-                        rig: (slope.rig / epsilon) * sub.value,
-                        noCrit: (slope.noCrit / epsilon) * sub.value,
-                        actual: (slope.actual / epsilon) * sub.value
-                    },
+                    contribution: contributions[si]!,
                     baseline: ctx.baseline
                 })
-            })
+            )
             .sort((a, b) => b.contributionNorm - a.contributionNorm)
 
         echoes.push(

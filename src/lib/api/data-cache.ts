@@ -1,5 +1,5 @@
 import { browser } from '$app/environment'
-import { DATA_CDN_CACHE_NAME } from './consts'
+import { DATA_CDN_CACHE_NAME, DEV_WORKSHOP_BASE, fallbackToShareBase, resolveWorkshopAssetUrl } from './consts'
 import { gameFetch } from './client'
 import type { Character, Weapon, Echo, EchoSetItem, CharacterInfo, WeaponInfo, EchoInfo, EchoSetInfo } from './types'
 
@@ -281,41 +281,67 @@ function objectUrlOf(url: string): Promise<string> {
  */
 export function imageBlobUrl(url: string): Promise<string> {
     if (!browser || !url || !url.startsWith('http')) return Promise.resolve(url)
-    const known = objectUrls.get(url)
+    const targetUrl = resolveWorkshopAssetUrl(url)
+    const known = objectUrls.get(targetUrl)
     if (known) return Promise.resolve(known)
-    const pending = imagePending.get(url)
+    const pending = imagePending.get(targetUrl)
     if (pending) return pending
     const task = (async () => {
-        const cached = await cachedObjectUrl(url)
-        if (cached !== url) return cached
-        try {
-            const res = await fetch(url, { mode: 'cors', credentials: 'omit' })
-            if (!res.ok) return url
+        const cached = await cachedObjectUrl(targetUrl)
+        if (cached !== targetUrl) return cached
+        const fetchAndCache = async (urlToFetch: string): Promise<string> => {
+            const res = await fetch(urlToFetch, { mode: 'cors', credentials: 'omit' })
+            if (!res.ok) return urlToFetch
             if (typeof caches !== 'undefined') {
                 const cache = await caches.open(DATA_CDN_CACHE_NAME)
-                await cache.put(url, res.clone())
+                await cache.put(urlToFetch, res.clone())
             }
             const blob = await res.blob()
-            if (!blob.size) return url
+            if (!blob.size) return urlToFetch
             const objectUrl = URL.createObjectURL(blob)
-            objectUrls.set(url, objectUrl)
+            objectUrls.set(urlToFetch, objectUrl)
             return objectUrl
+        }
+        try {
+            return await fetchAndCache(targetUrl)
         } catch {
+            if (targetUrl.startsWith(DEV_WORKSHOP_BASE)) {
+                fallbackToShareBase()
+                const fallbackUrl = resolveWorkshopAssetUrl(targetUrl)
+                if (fallbackUrl !== targetUrl) {
+                    try {
+                        return await fetchAndCache(fallbackUrl)
+                    } catch {
+                        /* 线上也失败时保留原地址 */
+                    }
+                }
+            }
             return url
         }
-    })().finally(() => imagePending.delete(url))
-    imagePending.set(url, task)
+    })().finally(() => imagePending.delete(targetUrl))
+    imagePending.set(targetUrl, task)
     return task
 }
 
 /** @desc 把映射表里的远程 URL 换成本地 blob URL（只读缓存，不触发下载） */
 async function hydrateImageMap(map: Record<string, string>): Promise<Record<string, string>> {
     if (typeof caches === 'undefined') return map
-    const urls = [...new Set(Object.values(map).filter((url) => url.startsWith('http')))]
+    const urls = [
+        ...new Set(
+            Object.values(map)
+                .filter((url) => url.startsWith('http'))
+                .map(resolveWorkshopAssetUrl)
+        )
+    ]
     if (!urls.length) return map
     const resolved = new Map<string, string>()
     await Promise.all(urls.map(async (url) => resolved.set(url, await objectUrlOf(url))))
-    return Object.fromEntries(Object.entries(map).map(([name, url]) => [name, resolved.get(url) ?? url]))
+    return Object.fromEntries(
+        Object.entries(map).map(([name, url]) => {
+            const target = resolveWorkshopAssetUrl(url)
+            return [name, resolved.get(target) ?? target]
+        })
+    )
 }
 
 /** @desc 释放全部 objectURL（清缓存时调用，避免泄漏与继续展示旧图） */

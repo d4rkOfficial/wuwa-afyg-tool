@@ -1,4 +1,4 @@
-export { ELEMENT_ORDER, ELEMENT_COLORS } from '$lib/consts/game-terms'
+export { ELEMENT_ORDER, ELEMENT_COLORS } from '$knowledge/data/game-terms'
 
 export const PPS = 60
 export const SIDE_PAD = 48
@@ -139,4 +139,4 @@ export const GAMEPAD_BUTTONS: GamepadButton[] = [
     { id: 'xboxr', label: 'XboxR', icon: '/icons/gamepad/xbox/XboxR.webp' }
 ]
 
-export { NON_DIRECT_CONFIGS, NON_DIRECT_ELEMENT } from '$lib/consts/game-terms'
+export { NON_DIRECT_CONFIGS, NON_DIRECT_ELEMENT } from '$knowledge/data/game-terms'

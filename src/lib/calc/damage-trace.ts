@@ -9,17 +9,19 @@ import {
     resolveDamageTypes,
     resolveRefZoneValues,
     zoneConditionMet,
-    type ConditionProfile,
     type RuleEvalDeps,
     type ZoneCtx
-} from './compute'
+} from './entry-resolution'
+import type { ConditionProfile } from '$knowledge/rules/conditions'
 import { describeZoneConditionBadge } from './condition'
-import { isEffectEntry, formulaAcceptsRef, type CritBase } from '$lib/calc/core-config'
+import { isEffectEntry } from '$knowledge/rules/calculation'
+import { formulaAcceptsRef, type FormulaProfile } from '$knowledge/core'
 import { buildEchoDescByEntry } from './skill-infer'
-import { FORMULAS, formulaOf, type MultiplierId } from '$lib/calc/core-config'
-import { ELEMENT_BONUS_MAP, TYPE_BONUS_MAP, WEAPON_SUBSTAT_NAME_MAP } from '$lib/consts/game-terms'
+import { FORMULAS, type MultiplierId } from '$knowledge/core'
+import { formulaOf } from '$knowledge/rules/calculation'
+import { ELEMENT_BONUS_MAP, TYPE_BONUS_MAP, WEAPON_SUBSTAT_NAME_MAP } from '$knowledge/data/game-terms'
 
-/** @desc 溯源所需上下文（结果页可直接提供的输入，与 computeAll 同源） */
+/** @desc 溯源所需上下文（结果页可直接提供的输入，与 `computeAllCore` 同源） */
 export interface DamageTraceCtx {
     buffSets: BuffConf[]
     damageEntryBuffSetIds: Record<string, string[]>
@@ -150,7 +152,7 @@ function fmtPercent(v: number): string {
 // ── 来源收集 ──
 
 /**
- * @desc 溯源用的「乘区级条件」上下文：与引擎（`computeAll` / `computeOneEntry` 的 `zoneCtx`）同口径 ——
+ * @desc 溯源用的「乘区级条件」上下文：与 `computeOneEntryCore` 的 `zoneCtx` 同口径 ——
  * 属性取条目属性、伤害类型取**解析后**的类型（`ResultEntry.damageTypes` 对处决/响应为空，必须现解析，
  * 否则乘区条件的判定会与引擎不一致），链阶档位取条件配置。
  */
@@ -163,7 +165,7 @@ const zoneCtxOf = (entryLike: DamageEntry, ctx: DamageTraceCtx, echoDescByEntry:
     damageName: entryLike.displayName
 })
 
-/** @desc Buff 级规则的求值装置（与 `computeAll` 同源：面板按条目现算，敌人类型取工程配置） */
+/** @desc Buff 级规则的求值装置（与 `computeOneEntryCore` 同源：面板按条目现算，敌人类型取工程配置） */
 const ruleDepsOf = (ctx: DamageTraceCtx): RuleEvalDeps => ({
     team: ctx.team,
     configState: ctx.configState,
@@ -190,18 +192,18 @@ const refKeyOf = (buffId: string, zoneIndex: number): string => `${buffId}#${zon
  * @desc 乘区来源的判定上下文：
  * - `zoneCtx`：乘区级条件判据（与引擎同一个 `zoneConditionMet`）
  * - `refValues`：引用（转模）的解算结果（`buffId#zoneIndex` → 数值）—— 溯源只展示结果，不展示转模过程
- * - `critBase`：本条的双暴口径 —— 系数口径下双暴的引用写入不生效，
+ * - `formulaProfile`：本条的双暴口径 —— 系数口径下双暴的引用写入不生效，
  *   系数口径下双暴的**引用写入**既不算数值、也不得列为来源（判据与引擎同一个 `formulaAcceptsRef`）
  */
 interface ZoneTraceCtx {
     zoneCtx: ZoneCtx
     refValues: Map<string, number>
-    critBase: CritBase
+    formulaProfile: FormulaProfile
 }
 
 /** @desc 该乘区在本条上是否生效（系数基类条目的双暴只有覆盖生效） */
-const zoneApplies = (zone: BuffZoneValue, critBase: CritBase): boolean =>
-    !zone.ref || formulaAcceptsRef(critBase, zone.zoneId)
+const zoneApplies = (zone: BuffZoneValue, formulaProfile: FormulaProfile): boolean =>
+    !zone.ref || formulaAcceptsRef(formulaProfile, zone.zoneId)
 
 /**
  * @desc 拉表Buff 指定乘区的来源（普通加值 / 覆盖 / 引用）；存在生效覆盖时只列覆盖来源，加算值不显示（与引擎一致）。
@@ -214,7 +216,7 @@ function buffZoneParts(
     zoneId: string,
     label: string,
     unit: '%' | 'flat',
-    { zoneCtx, refValues, critBase }: ZoneTraceCtx
+    { zoneCtx, refValues, formulaProfile }: ZoneTraceCtx
 ): TracePart[] {
     const adds: TracePart[] = []
     const overrides: TracePart[] = []
@@ -224,7 +226,7 @@ function buffZoneParts(
             if (z.zoneId !== zoneId) return
             // 乘区条件不满足 ⇒ 引擎没算它，来源也不得列出（判据与引擎同一个 `zoneConditionMet`）
             if (!zoneConditionMet(z, zoneCtx)) return
-            if (!zoneApplies(z, critBase)) return
+            if (!zoneApplies(z, formulaProfile)) return
             const zoneLabel = zoneLabelWithCondition(label, z.condition)
             if (z.ref) {
                 refs.push({
@@ -282,7 +284,7 @@ function collectBaseParts(
     entry: ResultEntry,
     ctx: DamageTraceCtx,
     buffs: BuffConf[],
-    { zoneCtx, refValues, critBase }: ZoneTraceCtx
+    { zoneCtx, refValues, formulaProfile }: ZoneTraceCtx
 ): TracePart[] {
     const parts: TracePart[] = []
     const charName = entry.character || ''
@@ -368,7 +370,7 @@ function collectBaseParts(
         bs.zones.forEach((z, zi) => {
             if (z.zoneId !== zoneFlat && z.zoneId !== zonePct) return
             if (!zoneConditionMet(z, zoneCtx)) return
-            if (!zoneApplies(z, critBase)) return
+            if (!zoneApplies(z, formulaProfile)) return
             const value = z.ref ? (refValues.get(refKeyOf(bs.id, zi)) ?? 0) : z.value
             if (!z.ref && value === 0) return
             const pct = z.zoneId === zonePct
@@ -440,7 +442,7 @@ function collectBonusParts(
 ): TracePart[] {
     const parts = buffZoneParts(buffs, 'bonusDmg', '加成', '%', zoneTrace)
     // 元素/类型加成只属于「面板基类（直伤）」的增伤区：系数基类（偏谐系数/效应系数）引擎不给增伤区
-    // （computeTuneEntry / computeEffectEntry 的 dmgBonus 恒为 0），其词条一律不得出现在来源里
+    // （系数档位条目的增伤区恒为 0），其词条一律不得出现在来源里
     if (isCoeffBase(entry.baseUnit)) return parts
     const charIdx = ctx.team.findIndex((s) => s.character === entry.character)
     const echoes = charIdx >= 0 ? (ctx.configState.characters[charIdx]?.echoes ?? []) : []
@@ -515,7 +517,7 @@ function collectEnemyParts(
  * - **面板基类（直伤）**：基础双暴 5% / 150%（角色面板）+ 声骸/武器词条双暴 + 拉表 Buff 双暴。
  * - **系数基类（`偏谐系数` / `效应系数`：处决/响应/效应/偏谐系数直伤）**：不吃角色面板双暴，
  *   基准 0% / 100%（「额外暴击伤害 +0%」），也不列声骸/武器词条 —— 只有绑定到本条的 Buff 参与。
- *   与注册表的 `initCoeff`（暴击率 0 / 暴击伤害 100）必须保持一致，否则来源列表会与暴击区数值打架。
+ *   与注册表的 `initByProfile`（暴击率 0 / 暴击伤害 100）必须保持一致，否则来源列表会与暴击区数值打架。
  */
 function collectCritParts(
     entry: ResultEntry,
@@ -562,7 +564,7 @@ function collectCritParts(
 }
 
 /** @desc 特殊区：拉表Buff 特殊终伤（加算）与特殊终伤·乘算（连乘因子），含引用/覆盖来源（引用只给结果） */
-function collectCustomParts(buffs: BuffConf[], { zoneCtx, refValues, critBase }: ZoneTraceCtx): TracePart[] {
+function collectCustomParts(buffs: BuffConf[], { zoneCtx, refValues, formulaProfile }: ZoneTraceCtx): TracePart[] {
     const adds: TracePart[] = []
     const overrides: TracePart[] = []
     const refs: TracePart[] = []
@@ -571,7 +573,7 @@ function collectCustomParts(buffs: BuffConf[], { zoneCtx, refValues, critBase }:
             const isMul = z.zoneId === 'specialFinal2'
             if (z.zoneId !== 'specialFinal1' && !isMul) return
             if (!zoneConditionMet(z, zoneCtx)) return
-            if (!zoneApplies(z, critBase)) return
+            if (!zoneApplies(z, formulaProfile)) return
             const zoneLabel = zoneLabelWithCondition(isMul ? '特殊终伤(2)·乘算' : '特殊终伤(1)', z.condition)
             const extra = isMul ? { contribution: 1 + z.value / 100 } : {}
             if (z.ref) {
@@ -900,7 +902,7 @@ export function buildDamageSegments(
     const zoneTrace: ZoneTraceCtx = {
         zoneCtx: zoneCtxOf(entryLike, ctx, echoDescByEntry),
         refValues: hasRefZones ? resolveRefZoneValues(entryLike, ctx) : new Map<string, number>(),
-        critBase: FORMULAS[formulaOf(entryLike)].critBase
+        formulaProfile: FORMULAS[formulaOf(entryLike)].profile
     }
 
     /**

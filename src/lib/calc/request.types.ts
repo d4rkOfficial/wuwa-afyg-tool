@@ -5,7 +5,7 @@ import type { BuffInstance, DamageEntry } from '$lib/calc/calculation.types'
 import type { ConfigState } from '$lib/calc/config.types'
 import type { CharSlot } from '$lib/types/project'
 import type { CharacterInfo, WeaponInfo } from '$lib/api/types'
-import type { ConditionProfile } from '$lib/calc/compute'
+import { type ConditionProfile } from '$knowledge/rules/conditions'
 
 /** @desc 一次完整结算的输入 */
 export interface ComputeRequest {

@@ -15,8 +15,8 @@
 // 不做「读代码猜」；证不出唯一的列表**不**在此断言，而是在组件里用索引。
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { ELEMENTS, PCT_UNITS, DAMAGE_TYPES } from '$lib/consts/game-terms'
-import { MAIN_STAT_POOL } from '$lib/consts/stat-data'
+import { ELEMENTS, PCT_UNITS, DAMAGE_TYPES } from '$knowledge/data/game-terms'
+import { MAIN_STAT_POOL } from '$knowledge/data/stats'
 import { RESISTANCE_KEYS } from '$lib/project/config.consts'
 
 /** @desc 断言列表内无重复（重复即 Svelte duplicate key 运行时报错） */

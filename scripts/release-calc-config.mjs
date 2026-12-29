@@ -1,5 +1,5 @@
 /**
- * @desc 把 `src/coconut-config` 编译成**可发布的 config 包**：`dist/calc-config/` → `dist/coconut-config.tgz`。
+ * @desc 把 `src/knowledge/core` 编译成**可发布的 config 包**：`dist/calc-config/` → `dist/coconut-config.tgz`。
  *
  * 为什么要单独发包：内核零语料，使用方要么自己写 35 条作用 / 19 个引用来源 / 12 个乘子 / 4 条公式，
  * 要么直接拿工具箱已经调好的这一份。这份 config 只依赖内核的**类型**与 `defineFormula`，
@@ -56,7 +56,7 @@ const isFile = (path) => {
 /** @desc 前缀别名（esbuild 的 alias 只做精确匹配，这里手写 onResolve） */
 const prefixAlias = {
     '$coconut-core': resolve(root, 'src/coconut-core'),
-    '$coconut-config': resolve(root, 'src/coconut-config'),
+    $knowledge: resolve(root, 'src/knowledge'),
     $lib: resolve(root, 'src/lib'),
     $src: resolve(root, 'src')
 }
@@ -83,7 +83,7 @@ mkdirSync(outDir, { recursive: true })
 const entryPath = resolve(outDir, 'entry.ts')
 writeFileSync(
     entryPath,
-    `import { config } from '$coconut-config'
+    `import { config } from '$knowledge/core'
 
 export { config }
 export default config
@@ -118,7 +118,7 @@ await build({
             name: 'coconut-alias',
             setup(builder) {
                 builder.onResolve({ filter: /^\$app\/environment$/ }, () => ({ path: resolve(outDir, 'env.js') }))
-                builder.onResolve({ filter: /^\$(coconut-core|coconut-config|lib|src)(\/|$)/ }, (args) => {
+                builder.onResolve({ filter: /^\$(coconut-core|knowledge|lib|src)(\/|$)/ }, (args) => {
                     const [head, ...rest] = args.path.split('/')
                     return { path: resolveFile(resolve(prefixAlias[head], rest.join('/'))) }
                 })
@@ -183,7 +183,7 @@ writeFileSync(
             sideEffects: false,
             engines: { node: '>=20' },
             peerDependencies: { '@d4rkofficial/coconut-core': '>=0.1.0' },
-            repository: { type: 'git', url: `git+${repo}.git`, directory: 'src/coconut-config' },
+            repository: { type: 'git', url: `git+${repo}.git`, directory: 'src/knowledge/core' },
             homepage: `${repo}/blob/main/docs/coconut-core.md`,
             keywords: ['wuwa', 'wuthering-waves', 'damage', 'calculator', 'coconut-core'],
             license: 'MIT',

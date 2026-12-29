@@ -8,4 +8,4 @@ export {
     type EchoConfig,
     type EchoStat,
     type TeamConfig
-} from './game-data.js'
+} from '$knowledge/data/types'

@@ -11,7 +11,7 @@
     import { MOTION_MS, slideParams } from '$lib/utils/motion'
     import type { ComponentsProps } from '$lib/types'
     import type { EchoSlotConfig } from '$lib/calc/config.types'
-    import { SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+    import { SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$knowledge/data/stats'
     import { mergeClass } from '$lib/utils/component-style'
 
     interface Props extends ComponentsProps {

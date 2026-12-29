@@ -1,5 +1,5 @@
 import type { EchoSlotConfig } from '$lib/calc/config.types'
-import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$lib/consts/stat-data'
+import { MAIN_STAT_POOL, SECOND_MAIN_STAT, SUBSTAT_OPTIONS } from '$knowledge/data/stats'
 
 /** @desc 标准词条集：5 个声骸合计 14 条副词条；方案由工坊生成，工具箱只做归一化与应用 */
 export const STANDARD_SUBSTAT_TOTAL = 14

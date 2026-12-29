@@ -20,22 +20,30 @@ export interface StatRef {
     baseLine: number
     sourceUnit: string
     targetUnit: string
-    lowerLimit: number
-    Upperlimit: number
+    lowerLimit?: number
+    Upperlimit?: number
+    /** Character slot to read; defaults to the damage owner slot */
+    sourceSlot?: number
+    /** Linear conversion percentage; defaults to 100 */
+    pct?: number
+    /** Use finite discrete steps instead of linear conversion */
+    discrete?: boolean
+    divisor?: number
+    multiplier?: number
 }
 
 export type BuffValue = string | StatRef
 
 export type BuffWrite = 'add' | 'override'
 
-export type BuffScope = 'panel'
-
 export interface BuffEffect {
     applyTo: ActionId
     value: BuffValue
     write?: BuffWrite
-    only?: BuffScope
+    onlyProfile?: string
     element?: ElementEnum
+    /** Character slot this effect writes; defaults to the damage owner slot */
+    slot?: number
 }
 
 export type BuffRole = 'stat'
@@ -54,6 +62,10 @@ export interface Damage {
     activated_buffs: readonly BuffId[]
     element: ElementEnum
     formula: CalculationFormula
+    /** Character slot that owns this damage; defaults to 0 */
+    slot?: number
+    /** Per-slot formula profiles; defaults to the formula profile for a single slot */
+    slotProfiles?: readonly string[]
 }
 
 export interface DamageEntry {
